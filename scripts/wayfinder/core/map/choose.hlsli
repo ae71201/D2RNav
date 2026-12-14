@@ -15,12 +15,22 @@ uint chooseAct(uint signal,uint prior,bool continuous,uint last){
  bool leftTown=last==1||last==40||last==75||last==103||last==109;
  if(!leftTown&&prior==4&&inside(person,int2(4680,4120),int2(1600,1880)))return 4;
  probing=true;
+#ifdef NAV_DIRECT
+ uint remote=0;
+#endif
  uint possible=0,stations=0,fields=0,atSite=0;
  LOOP for(uint a=1;a<=5;a++){
   area=0;orig=0;span=0;
   if(a==1)locateFirst();else locateOther(a);
   if(area){
    possible|=1u<<a;
+#ifdef NAV_DIRECT
+   // Only remote, non-calibrating waypoints. Never override a live signal.
+   if(area==29||area==35||area==48||area==101||area==113||area==115||area==118||area==129||
+      (area==46&&all(abs(person-int2(12678,5178))<=9))||
+      (area==52&&all(abs(person-int2(10104,6698))<=9))||
+      (area==74&&all(abs(person-int2(25449,5449))<=9)))remote|=1u<<a;
+#endif
    [branch]if(leftTown&&matchesSite(area))atSite|=1u<<a;
    if(stationArea(area))stations|=1u<<a;
    if((area>=41&&area<=45)||(area>=76&&area<=83)||(area>=104&&area<=106)||(area>=110&&area<=112)||area==117)
@@ -32,6 +42,9 @@ uint chooseAct(uint signal,uint prior,bool continuous,uint last){
  // Only infer a different act on a discontinuous jump and strong evidence.
  if(countbits(atSite)==1)return firstbitlow(atSite);
  if(countbits(possible)==1)return firstbitlow(possible);
+#ifdef NAV_DIRECT
+ if((leftTown||stationArea(last))&&countbits(remote)==1)return firstbitlow(remote);
+#endif
  if(prior&&(possible&(1u<<prior)))return prior;
  if(countbits(stations)==1)return firstbitlow(stations);
  if(countbits(fields)==1)return firstbitlow(fields);

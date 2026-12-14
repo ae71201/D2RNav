@@ -1,0 +1,146 @@
+// Runs in the same invocation that publishes the guide, including cache hits.
+// In test builds this body is also compiled as a standalone SM5 compute shader.
+#include "cache.hlsli"
+#include "projection.hlsli"
+#include "display.hlsli"
+#include "geometry.hlsli"
+#include "offset.hlsli"
+
+struct MuMark {
+    float2 dir, anchor;
+    float along;
+    uint side, bits;
+};
+
+// Each rectangle contributes one bit to each covered column and row. At a
+// tile, column & row exactly recovers the set of intersecting rectangles.
+// Four bytes share a uint. The layout and complete 64x36 grid take 84 words.
+void muSpan(inout uint mask[25], uint start, uint lo, uint hi, uint bit) {
+    [loop] for(uint k=lo>>2;k<=(hi>>2);++k) {
+        uint left=k==(lo>>2)?(lo&3)*8:0;
+        uint right=k==(hi>>2)?(3-(hi&3))*8:0;
+        mask[start+k]|=(bit*0x01010101u)&(0xffffffffu<<left)&(0xffffffffu>>right);
+    }
+}
+
+void muLayout() {
+    uint b=muBin();
+    if(b==0)return;
+    bins[b].words[MU_END]=0;
+    float2 inv=camera[1].zw;
+    if(!all(inv>0)||!all(inv<.01))return;
+    float2 pixels=round(1./inv);
+    if(any(pixels<float2(640,480))||any(pixels>65535))return;
+
+    Guide g=(Guide)0;
+    g.area=bins[0].words[WF_AREA];
+    uint flags=bins[0].words[WF_FLAGS];
+    g.valid=(flags>>8)&255;g.approx=(flags>>16)&255;
+    if(g.area<1||g.area>136||!g.valid||(g.approx&~g.valid))return;
+    uint code=bins[0].words[WF_FRACTION]&255;
+    g.fine=float2(int(code<<28)>>28,int(code<<24)>>28)/16.;
+    g.hero=pairOf(bins[0].words[WF_FILTERED])-pairOf(bins[0].words[WF_ORIGIN]);
+
+    float scale=pixels.y/1080.;
+    float safe=max(1.,.875/scale), inset=26.*safe;
+    float labelMargin=inset-reach+labelBounds.x+2.;
+    float rightStrip=strip.x+labelBounds.y+1.;
+    float2 size=pixels/scale, pivot=.5*size;
+    float right=size.x-inset,bottom=size.y*.817-19.*safe;
+    float cut=max(size.y*.285,211.*safe);
+    float bevel=right-inset-cut;
+    float2 dx,dz;
+    axes(size,dx,dz);
+    float2 lo=pivot-inset,hi=float2(right,bottom)-pivot;
+    float diag=bevel-pivot.x+pivot.y;
+    MuMark queue[8]=(MuMark[8])0;
+    uint4 sizes=0;
+    uint valid=g.valid,n=0;
+    [loop] while(valid) {
+        uint i=firstbitlow(valid);valid&=valid-1;
+        float2 v=targetOffset(g,i);
+        if(any(abs(v)>2049.))continue;
+#ifdef MU_LINKED
+        // MU4's DXBC multiplies X first and adds the Z term. DXC otherwise
+        // contracts the opposite pair, moving pixels on exact glyph edges.
+        float2 d=mad(dz,v.y,dx*v.x);
+#else
+        float2 d=dx*v.x+dz*v.y;
+#endif
+        float2 mark=pivot+d;
+        bool approx=((g.approx>>i)&1)!=0;
+        MuMark m;
+        m.dir=d; m.anchor=mark;
+        m.bits=((bins[0].words[WF_IDS+(i>>2)]>>(8*(i&3)))&255)
+                |(uint(approx)<<8)|(uint(isArrived(v,approx))<<9);
+        m.side=FIELD;m.along=-1.e8;
+        if(!(all(mark>=inset)&&mark.x<=min(right,bevel+mark.y)&&mark.y<=bottom)) {
+            float tx=d.x>=0?d.x/hi.x:-d.x/lo.x;
+            float ty=d.y>=0?d.y/hi.y:-d.y/lo.y;
+            float t=max(max(tx,ty),(d.x-d.y)/diag);
+            float2 hit=pivot+d/t;
+            m.side=hit.y<inset+32.*safe?TOP:hit.y>bottom-32.*safe?BOTTOM:hit.x<pivot.x?LEFT:RIGHT;
+            m.along=m.side<2?hit.x:hit.y;
+            sizes+=uint4(m.side==0,m.side==1,m.side==2,m.side==3);
+        }
+        // Stable global ordering preserves slot order on the ground and
+        // increasing along-coordinate within each lane, including ties.
+        uint j=n;
+        [unroll] for(uint step=0;step<7;step++) {
+            if(j>0 && m.along<queue[max(j,1u)-1].along) {
+                queue[j]=queue[j-1];
+                j--;
+            }
+        }
+        queue[j]=m;++n;
+    }
+    float4 cursor=float4(labelMargin,labelMargin,inset+corner,inset+corner);
+    uint4 ranks=0;
+    uint masks[25];
+    [unroll]for(uint k=0;k<25;k++)masks[k]=0;
+    [loop]for(uint j=0;j<n;j++) {
+        MuMark m=queue[j];
+        float2 mark=m.anchor,lab,rectLo,rectHi;
+        uint side=m.side;
+        if(side==FIELD) {
+            lab=mark+float2(0,mark.y<inset+44.*safe?groundOffset:-groundOffset);
+            lab.x=clamp(lab.x,labelMargin,min(size.x-labelMargin,bevel+lab.y-bevelMargin));
+            rectLo=min(mark-13.,lab-labelBounds);
+            rectHi=max(mark+13.,lab+labelBounds);
+        } else {
+            bool horizontal=side<2;
+            float low=horizontal?labelMargin:inset+corner;
+            float high=horizontal?(side==TOP?right-cut:size.x-labelMargin):bottom-corner;
+            float gap=min(horizontal?spacing.x:spacing.y,(high-low)/max(1.,float(sizes[side])-1.));
+            float along=clamp(m.along,cursor[side],high-float(sizes[side]-1-ranks[side])*gap);
+            uint4 hitSide=uint4(side==0,side==1,side==2,side==3);
+            cursor=lerp(cursor,along+gap,float4(hitSide));ranks+=hitSide;
+            mark=horizontal?float2(along,side==TOP?inset:bottom):
+                      float2(side==LEFT?inset:min(right,bevel+along),along);
+            lab=mark+(horizontal?float2(0,side==TOP?captionOffset.y:-captionOffset.y):
+                                float2(side==LEFT?captionOffset.x:-captionOffset.x,0));
+            // Keep the whole eligible strip, even its transparent pixels.
+            // MU4 gives the first matching item precedence at tight spacing.
+            if(horizontal) {
+                rectLo=mark-float2(labelBounds.x,strip.y);
+                rectHi=mark+float2(labelBounds.x,strip.y);
+            } else {
+                rectLo=float2(side==LEFT?inset-reach:min(right,bevel+along-reach)-rightStrip,along-reach);
+                rectHi=float2(side==LEFT?inset+strip.x:right+reach,along+reach);
+            }
+        }
+        uint at=MU_RECORD+j*7;
+        bins[b].words[at]=m.bits|(side<<10);
+        bins[b].words[at+1]=asuint(mark.x);bins[b].words[at+2]=asuint(mark.y);
+        bins[b].words[at+3]=asuint(lab.x);bins[b].words[at+4]=asuint(lab.y);
+        bins[b].words[at+5]=asuint(m.dir.x);bins[b].words[at+6]=asuint(m.dir.y);
+        uint2 tileLo=min(uint2(saturate((rectLo-1.)/size)*MU_GRID),MU_GRID-1);
+        uint2 tileHi=min(uint2(saturate((rectHi+1.)/size)*MU_GRID),MU_GRID-1);
+        muSpan(masks,0,tileLo.x,tileHi.x,1u<<j);
+        muSpan(masks,16,tileLo.y,tileHi.y,1u<<j);
+    }
+    [unroll]for(uint w=0;w<25;w++)bins[b].words[MU_START+w]=masks[w];
+    bins[b].words[MU_VIEW]=muView(pixels);
+    bins[b].words[MU_KEY]=muKey();
+    bins[b].words[MU_END]=MU_MAGIC;
+}

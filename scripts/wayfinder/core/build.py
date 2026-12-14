@@ -56,10 +56,11 @@ def feature_mask(kernel):
     return flags[0]
 
 
-def compile_kernel(out=OUT, source=SOURCE):
+def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=()):
+    hd = HD if hd is None else hd
     out.mkdir(parents=True, exist_ok=True)
     for filename, value in FROZEN.items():
-        checked(HD / filename, value)
+        checked(hd / filename, value)
     tables = source / "seed"
     if (tables / "basis.hlsli").read_text(encoding="utf-8") != expected_basis(tables):
         raise ValueError("Stale seed basis, regenerate with core/basis.py")
@@ -67,14 +68,17 @@ def compile_kernel(out=OUT, source=SOURCE):
     nav = out / "navigation.dxil"
     text = out / "combined.ll"
     binary = out / "combined.dxil"
+    flags = [f"-D{define}" for define in defines]
+    for folder in (source, source / "map", *includes):
+        flags.extend(["-I", folder])
     subprocess.run([compiler, "-T", "cs_6_0", "-E", "main", "-HV", "2021", "-O3", "-WX",
-                    "-I", source, "-I", source / "map", "-Fo", nav, source / "kernel.hlsl"],
+                    *flags, "-Fo", nav, source / "kernel.hlsl"],
                    check=True, cwd=out)
     module = subprocess.check_output([compiler, "-dumpbin", nav]).decode()
-    native = (HD / "native.ll").read_text()
+    native = (hd / "native.ll").read_text()
     combined = fuse_native(extended_product(module), native)
     text.write_text(combined, encoding="utf-8", newline="\n")
-    subprocess.run([HD / "shader_tool.exe", "assemble", text, binary, SDK], check=True, cwd=out)
+    subprocess.run([hd / "shader_tool.exe", "assemble", text, binary, SDK], check=True, cwd=out)
     final = subprocess.check_output([compiler, "-dumpbin", binary]).decode()
     if "NumThreads=(8,4,4)" not in final:
         raise ValueError("Expected 128 hardware threads per group")
@@ -86,7 +90,11 @@ def compile_kernel(out=OUT, source=SOURCE):
 
 
 def replace_kernel(blob, kernel):
-    """Preserve HD13's single-permutation envelope and update each length."""
+    return replace_permutation(blob, kernel, FROZEN["combined.dxil"])
+
+
+def replace_permutation(blob, code, expected):
+    """Preserve a single-permutation SHAD envelope and update each length."""
     data = bytearray(blob)
     def word(i):
         return struct.unpack_from("<I", data, i)[0]
@@ -94,14 +102,14 @@ def replace_kernel(blob, kernel):
     start = table + word(table+20) + word(table+28)
     offset = start + 92
     if (word(table+8) != 1 or start+word(start+24) != len(blob)
-            or digest(data[offset:]) != FROZEN["combined.dxil"]):
-        raise ValueError("Unexpected compute permutation layout")
-    delta = len(kernel) - len(data) + offset
+            or digest(data[offset:]) != expected):
+        raise ValueError("Unexpected SHAD permutation layout or source bytecode")
+    delta = len(code) - len(data) + offset
     for pos in (24, table-4, table+24, start+12, start+24, start+84):
         struct.pack_into("<I", data, pos, word(pos)+delta)
-    data[offset:] = kernel
-    if word(24) != len(data) or data[offset:] != kernel:
-        raise ValueError("Bad compute envelope")
+    data[offset:] = code
+    if word(24) != len(data) or data[offset:] != code:
+        raise ValueError("Bad SHAD envelope")
     return bytes(data)
 
 

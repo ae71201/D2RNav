@@ -39,10 +39,12 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
    }else if(r>=310.625&&r<=322.625&&frac(r)==.625){
     float2 p=lights[k].xy;
     InterlockedMin(landmarkIndex,(min(65534u,uint(dot(p,p)*.25))<<16)|i);
+#ifndef NAV_DIRECT
    }else if(r==47.625){
     float2 pos=lights[k].xy;
     float dist=dot(pos,pos);
     if(dist<1024.)InterlockedMin(actorIndex,(uint(dist*63)<<16)|i);
+#endif
    }
  }
  GroupMemoryBarrierWithGroupSync();

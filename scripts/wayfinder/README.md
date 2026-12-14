@@ -1,11 +1,13 @@
-# Wayfinder 双版本
+# Wayfinder 双版本 · v1.0.0 历史记录
+
+> 本文仅记录 [v1.0.0 的 P、M 两版](https://github.com/gjy991229/D2RNav/tree/v1.0.0)。当前 Edge、Head、Feet 三种模式的实现与构建方式见[项目文档](../../docs/project.md)。
 
 游戏构建 95039，公共接口 574601。两包复用[同一份 128 线程兼容内核](core/README.md)，均使用 8×4×4 线程组。通过构建阶段共享资源，各包可独立加载。每次只选一个版本，两者的同名粒子像素着色器承担不同工作。
 
 | 发布包 | 数据读取 | 绘制 |
 | --- | --- | --- |
-| [D2RNavP](../../packages/D2RNavP-Hell.zip) | [粒子读取](particle/guide.hlsli)取玩家逻辑坐标和槽内标签，按有效掩码压紧空位 | [头顶箭头和名称](particle/station.hlsli)，每行两个，奇数末项居中。五城隐藏。只替换一种图形着色器 |
-| [D2RNavM](../../packages/D2RNavM-Hell.zip) | [发送端](hd/station.hlsli)取带小数的平滑位置，[透明合成](hd/trace.hlsl)转发色差，[地图合成](hd/compose.hlsl)解码 | [中央及左右小地图](hd/layout.hlsli)显示标记和名称，城镇保留有效出口。地图关闭时隐藏 |
+| [D2RNavP](https://github.com/gjy991229/D2RNav/blob/v1.0.0/packages/D2RNavP-Hell.zip) | [粒子读取](particle/guide.hlsli)取玩家逻辑坐标和槽内标签，按有效掩码压紧空位 | [头顶箭头和名称](particle/station.hlsli)，每行两个，奇数末项居中。五城隐藏。只替换一种图形着色器 |
+| [D2RNavM](https://github.com/gjy991229/D2RNav/blob/v1.0.0/packages/D2RNavM-Hell.zip) | [发送端](hd/station.hlsli)取带小数的平滑位置，[透明合成](hd/trace.hlsl)转发色差，[地图合成](hd/compose.hlsl)解码 | [中央及左右小地图](hd/layout.hlsli)显示标记和名称，城镇保留有效出口。地图关闭时隐藏 |
 
 [构建与验收](EXECUTION.md) · [联调结果](dual/RESULTS.md) · [底座性能](core/RESULTS.md) · [分离阶段基线](RESULTS.md)
 

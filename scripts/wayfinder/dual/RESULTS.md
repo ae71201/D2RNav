@@ -1,8 +1,10 @@
-# D2RNavM 与 D2RNavP 验收记录
+# D2RNavM 与 D2RNavP 验收记录 · v1.0.0 历史记录
+
+> 本文仅记录 [v1.0.0 的 P、M 两版](https://github.com/gjy991229/D2RNav/tree/v1.0.0)。当前 Edge、Head、Feet 三种模式的实现与构建方式见[项目文档](../../../docs/project.md)。
 
 2026-12-14，游戏构建 95039。两包沿用 [WayfinderCore](../core/README.md) 的 128 线程兼容版本，计算着色器和地图数据不变。原有 HD14、T4 保留。新包需要分别加载。
 
-[HD15 小地图版](../../../packages/D2RNavM-Hell.zip) · [T5 头顶粒子版](../../../packages/D2RNavP-Hell.zip) · 验收摘要（本地输出） · [构建步骤](../EXECUTION.md) · [上一版](HD14-T4.md)
+[HD15 小地图版](https://github.com/gjy991229/D2RNav/blob/v1.0.0/packages/D2RNavM-Hell.zip) · [T5 头顶粒子版](https://github.com/gjy991229/D2RNav/blob/v1.0.0/packages/D2RNavP-Hell.zip) · 验收摘要（本地输出） · [构建步骤](../EXECUTION.md) · [上一版](HD14-T4.md)
 
 ## 标准尺寸优先
 

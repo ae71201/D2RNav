@@ -2,20 +2,24 @@
 from PIL import Image, ImageDraw, ImageFont
 
 
-def atlas():
-    from catalog import read_names, T3, uint_table
+def atlas(*, native23=False, names=None):
+    if names is None:
+        from catalog import read_names, T3, uint_table
 
-    names = read_names((T3 / "atlas.hlsli").read_text(encoding="ascii"))
+        names = read_names((T3 / "atlas.hlsli").read_text(encoding="ascii"))
+    else:
+        from ..catalog import uint_table
     characters = sorted(set("".join(names)))
     if len(characters) > 256:
         raise ValueError("Particle glyph indices must fit in one byte")
     index = {c: i for i, c in enumerate(characters)}
     words = [int.from_bytes(bytes(index[c] for c in name), "little") for name in names]
     fonts = []
-    for name, size, width, height, bits in (
+    sizes = (("yahei23", 23, 24, 26, 3),) if native23 else (
         ("regular", 19, 20, 22, 3),
         ("compact", 13, 13, 16, 2),
-    ):
+    )
+    for name, size, width, height, bits in sizes:
         font = ImageFont.truetype("C:/Windows/Fonts/msyh.ttc", size)
         rows = []
         for char in characters:
@@ -25,6 +29,14 @@ def atlas():
                 raise ValueError(f"Glyph exceeds its {name} cell: {char}")
             ImageDraw.Draw(image).text(((width-left-right)//2, (height-top-bottom)//2),
                                        char, fill=255, font=font)
+            if native23:
+                # Ten 3-bit samples per uint. Pack across scanlines so each
+                # glyph fits in 16 uint4s in the SM5 immediate buffer.
+                samples = [round(7 * v / 255) for v in image.tobytes()]
+                samples.extend([0] * (640 - len(samples)))
+                rows.extend(sum(v << (i * 3) for i, v in enumerate(samples[j:j+10]))
+                            for j in range(0, 640, 10))
+                continue
             for y in range(height):
                 pixels = [round(((1 << bits)-1) * image.getpixel((x, y)) / 255)
                           for x in range(width)]

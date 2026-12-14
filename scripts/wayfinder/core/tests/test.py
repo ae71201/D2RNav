@@ -69,6 +69,15 @@ def targets(frame, row, scenes, maps):
             coords.append(pack(x+30*((v & 31)-16), y+30*(((v >> 5) & 31)-16)))
     elif lv == 102 and coords[1] == pack(124, 38):
         coords[1] = pack(40, 65)
+    elif lv == 124:
+        # HD13 picked the opposite champion pack. Act V object preset 56
+        # is the actual boss start in each of the four Nihl*.ds1 files.
+        coords[0] = {
+            pack(30, 208): pack(394, 205),
+            pack(207, 393): pack(205, 20),
+            pack(206, 32): pack(206, 391),
+            pack(388, 216): pack(20, 205),
+        }[coords[0]]
     points = {i: (label, pt) for i, (label, pt) in enumerate(zip(labels, coords, strict=True))
               if label and pt is not None}
     if bool(points) == (lv in EMPTY):

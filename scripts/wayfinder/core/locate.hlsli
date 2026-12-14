@@ -1,3 +1,9 @@
+#ifdef NAV_DIRECT
+// Calibrated for the default camera, 441.94 world units above the player.
+float2 cameraPlayer(float3 eye,float3 back) {
+    return (eye.xz-back.xz*(441.94/back.y))*.5-.5;
+}
+#endif
 void locateAndPublish(){
  uint g=bins[0].words[217],act=bins[0].words[219];
  bool fresh=bins[0].words[216]==SEED_KEY&&bins[0].words[218]==~g;
@@ -24,11 +30,17 @@ void locateAndPublish(){
  uint prior=(act>=1&&act<=5&&bins[0].words[220]==proof(g,act))?act:0;
  act=nowAct?nowAct:prior;
  float3 eye=cam[12].xyz,back=cam[11].xyz;
+#ifdef NAV_DIRECT
+ if(abs(back.y)<.025){clearScene(WF_SEEDED,act);return;}
+ float2 hero=cameraPlayer(eye,back);
+ bool seen=false;
+#else
  float2 hero=eye.xz;
  if(abs(back.y)>.025)hero-=back.xz*(eye.y/back.y);
  bool seen=actorIndex!=0xffffffffu;
  if(seen)hero=worldXZ(lights[lightOffset(actorIndex&65535)].xyz);
  hero*=.5;
+#endif
  if(any(hero<0)||any(hero>65534)){clearScene(WF_SEEDED,act);return;}
  game=g;person=int2(round(hero));
  bins[0].words[WF_POSITION]=pack(person);
@@ -65,6 +77,11 @@ void locateAndPublish(){
  bool continuous=prior&&g==bins[0].words[238]&&all(travel<=8);
  bool townJump=!nowAct&&validLast&&(lv==1||lv==40||lv==75||lv==103||lv==109)&&any(travel>16);
  if(townJump)hit=false;
+#ifdef NAV_DIRECT
+ // The broad River of Flame cache also spans the Act II sewer.
+ if(lv==107&&!nowAct&&any(travel>96)&&all(abs(unpack(prev)-int2(7800,5919))<=12)
+    && inside(person,int2(7500,6500),int2(400,400)))hit=false;
+#endif
  [branch]if(!hit){
    if(nowAct){
     bins[0].words[219]=nowAct;bins[0].words[220]=proof(g,nowAct);
@@ -127,5 +144,8 @@ void locateAndPublish(){
  bins[0].words[WF_FILTERED]=pack(whole);bins[0].words[WF_FRACTION]=fracCode;
  bins[0].words[WF_FLAGS]=flags|(uint(seen)<<24);
  bins[0].words[242]=pack(person);
+#ifdef NAV_EDGE_CACHE
+ if(flags&0xff00u){ DeviceMemoryBarrier(); muLayout(); }
+#endif
  publish((flags&0xff00u)?WF_GUIDING:WF_LOCATED);
 }

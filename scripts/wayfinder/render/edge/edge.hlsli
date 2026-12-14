@@ -1,0 +1,113 @@
+#include "geometry.hlsli"
+
+float4 paintEdge(float4 scene, float2 r, float2 q, float2 direction,
+                 bool onGround, Target t, float scale) {
+    if (!widths[t.id]) return 0;
+    float3 tint = accentFor(t, onGround && t.arrived);
+    float2 e = abs(r / magnify);
+    e.x -= extraWidth / magnify;
+    [branch] if (e.x < 44. && e.y < 15. && e.x + e.y < 55.)
+        return panelInk(tint, textCoverage(t.id, r));
+
+    q /= magnify;
+    float sd = markerDistance(q, direction, onGround, !onGround && t.approximate);
+    // Edge distinguishes estimated ground points with a split diamond.
+    if (onGround && t.approximate) sd = min(sd, abs(q.x) - 1.6);
+    float glyph = saturate(.55 + sd);
+    return float4(tint * glyph, glyph);
+}
+
+float4 drawEdge(float4 scene,float2 screen,float2 pixels){
+    // Keep the minimum HUD margins, without applying its 0.875 floor to
+    // the PU2 artwork. This keeps 720p on PU2's original compact glyphs.
+    float scale=pixels.y/1080.;
+    float safe=max(1.,.875/scale);
+    float inset=26.*safe;
+    float labelMargin=inset-reach+labelBounds.x+2.;
+    float rightStrip=strip.x+labelBounds.y+1.;
+    float2 size=pixels/scale, px=screen/scale, pivot=.5*size;
+    float right=size.x-inset, bottom=size.y*.817-19.*safe;
+    float cut=max(size.y*.285,211.*safe);
+    float bevel=right-inset-cut;
+    if(px.y<inset-reach||px.y>bottom+reach||px.x<inset-reach||px.x>right+reach)return scene;
+
+    uint side=FIELD;
+    if(px.y<=inset+strip.y)side=TOP;
+    else if(px.y>=bottom-strip.y)side=BOTTOM;
+    else if(px.x<=inset+strip.x)side=LEFT;
+    else if(px.x>=min(right,bevel+px.y)-rightStrip)side=RIGHT;
+
+    Guide g;
+    [branch]if(!loadGuide(g))return scene;
+    uint valid=g.valid;
+    float2 dx,dz;
+    axes(size,dx,dz);
+    float2 lo=pivot-inset, hi=float2(right,bottom)-pivot;
+    float diag=bevel-pivot.x+pivot.y;
+    bool horizontal=side<2;
+    float2 items[WF_CAPACITY];
+    uint n=0,selected=WF_CAPACITY;
+    float2 anchor=0,caption=0;
+    [loop]while(valid){
+        uint i=firstbitlow(valid);valid&=valid-1;
+        float2 v=targetOffset(g,i);
+        if(any(abs(v)>2049.))continue;
+        float2 d=dx*v.x+dz*v.y;
+        float2 mark=pivot+d;
+        // An in-view target owns exactly one marker, including at zero
+        // distance. Never normalize its bearing or reserve a perimeter slot.
+        [branch]if(all(mark>=inset)&&mark.x<=min(right,bevel+mark.y)&&mark.y<=bottom){
+            if(abs(px.y-mark.y)>groundRange||abs(px.x-mark.x)>112.)continue;
+            float2 lab=mark+float2(0,mark.y<inset+44.*safe?groundOffset:-groundOffset);
+            lab.x=clamp(lab.x,labelMargin,min(size.x-labelMargin,bevel+lab.y-bevelMargin));
+            float2 q=px-mark,r=px-lab;
+            if(dot(abs(q),float2(1,1))>13.&&any(abs(r)>=labelBounds))continue;
+            selected=i;anchor=mark;caption=lab;
+            break;
+        }
+        [branch]if(side==FIELD)continue;
+        float tx=d.x>=0?d.x/hi.x:-d.x/lo.x;
+        float ty=d.y>=0?d.y/hi.y:-d.y/lo.y;
+        float t=max(max(tx,ty),(d.x-d.y)/diag);
+        float2 hit=pivot+d/t;
+        uint lane=hit.y<inset+32.*safe?TOP:hit.y>bottom-32.*safe?BOTTOM:hit.x<pivot.x?LEFT:RIGHT;
+        if(lane!=side)continue;
+        float along=horizontal?hit.x:hit.y;
+        float2 carry=float2(along,i);
+        [unroll]for(uint j=0;j<WF_CAPACITY-1;++j){
+            if(j<n){
+                float2 prior=items[j];
+                bool swapPair=carry.x<prior.x;
+                items[j]=swapPair?carry:prior;
+                carry=swapPair?prior:carry;
+            }
+        }
+        items[n]=carry;
+        n++;
+    }
+    bool onGround=selected<WF_CAPACITY;
+    [branch]if(!onGround){
+        if(n==0)return scene;
+        float low=horizontal?labelMargin:inset+corner;
+        float high=horizontal?(side==TOP?right-cut:size.x-labelMargin):bottom-corner;
+        float gap=min(horizontal?spacing.x:spacing.y,(high-low)/max(1.,float(n)-1.));
+        float where=horizontal?px.x:px.y;
+        [loop]for(uint j=0;j<n;++j){
+            float along=clamp(items[j].x,low,high-float(n-1-j)*gap);
+            low=along+gap;
+            if(abs(where-along)>(horizontal?labelBounds.x:reach))continue;
+            selected=uint(items[j].y);
+            float2 mark=horizontal?float2(along,side==TOP?inset:bottom):
+                                    float2(side==LEFT?inset:min(right,bevel+along),along);
+            float2 lab=mark+(horizontal?float2(0,side==TOP?captionOffset.y:-captionOffset.y):
+                                        float2(side==LEFT?captionOffset.x:-captionOffset.x,0));
+            anchor=mark;caption=lab;
+            break;
+        }
+    }
+    [branch]if(selected>=WF_CAPACITY)return scene;
+    Target target;
+    if (!readTarget(g,selected,target)) return scene;
+    float2 d = dx * target.offset.x + dz * target.offset.y;
+    return paintEdge(scene,px-caption,px-anchor,d,onGround,target,scale);
+}

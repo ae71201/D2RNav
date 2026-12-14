@@ -1,14 +1,10 @@
-"""Verify the two distribution archives and replay the public WF1 samples."""
-import hashlib
+"""Verify the fixed release names, shared data, shaders and distribution manifest."""
 import json
-from pathlib import Path
 import struct
-import sys
-import zipfile
 
-ROOT = Path(__file__).resolve().parents[1]
-sys.path.insert(0, str(ROOT / "scripts/wayfinder/dual"))
-import wire
+from nav import (ASSETS, CS, GAME_BUILD, MODES, PACKAGES, PS, ROOT, common_files,
+                 digest, prefix, read_zip, version)
+from scripts.wayfinder.dual import wire
 
 
 def check(ok, message):
@@ -16,30 +12,55 @@ def check(ok, message):
         raise ValueError(message)
 
 
+def inspect(folder, modes=tuple(MODES)):
+    expected = {MODES[m] + ".zip" for m in modes}
+    actual = {p.name for p in folder.iterdir() if p.suffix.lower() == ".zip"}
+    check(actual == expected, f"Unexpected package set: {sorted(actual ^ expected)}")
+    common = {k: digest(v) for k, v in common_files().items()}
+    baseline = json.loads((ASSETS / "baseline.json").read_bytes())
+    locked = version() == baseline["version"]
+    if locked:
+        check(digest(json.dumps(common, sort_keys=True).encode()) == baseline["common_sha256"],
+              "Common resources differ from the migration baseline")
+    products = {}
+    kernels = {}
+    pixels = set()
+    for mode in modes:
+        name = MODES[mode]
+        path = folder / (name + ".zip")
+        files = read_zip(path, prefix(mode))
+        check(set(files) == set(common) | {CS, PS, "modinfo.json"}, f"{name}: file list")
+        check(json.loads(files["modinfo.json"]) == dict(name=name, savepath="../"), f"{name}: modinfo")
+        for key, expected_hash in common.items():
+            check(digest(files[key]) == expected_hash, f"{name}: {key}")
+        unique = {key: digest(files[key]) for key in (CS, PS, "modinfo.json")}
+        if locked:
+            ref = baseline["modes"][mode]
+            check((unique[CS], unique[PS]) == (ref["compute"], ref["pixel"]),
+                  f"{name}: shader pair differs from {ref['source']}")
+        kind = "edge" if mode == "edge" else "panel"
+        check(kernels.setdefault(kind, unique[CS]) == unique[CS], "Head and Feet must share CS")
+        check(unique[PS] not in pixels, f"{name}: duplicate layout")
+        pixels.add(unique[PS])
+        products[name] = dict(sha256=digest(path.read_bytes()), files=unique)
+        print(f"{name}: {len(files)} files OK")
+    check(len(set(kernels.values())) == len(kernels), "Edge must use its own CS")
+    return dict(version=version(), game_build=GAME_BUILD, common=common, modes=products)
+
+
+def metadata(folder, modes=tuple(MODES), *, write=False):
+    report = inspect(folder, modes)
+    sums = "".join(f"{item['sha256']}  {name}.zip\n" for name, item in report["modes"].items())
+    for file, content in (("manifest.json", json.dumps(report, indent=2) + "\n"), ("SHA256SUMS", sums)):
+        path = folder / file
+        if write:
+            path.write_bytes(content.encode())
+        else:
+            check(path.read_bytes() == content.encode(), f"Invalid {file}")
+
+
 def verify_archives():
-    folder = ROOT / "packages"
-    sums = {name: digest for digest, name in
-            (line.split() for line in (folder / "SHA256SUMS").read_text().splitlines())}
-    manifests = []
-    for name, count in (("D2RNavP", 143), ("D2RNavM", 147)):
-        archive = folder / (name + "-Hell.zip")
-        check(hashlib.sha256(archive.read_bytes()).hexdigest() == sums[archive.name], name)
-        files = json.loads((folder / (name + ".json")).read_text())
-        manifests.append(files)
-        prefix = f"mods/{name}/{name}.mpq/"
-        with zipfile.ZipFile(archive) as z:
-            check(len(files) == count and sorted(z.namelist()) ==
-                  sorted(prefix + key for key in files), "archive layout")
-            for key, expected in files.items():
-                data = z.read(prefix + key)
-                check(hashlib.sha256(data).hexdigest() == expected, key)
-            check(json.loads(z.read(prefix + "modinfo.json")) ==
-                  dict(name=name, savepath="../"), "modinfo")
-            check(z.read(prefix + "data/global/dataversionbuild.txt") == b"95039", "build")
-        print(name, count, "files verified")
-    for key in ("cs_light_bin_c.bin", "cs_light_grid_c.bin"):
-        path = "data/hd/shaders/" + key
-        check(manifests[0][path] == manifests[1][path], path)
+    metadata(PACKAGES)
 
 
 def replay():

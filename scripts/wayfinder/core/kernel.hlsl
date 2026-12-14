@@ -11,6 +11,16 @@ static const uint SEED_KEY=0x57465331u;
 #include "map/choose.hlsli"
 #include "seed/scan.hlsli"
 #include "frame.hlsli"
+#ifdef NAV_EDGE_CACHE
+#define MU_LINKED 1
+#define NAV_STYLE 2
+#define NAV_EDGE 2
+#define camera cam
+#define pairOf unpack
+#include "layout.hlsli"
+#undef pairOf
+#undef camera
+#endif
 #include "locate.hlsli"
 #include "seed/dispatch.hlsli"
 

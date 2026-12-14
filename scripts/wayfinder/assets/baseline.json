@@ -1,0 +1,25 @@
+{
+  "version": "2.0.0",
+  "game_build": "95039",
+  "modes": {
+    "edge": {
+      "source": "D2RNavMU6",
+      "source_zip": "e15f08e912c783ab67bcc26a76cdf73243826c774dea32b1f12f151fd152663e",
+      "compute": "85283d7a1a82d7fa8048c63343f947969990898cf0b1d332fc59f2157eec5b4e",
+      "pixel": "45f2f39302ba7e6c0673fed09ede1f3096e631fe71063b35e063cce73a3f0670"
+    },
+    "head": {
+      "source": "D2RNavPU3",
+      "source_zip": "bcafd036cba7fdc8b02932368557944e3166b45f65d97ee2b1a023db522f7b89",
+      "compute": "8da26625a943ce592e3ab3ac6475b0d0a9c56d3211aec795ca189e10b5cee311",
+      "pixel": "64e1933c28e7fc8e6f8450e0dc07356fecdde1addd133afd8493ae18ab6ebf0d"
+    },
+    "feet": {
+      "source": "D2RNavPU4",
+      "source_zip": "717e56c8d79eca6c8e7a29e930fa3349a1ae345dc4608c932c9a86b2d255bae3",
+      "compute": "8da26625a943ce592e3ab3ac6475b0d0a9c56d3211aec795ca189e10b5cee311",
+      "pixel": "cec54f63738c706ae3ef0aa7324fd1ed4db219694d8f495aca133cb6fbb43dbf"
+    }
+  },
+  "common_sha256": "51cdf5fe725120d1b4510d6e5d336e23607fee92400c794ed88b89ed00bb8764"
+}
