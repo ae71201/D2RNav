@@ -154,8 +154,18 @@ def generate(path):
         # Once the anchor is known, only one orientation is reachable.
         rules, primary, check = [], [], []
         start, count, g, num, length, tick, guard_tick = meta[7*f:7*f+7]
-        new_meta.extend((len(rules)//6,count,len(check),num,length,tick,guard_tick))
         check.extend(guards[g:g+num*length])
+        if f == 4:
+            # Both Lut west captures match the existing 22 primary tiles.
+            # The second room draws its 14 variants at these RNG steps.
+            steps = (11,12,13,14,19,22,30,38,43,44,45,52,53,54)
+            assert length == len(steps)
+            row = [(tag & ~(255 << 10)) | (step << 10)
+                   for tag, step in zip(check[:length], steps)]
+            assert all(row != check[i:i+length] for i in range(0,len(check),length))
+            check.extend(row)
+            num += 1
+        new_meta.extend((len(rules)//6,count,0,num,length,tick,guard_tick))
         for j in range(start,start+count):
             off,n,src,size,refs,aux = info[j*6:j*6+6]
             assert refs == n-1
