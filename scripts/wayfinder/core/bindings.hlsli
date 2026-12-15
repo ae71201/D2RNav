@@ -12,3 +12,9 @@ RWStructuredBuffer<uint> counts:register(u0);
 uint used(uint p){return (p&63)+((p>>6)&1023)+((p>>16)&255)+(p>>24);}
 StructuredBuffer<uint2> depthBounds:register(t5);
 float2 worldXZ(float3 v){return v.x*cam[9].xz+v.y*cam[10].xz+v.z*cam[11].xz+cam[12].xz;}
+#ifdef NAV_DIRECT
+// Calibrated for the default camera, 441.94 world units above the player.
+float2 cameraPlayer(float3 eye,float3 back){
+ return (eye.xz-back.xz*(441.94/back.y))*.5-.5;
+}
+#endif

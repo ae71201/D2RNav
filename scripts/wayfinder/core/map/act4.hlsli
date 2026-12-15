@@ -4,10 +4,15 @@ int2 mesaDoor(int4 a,int4 b){
  int2 lo=max(a.xy,b.xy),hi=min(a.xy+a.zw,b.xy+b.zw);
  return (lo+hi)/2-(hi.x>lo.x?int2(20,0):int2(0,20));
 }
-void hellGate(uint id){
- // The fortress uses the separate 8x24 FortMesa transition.
- int2 p=min(area,id)==103?int2(5160,5086):mesaDoor(rect(area),rect(id));
- mark(id,p-orig);
+bool gatePosition(uint id,out int2 p){
+ if(area>=103&&area<=106){
+  p=(min(area,id)==103?int2(5160,5086):mesaDoor(rect(area),rect(id)))-orig;
+  return true;
+ }
+ int4 b=rect(id);
+ int2 lo=max(orig,b.xy),hi=min(orig+span,b.xy+b.zw);
+ p=(lo+hi)/2-orig;
+ return !any(hi<lo)&&any(hi!=lo);
 }
 bool lavaInside(int2 p,int4 city){
  // WarpLava can only occupy a non-border cell.
@@ -47,7 +52,7 @@ void calibrateHell(){
   // box around the player, which would capture the adjacent plains.
   int best=0;
   int4 ra=a0,rb=b0,rc=c0;
-  LOOP for(uint k=0;k<32;k++){
+  LOOP for(uint k=0;k<32;k+=stepOnce){
    int4 a=int4(fromAtlas(fetch_hellXY(k*3)),a0.zw);
    int4 b=int4(fromAtlas(fetch_hellXY(k*3+1)),b0.zw);
    int4 c=int4(fromAtlas(fetch_hellXY(k*3+2)),c0.zw);

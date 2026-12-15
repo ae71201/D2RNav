@@ -12,14 +12,33 @@ struct MuMark {
     uint side, bits;
 };
 
+// The publisher is the only remaining lane. Map and seed data are no
+// longer live. Rows 0..15 hold the eight ordered records, 16..40 the
+// column/row masks. The standalone layout test has its own workspace.
+#ifndef MU_LINKED
+groupshared uint4 lookup[41];
+#endif
+void muSave(uint index, MuMark m) {
+    lookup[2*index] = asuint(float4(m.dir,m.anchor));
+    lookup[2*index+1] = uint4(asuint(m.along),m.side,m.bits,0);
+}
+MuMark muLoad(uint index) {
+    float4 v=asfloat(lookup[2*index]);
+    uint4 info=lookup[2*index+1];
+    MuMark m;
+    m.dir=v.xy; m.anchor=v.zw;
+    m.along=asfloat(info.x); m.side=info.y; m.bits=info.z;
+    return m;
+}
+
 // Each rectangle contributes one bit to each covered column and row. At a
 // tile, column & row exactly recovers the set of intersecting rectangles.
 // Four bytes share a uint. The layout and complete 64x36 grid take 84 words.
-void muSpan(inout uint mask[25], uint start, uint lo, uint hi, uint bit) {
+void muSpan(uint start, uint lo, uint hi, uint bit) {
     [loop] for(uint k=lo>>2;k<=(hi>>2);++k) {
         uint left=k==(lo>>2)?(lo&3)*8:0;
         uint right=k==(hi>>2)?(3-(hi&3))*8:0;
-        mask[start+k]|=(bit*0x01010101u)&(0xffffffffu<<left)&(0xffffffffu>>right);
+        lookup[16+start+k].x|=(bit*0x01010101u)&(0xffffffffu<<left)&(0xffffffffu>>right);
     }
 }
 
@@ -42,8 +61,12 @@ void muLayout() {
     g.hero=pairOf(bins[0].words[WF_FILTERED])-pairOf(bins[0].words[WF_ORIGIN]);
 
     float scale=pixels.y/1080.;
-    float safe=max(1.,.875/scale), inset=26.*safe;
-    float labelMargin=inset-reach+labelBounds.x+2.;
+    float safe=max(1.,.875/scale);
+    // Keep the original reciprocal-height rounding on sub-1080p views.
+    float inset=max(26.,(26.*.875*1080.)*(1./pixels.y));
+    // Keep the fused small-view clamp separate from the rounded marker inset.
+    float margin=labelBounds.x+2.-reach;
+    float labelMargin=max(26.+margin,mad(26.*.875*1080.,1./pixels.y,margin));
     float rightStrip=strip.x+labelBounds.y+1.;
     float2 size=pixels/scale, pivot=.5*size;
     float right=size.x-inset,bottom=size.y*.817-19.*safe;
@@ -53,7 +76,6 @@ void muLayout() {
     axes(size,dx,dz);
     float2 lo=pivot-inset,hi=float2(right,bottom)-pivot;
     float diag=bevel-pivot.x+pivot.y;
-    MuMark queue[8]=(MuMark[8])0;
     uint4 sizes=0;
     uint valid=g.valid,n=0;
     [loop] while(valid) {
@@ -78,7 +100,8 @@ void muLayout() {
             float tx=d.x>=0?d.x/hi.x:-d.x/lo.x;
             float ty=d.y>=0?d.y/hi.y:-d.y/lo.y;
             float t=max(max(tx,ty),(d.x-d.y)/diag);
-            float2 hit=pivot+d/t;
+            // Preserve the original projection rounding after moving the queue to LDS.
+            float2 hit=mad(d,1./t,pivot);
             m.side=hit.y<inset+32.*safe?TOP:hit.y>bottom-32.*safe?BOTTOM:hit.x<pivot.x?LEFT:RIGHT;
             m.along=m.side<2?hit.x:hit.y;
             sizes+=uint4(m.side==0,m.side==1,m.side==2,m.side==3);
@@ -86,20 +109,19 @@ void muLayout() {
         // Stable global ordering preserves slot order on the ground and
         // increasing along-coordinate within each lane, including ties.
         uint j=n;
-        [unroll] for(uint step=0;step<7;step++) {
-            if(j>0 && m.along<queue[max(j,1u)-1].along) {
-                queue[j]=queue[j-1];
-                j--;
-            }
+        [loop] while(j>0) {
+            MuMark prior=muLoad(j-1);
+            if(!(m.along<prior.along))break;
+            muSave(j,prior);
+            --j;
         }
-        queue[j]=m;++n;
+        muSave(j,m);++n;
     }
     float4 cursor=float4(labelMargin,labelMargin,inset+corner,inset+corner);
     uint4 ranks=0;
-    uint masks[25];
-    [unroll]for(uint k=0;k<25;k++)masks[k]=0;
+    [unroll]for(uint k=0;k<25;k++)lookup[16+k].x=0;
     [loop]for(uint j=0;j<n;j++) {
-        MuMark m=queue[j];
+        MuMark m=muLoad(j);
         float2 mark=m.anchor,lab,rectLo,rectHi;
         uint side=m.side;
         if(side==FIELD) {
@@ -136,10 +158,10 @@ void muLayout() {
         bins[b].words[at+5]=asuint(m.dir.x);bins[b].words[at+6]=asuint(m.dir.y);
         uint2 tileLo=min(uint2(saturate((rectLo-1.)/size)*MU_GRID),MU_GRID-1);
         uint2 tileHi=min(uint2(saturate((rectHi+1.)/size)*MU_GRID),MU_GRID-1);
-        muSpan(masks,0,tileLo.x,tileHi.x,1u<<j);
-        muSpan(masks,16,tileLo.y,tileHi.y,1u<<j);
+        muSpan(0,tileLo.x,tileHi.x,1u<<j);
+        muSpan(16,tileLo.y,tileHi.y,1u<<j);
     }
-    [unroll]for(uint w=0;w<25;w++)bins[b].words[MU_START+w]=masks[w];
+    [unroll]for(uint w=0;w<25;w++)bins[b].words[MU_START+w]=lookup[16+w].x;
     bins[b].words[MU_VIEW]=muView(pixels);
     bins[b].words[MU_KEY]=muKey();
     bins[b].words[MU_END]=MU_MAGIC;

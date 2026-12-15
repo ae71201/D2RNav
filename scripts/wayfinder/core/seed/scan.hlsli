@@ -25,3 +25,40 @@ uint orient(uint2 tile){
 }
 uint occupancy(uint2 t){return (t.x&63)|((t.y&63)<<6);}
 groupshared uint nowAct,actorIndex;
+
+// Seed anchors compete by tile type. Location evidence must instead be
+// collected independently at the player's position, before the cache check.
+groupshared uint sceneActs,siteIndex;
+// Each group is a bit set indexed by act (1..5). Keep all conflicts until
+// the scan barrier, including equal-distance lamps from different acts.
+static const uint ACT_BITS=62u, SITE_SHIFT=6, CLOSE_SITE_SHIFT=12, CLOSE_TOWN_SHIFT=18, FIX_SHIFT=24;
+uint siteAct(float r,int2 p){
+ uint a=uint(r-304.625);
+ // The desert waypoint is reused in the Act V event area.
+ return a==2&&inside(p,int2(20000,8500),int2(400,400))?5:a;
+}
+float sceneRange(float2 p){
+#ifdef NAV_DIRECT
+ if(abs(cam[11].y)<.025)return 65535.;
+ float2 hero=cameraPlayer(cam[12].xyz,cam[11].xyz);
+#else
+ float2 hero=cam[12].xz;
+ if(abs(cam[11].y)>.025)hero-=cam[11].xz*(cam[12].y/cam[11].y);
+ hero*=.5;
+#endif
+ float2 d=abs(p-hero);
+ return max(d.x,d.y);
+}
+void observeAct(uint i,float r,float2 p){
+ float dist=sceneRange(p);
+ if(r>=305.625){
+  if(dist>64)return;
+  uint bit=1u<<siteAct(r,int2(p));
+  InterlockedOr(sceneActs,(bit<<SITE_SHIFT)|(dist<=16?bit<<CLOSE_SITE_SHIFT:0));
+  InterlockedMin(siteIndex,(uint(dist*64)<<16)|i);
+ }else if(dist<=160){
+  uint a=r==48.625?1:r<200?uint(r)-171:r<300?max(2u,uint(r)-223):uint(r-299.625);
+  uint bit=1u<<a;
+  InterlockedOr(sceneActs,bit|(dist<=16?bit<<CLOSE_TOWN_SHIFT:0));
+ }
+}

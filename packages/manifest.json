@@ -1,5 +1,5 @@
 {
-  "version": "2.0.0",
+  "version": "2.0.4",
   "game_build": "95039",
   "common": {
     "data/global/dataversionbuild.txt": "417bbe389b2179f576fcd76a691dfc1936b1f72c5b5ed725d76643c980af827c",
@@ -115,8 +115,15 @@
     "data/hd/env/special/wayfinder/t75/147.json": "f7bbbf215a5253ddf24f7d087e5e46eeeb8e194c3f092ae8ec9abaf9e17200a6",
     "data/hd/env/special/wayfinder/t75/148.json": "f976823052a1b4a384a16fba29b8dcdc595cca5db759d2af5cb9cd9f6e77a394",
     "data/hd/env/special/wayfinder/t75/149.json": "5ca5788256f135ced95ef7539c15cfecb5022b223fbee7a0b93050343adbab98",
+    "data/hd/objects/waypoint_portals/sewer_waypoint.json": "d3920db8d42b5a3c6cfb8273388d24b6c33de14a3cf0c24cb22c9496d8b739d3",
+    "data/hd/objects/waypoint_portals/travincal_waypoint.json": "7c3e9a0304ad42b9e28807a1b50c9263c7d6d4b2467e8482fa8b25d65654cfc0",
     "data/hd/objects/waypoint_portals/waypoint_act_2.json": "0b5b83a9317d37b7a02e9f1bf3044e6f8644243aa94389fd76b240ef125a3c4e",
     "data/hd/objects/waypoint_portals/waypoint_act_3.json": "a2ee29e5e38b6088f96fd2cce92d4db55642d9039537945800501603556cabe6",
+    "data/hd/objects/waypoint_portals/waypoint_baal.json": "0a89e5c048ae0c3e7addd79e79acded164fb608d5f8b4212f254a4256c5f6a0b",
+    "data/hd/objects/waypoint_portals/waypoint_cellar.json": "8be2aef85d1d9bfaa194f096818f0f4261aecb91e7a4144abcf0503ed5cc288f",
+    "data/hd/objects/waypoint_portals/waypoint_desert_valley.json": "39aa57b88d3b8aa99d7090ea604a4ff61d34ef50e2b337b9cc6f5009c596128d",
+    "data/hd/objects/waypoint_portals/waypoint_ice_cave.json": "5627125b5bf9f78fcf7a451556eb6403bf11dee18794ef0e37cfad880685f320",
+    "data/hd/objects/waypoint_portals/waypoint_inside_act_1.json": "433b6aabd8a0d2c2b15f9639c69d115c7414750454bc36bdeb0caa76a1483a0c",
     "data/hd/objects/waypoint_portals/waypoint_outside_act_1.json": "4975b6f150ccdd861452e9e655b1d93888cbcc19480e2c18b49e6929ed745736",
     "data/hd/objects/waypoint_portals/waypoint_outside_act_4.json": "7c470afc20fe0aaeaa6159fcbd75073dfc40de9bd0b5a07b1ce5401f5055534f",
     "data/hd/objects/waypoint_portals/waypoint_wilderness.json": "8214b7beb7fd2b2612908e9f18ca5a53dda679a012f94386e01f7adb2b32bad9",
@@ -124,25 +131,25 @@
   },
   "modes": {
     "D2RNavEdge": {
-      "sha256": "286e84e2feef7aaad53b7cd4fba8d9b8386180e0cdd913b83a24c57714331735",
+      "sha256": "3e1b65b4c048c22e286a726a1b8053bad95e21685cbfb5cda66a2198a3f870ef",
       "files": {
-        "data/hd/shaders/cs_light_bin_c.bin": "85283d7a1a82d7fa8048c63343f947969990898cf0b1d332fc59f2157eec5b4e",
-        "data/hd/shaders/ps_transparent_resolve.bin": "45f2f39302ba7e6c0673fed09ede1f3096e631fe71063b35e063cce73a3f0670",
+        "data/hd/shaders/cs_light_bin_c.bin": "fbb6724afb2efff1f09a351f85732590c775104f497abd601326e79f51d26d74",
+        "data/hd/shaders/ps_transparent_resolve.bin": "ddee147393f184fec1be65aadbb29adb349eee48ecc446cd0d7945c4034b5f09",
         "modinfo.json": "616eeaf4035ee7a68b695e59549b4d5ce432418ced8dcb61c8e04ca5a5ad325f"
       }
     },
     "D2RNavHead": {
-      "sha256": "274da7d71e7373a72e38e1cb820edd28e1de433ead8b83b267221cbc7c0090a1",
+      "sha256": "9ffbb8aa21c3ad98d75e6cef2fb5f1e2a1b5a28c1410aaa6fe7f6886d3f1d500",
       "files": {
-        "data/hd/shaders/cs_light_bin_c.bin": "8da26625a943ce592e3ab3ac6475b0d0a9c56d3211aec795ca189e10b5cee311",
+        "data/hd/shaders/cs_light_bin_c.bin": "3ba7cc0a3bb3b153f7c001200fd997722a42b8ae459c616c6e64aa7c32a806dd",
         "data/hd/shaders/ps_transparent_resolve.bin": "64e1933c28e7fc8e6f8450e0dc07356fecdde1addd133afd8493ae18ab6ebf0d",
         "modinfo.json": "8a84d255dd9214799de0871df864b3968e48c1d86a49bb87244536509b335172"
       }
     },
     "D2RNavFeet": {
-      "sha256": "8e576ac6b8079385eb7c6d7a0b814418795bb7286df36861071b23bb48d8784d",
+      "sha256": "bd44225f659b2fd0ee38ba104f8831f2be384a390ec98d12e93ece80141f1c07",
       "files": {
-        "data/hd/shaders/cs_light_bin_c.bin": "8da26625a943ce592e3ab3ac6475b0d0a9c56d3211aec795ca189e10b5cee311",
+        "data/hd/shaders/cs_light_bin_c.bin": "3ba7cc0a3bb3b153f7c001200fd997722a42b8ae459c616c6e64aa7c32a806dd",
         "data/hd/shaders/ps_transparent_resolve.bin": "cec54f63738c706ae3ef0aa7324fd1ed4db219694d8f495aca133cb6fbb43dbf",
         "modinfo.json": "6d212155ff66b2dac1cbbc46b5012b151b1d9729046bb3b6802ad4a2e326f572"
       }

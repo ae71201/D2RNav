@@ -71,7 +71,9 @@ def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=()):
     flags = [f"-D{define}" for define in defines]
     for folder in (source, source / "map", *includes):
         flags.extend(["-I", folder])
-    subprocess.run([compiler, "-T", "cs_6_0", "-E", "main", "-HV", "2021", "-O3", "-WX",
+    # Explicit control flow guards conditional RNG calls and table accesses.
+    subprocess.run([compiler, "-T", "cs_6_0", "-E", "main", "-HV", "2018", "-O3",
+                    "-WX", "-Wno-for-redefinition",
                     *flags, "-Fo", nav, source / "kernel.hlsl"],
                    check=True, cwd=out)
     module = subprocess.check_output([compiler, "-dumpbin", nav]).decode()

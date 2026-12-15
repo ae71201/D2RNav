@@ -1,5 +1,7 @@
 # Wayfinder 公共计算底座
 
+> 下文记录 v1 的独立底座及历史回放。当前三模式请使用仓库根目录的 [构建流程](../../../docs/project.md) 和 [计算配置](../../../tools/nav_compute.py)。Edge 与 Head/Feet 需要分别编译。
+
 面向游戏构建 95039，从验证过的 WayfinderHD13 提取。入口为 [kernel.hlsl](kernel.hlsl)，交接字段见 [contract.hlsli](contract.hlsli)。底座完成五幕取种、定位、范围校准、目标生成和缓存，保留原生光照分箱。两个上层版本可以复用同一份成品。实测数据见[回放与性能](RESULTS.md)。
 
 ## 兼容主版本

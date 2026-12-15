@@ -2,20 +2,23 @@
 // same x/y coverage for the native 8 x 4 light binning pass in z=0.
 [numthreads(8,4,WORKERS/32)]
 void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
+ if(any(group))return;
  uint nd,sz,nc,nb,entries;
  depthBounds.GetDimensions(nd,sz);counts.GetDimensions(nc,sz);bins.GetDimensions(nb,sz);lights.GetDimensions(entries);
- if(!nd||min(nc,nb)<4||any(group))return;
+ if(!nd||min(nc,nb)<4)return;
  AllMemoryBarrierWithGroupSync();
  if(used(counts[0])>WF_LIMIT)return;
  uint total=layout[2].y+layout[3].x;
  if(lane==0){
   bins[0].words[WF_STATUS]=0;
+  mapStep=1;
   stHash=0;landmarkIndex=0xffffffffu;gridFromTown=0;nearestRank=0xffffffffu;gridHash=0;ready=0;matching=0;alternate=0;phase=0;stage=0;found=0;failed=0;chosen=0xffffffff;maximum=0;bad=0;face=4;anchor=0;nowAct=0;
   observed=0;floors=0;firstFloor=0xffffffffu;ranked=0;primaryCount=0;extraCount=0;
   actIndex=0xffffffffu;actorIndex=0xffffffffu;
+  siteIndex=0xffffffffu;sceneActs=0;
  }
  // 4096 occupancy bits, one word per lane.
- working[lane].x=0;
+ WORK_AT(lane).x=0;
  GroupMemoryBarrierWithGroupSync();
  LOOP for(uint i=lane;i<total&&i<65536;i+=WORKERS){
    uint k=lightOffset(i);if(k+1>=entries)break;
@@ -23,13 +26,14 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
    if(r>=288.625&&r<=299.625&&frac(r)==.625){
     uint2 tile=uint2(round((worldXZ(lights[k].xyz)-5)*.1));
     uint bit=occupancy(tile);
-    InterlockedOr(working[bit>>5].x,1u<<(bit&31));
+    InterlockedOr(WORK_AT(bit>>5).x,1u<<(bit&31));
     InterlockedMin(firstFloor,pairKey(tile));
     InterlockedAdd(floors,1);
    }else if(r>=128.625&&r<=152.625&&frac(r)==.625){
     InterlockedAdd(observed,1);
    }else if(r==48.625||(((r>=224.625&&r<=228.625)||(r>=301.625&&r<=309.625)||r==175.625||r==176.625)&&frac(r)==.625)){
-    // Fixed reference tiles take precedence over the spawn, town, and waypoint signals.
+    observeAct(i,r,worldXZ(lights[k].xyz)*.5);
+    // This priority applies only to the town seed solver.
     uint priority=(r==175.625||r==176.625)?0:r<300?1:r<305?2:3;
     if(priority==3){
       float2 v=lights[k].xy;
@@ -37,8 +41,11 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
       InterlockedMin(actIndex,0x80000000u|(min(rank,32766u)<<16)|i);
     }else InterlockedMin(actIndex,i+(priority<<16));
    }else if(r>=310.625&&r<=322.625&&frac(r)==.625){
-    float2 p=lights[k].xy;
-    InterlockedMin(landmarkIndex,(min(65534u,uint(dot(p,p)*.25))<<16)|i);
+    float d=sceneRange((worldXZ(lights[k].xyz)-5)*.5);
+    if(d<=160){
+     InterlockedOr(sceneActs,1u<<(FIX_SHIFT+(r<317?3:4)));
+     InterlockedMin(landmarkIndex,(uint(d*64)<<16)|i);
+    }
 #ifndef NAV_DIRECT
    }else if(r==47.625){
     float2 pos=lights[k].xy;
@@ -62,9 +69,7 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
     face=fixedTile?uint(r)-169:max(4u,uint(r)-221);
     anchor=pairKey(tile);nowAct=face-2;stage=1;
    }else if(r>=305.625&&r<=309.625){
-    nowAct=uint(r-304.625);
-    // The desert waypoint also appears in the Act V event area.
-    if(nowAct==2&&inside(int2(worldXZ(lights[k].xyz)*.5),int2(20000,8500),int2(400,400)))nowAct=5;
+    nowAct=siteAct(r,int2(worldXZ(lights[k].xyz)*.5));
    }
    else {
     nowAct=r==48.625?1:uint(r-299.625);
@@ -107,7 +112,7 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
     LOOP for(uint j=campOffsets[f];j<campOffsets[f+1];j++){
      uint pos=campPositions[j];
      uint bit=occupancy(t+uint2(pos%31,pos/31)-15);
-     score+=(working[bit>>5].x>>(bit&31))&1;
+     score+=(WORK_AT(bit>>5).x>>(bit&31))&1;
     }
     if(score>=15)InterlockedMax(ranked,(score<<8)|lane);
    }
@@ -130,10 +135,14 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
    }
    GroupMemoryBarrierWithGroupSync();
    if(!lane&&nearestRank!=0xffffffffu){
-    float2 d=rankDelta(lightOffset(nearestRank&65535));
-    phase=d-round(d);
+    // A fused projection can move a half-cell tie to the opposite side.
+    // Preserve the rounding and the cache key used before the map rewrite.
+    precise float2 delta=rankDelta(lightOffset(nearestRank&65535));
+    precise float2 residual=delta-round(delta);
+    phase=residual;
     // Near half a tile either neighbour can be the correct integer origin.
-    alternate=int2(abs(phase.x)>.30?(phase.x>0?-1:1):0,abs(phase.y)>.30?(phase.y>0?-1:1):0);
+    precise int2 direction=int2(abs(phase.x)>.30?(phase.x>0?-1:1):0,abs(phase.y)>.30?(phase.y>0?-1:1):0);
+    alternate=direction;
    }
   }
   GroupMemoryBarrierWithGroupSync();
@@ -196,7 +205,7 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
     if(cnt>=(face<4?15:8)&&together){
      InterlockedOr(ready,1u<<view);
      uint cached=bins[0].words[217];
-     if(bins[0].words[216]==SEED_KEY&&bins[0].words[218]==~cached&&confirmGame(cached,face))
+     if(bins[0].words[216]==SEED_KEY&&bins[0].words[218]==~cached)if(confirmGame(cached,face))
       InterlockedOr(matching,1);
     }
    }
@@ -251,5 +260,8 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
   }
  }
 
- if(lane==0)locateAndPublish();
+ [branch]if(lane==0){
+  stepOnce=mapStep;
+  locateAndPublish();
+ }
 }

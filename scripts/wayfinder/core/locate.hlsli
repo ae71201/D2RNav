@@ -1,22 +1,22 @@
-#ifdef NAV_DIRECT
-// Calibrated for the default camera, 441.94 world units above the player.
-float2 cameraPlayer(float3 eye,float3 back) {
-    return (eye.xz-back.xz*(441.94/back.y))*.5-.5;
-}
-#endif
 void locateAndPublish(){
  uint g=bins[0].words[217],act=bins[0].words[219];
  bool fresh=bins[0].words[216]==SEED_KEY&&bins[0].words[218]==~g;
  if(!fresh){
-  // These adjacent entries belong to the same 8x4 lighting group.
+  // Only restore a consistent seed. A replica cannot prove where the hero
+  // landed while bin zero was unavailable.
+  bool disagree=false;
   LOOP for(uint i=1;i<4;i++){
    if(used(counts[i])>252)continue;
    uint h=bins[i].words[252],a=bins[i].words[253];
    if(a<1||a>5||bins[i].words[254]!=~h||bins[i].words[255]!=proof(h,a))continue;
-   act=a;g=h;fresh=true;
+   if(fresh&&h!=g)disagree=true;
+   g=h;fresh=true;
+  }
+  fresh=fresh&&!disagree;
+  if(fresh){
    bins[0].words[216]=SEED_KEY;bins[0].words[217]=g;bins[0].words[218]=~g;
-   bins[0].words[220]=proof(g,act);bins[0].words[221]=0;
-   break;
+   bins[0].words[220]=0;bins[0].words[221]=0;act=0;
+   bins[0].words[237]=0;bins[0].words[230]=0;
   }
  }
  if(face<6||!observed||(fresh&&bins[0].words[221]==stHash))bins[0].words[224]=0;
@@ -28,7 +28,7 @@ void locateAndPublish(){
   return;
  }
  uint prior=(act>=1&&act<=5&&bins[0].words[220]==proof(g,act))?act:0;
- act=nowAct?nowAct:prior;
+ act=prior;
  float3 eye=cam[12].xyz,back=cam[11].xyz;
 #ifdef NAV_DIRECT
  if(abs(back.y)<.025){clearScene(WF_SEEDED,act);return;}
@@ -44,19 +44,38 @@ void locateAndPublish(){
  if(any(hero<0)||any(hero>65534)){clearScene(WF_SEEDED,act);return;}
  game=g;person=int2(round(hero));
  bins[0].words[WF_POSITION]=pack(person);
+ // Five-bit act masks for town, waypoint, close waypoint, close town,
+ // and landmarks. Distant outgoing anchors cannot eclipse a landing.
+ uint towns=sceneActs&ACT_BITS,sites=(sceneActs>>SITE_SHIFT)&ACT_BITS,marks=(sceneActs>>FIX_SHIFT)&ACT_BITS;
+ if(ranked&&nowAct==1)towns|=2;
+ uint close=((sceneActs>>CLOSE_SITE_SHIFT)|(sceneActs>>CLOSE_TOWN_SHIFT))&ACT_BITS;
+ uint candidates=close?close:(sites|marks|towns);
+ if(countbits(candidates)>1){clearScene(WF_SEEDED,prior);return;}
+ if(candidates)act=firstbitlow(candidates);
+ if(!act){clearScene(WF_SEEDED,0);return;}
+ uint bit=1u<<act;
  uint lv=bins[0].words[WF_AREA],o=bins[0].words[WF_ORIGIN],z=bins[0].words[WF_SPAN];
  uint flags=bins[0].words[WF_FLAGS]&0xffffffu;
- bool validLast=lv>0&&lv<=136&&g==bins[0].words[238]&&(flags&7)==act&&
+ uint prev=bins[0].words[242],motion=bins[0].words[226];
+ bool history=prior&&g==bins[0].words[238]&&bins[0].words[230]==(proof(g,prior)^prev^motion);
+ uint last=history?((motion>>8)&255):0;
+ uint portal=history&&act==prior?motion>>24:0;
+ bool validLast=last&&lv==last&&act==prior&&(flags&7)==act&&
       bins[0].words[237]==sceneProof(g,lv,o,z,flags);
- uint prev=bins[0].words[242];
- if(landmarkIndex!=0xffffffffu){
+ if((marks&bit)&&landmarkIndex!=0xffffffffu){
   uint k=lightOffset(landmarkIndex&65535);
-  fixKind=uint(lights[k+1].w);
-  landmark=int2(round((worldXZ(lights[k].xyz)-5)*.5));
+  uint kind=uint(lights[k+1].w);
+  if((kind<317?3:4)==act){
+   fixKind=kind;
+   landmark=int2(round((worldXZ(lights[k].xyz)-5)*.5));
+  }
  }
- if(actIndex!=0xffffffffu&&(actIndex&0x80000000u)){
-   stationAct=nowAct;
-   stationPos=int2(round(worldXZ(lights[lightOffset(actIndex&65535)].xyz)*.5));
+ if((sites&bit)&&siteIndex!=0xffffffffu){
+   uint k=lightOffset(siteIndex&65535);
+   float2 p=worldXZ(lights[k].xyz)*.5;
+   if(siteAct(lights[k+1].w,int2(p))==act){
+    stationAct=act;stationPos=int2(round(p));
+   }
  }
  // Geometry corrections are valid only in their original game.
  uint geom=bins[0].words[232],gh=bins[0].words[234],rh=bins[0].words[235],lastSignal=bins[0].words[243];
@@ -66,7 +85,10 @@ void locateAndPublish(){
    savedSand=(geom>>14)&511;forestKey=(geom>>23)&63;savedIce=geom>>29;
    gateHint=unpack(gh);riverHint=unpack(rh);
  }
- uint evidence=(fixKind*0x45d9f3bu)^(pack(landmark)*16777619u)^(stationAct*0x27d4eb2du)^pack(stationPos);
+ // Keep the actual observed station centre for a possible later departure.
+ // Landmark hashes use the high bit, outside the supported world bounds.
+ uint evidence=pack(stationPos);
+ if(fixKind)evidence=0x80000000u|((fixKind*0x45d9f3bu)^(pack(landmark)*16777619u)^evidence);
  // Late waypoint/preset information takes precedence even within a cached
  // rectangle. Losing the marker alone does not invalidate a measured exit.
  bool hit=validLast&&inside(person,unpack(o),unpack(z))&&(!evidence||(geomValid&&lastSignal==evidence));
@@ -74,38 +96,47 @@ void locateAndPublish(){
   desertA=unpack(bins[0].words[254]);desertB=unpack(bins[0].words[255]);
  }
  int2 travel=abs(person-unpack(prev));
- bool continuous=prior&&g==bins[0].words[238]&&all(travel<=8);
- bool townJump=!nowAct&&validLast&&(lv==1||lv==40||lv==75||lv==103||lv==109)&&any(travel>16);
- if(townJump)hit=false;
-#ifdef NAV_DIRECT
- // The broad River of Flame cache also spans the Act II sewer.
- if(lv==107&&!nowAct&&any(travel>96)&&all(abs(unpack(prev)-int2(7800,5919))<=12)
-    && inside(person,int2(7500,6500),int2(400,400)))hit=false;
-#endif
+ bool localStep=history&&all(travel<=96);
+ bool nearStation=history&&geomValid&&lastSignal&&!(lastSignal&0x80000000u)&&
+                  all(abs(unpack(prev)-unpack(lastSignal))<=12);
+ bool transfer=history&&!localStep&&(nearStation||townArea(last));
+ // A landing can lie *inside* the old town rectangle. Don't keep drawing
+ // that town while the waypoint streams in. Small connected walks still work.
+ bool townGap=!candidates&&townArea(last)&&any(travel>16);
+ if(!localStep||townGap)hit=false;
  [branch]if(!hit){
-   if(nowAct){
-    bins[0].words[219]=nowAct;bins[0].words[220]=proof(g,nowAct);
-    if(prior!=nowAct)bins[0].words[237]=0;
-
-   }
-   bool localStep=!townJump&&prior&&g==bins[0].words[238]&&all(travel<=96);
-   act=chooseAct(nowAct,prior,localStep,validLast?lv:0);
-   if(!act){clearScene(WF_SEEDED,0);return;}
-   pins=0;extraPins=0;area=0;approximate=0;
-   if(act==1){identify();if((area>=2&&area<=7)||area==39)wild();}
-   else otherActs(act);
+   resolveArea(act);
    if(!area||!inside(person,orig,span)){
-    // Preserve the previous scene for a two-subtile rounding gap only
-    // after testing the actual adjacent rectangle.
-    if(!nowAct&&validLast&&localStep&&act==prior&&inside(person,unpack(o)-2,unpack(z)+4)){
-      hit=true;
+    // Permit the old edge only after testing the adjacent rectangle.
+    if(!candidates&&!townGap&&validLast&&localStep&&inside(person,unpack(o)-2,unpack(z)+4)){
+     hit=true;
     }else{
-      if(nowAct)bins[0].words[242]=pack(person);
-      clearScene(WF_SEEDED,act);
-      return;
+     clearScene(WF_SEEDED,prior);
+     return;
     }
    }
    if(!hit){
+    bool siteHere=stationAct&&inside(stationPos,orig-2,span+4)&&(stationArea(area)||area==134);
+    bool townHere=(towns&bit)&&townArea(area);
+    bool fixedHere=fixKind&&(act==3?(area>=79&&area<=83):(area>=104&&area<=107));
+    bool witnessed=siteHere||townHere||fixedHere;
+    if(!witnessed){
+     bool same=last==area&&!townGap&&(!transfer||atResolvedExit(0));
+     bool returning=townArea(last)&&portal==area;
+     bool door=last&&connected(last,area);
+     if(door&&transfer){
+      // An actual doorway can be close to a waypoint. Use the previous
+      // logical exit, not the visual arrow offset or an approximate pin.
+      door=validLast?atExit(last,area,flags,unpack(prev)-unpack(o)):atResolvedExit(last);
+     }
+     bool home=!townArea(last)&&!transfer&&townArea(area);
+     if(act!=prior||!last||!(same||returning||door||home)){
+      clearScene(WF_SEEDED,prior);
+      return;
+     }
+    }
+    if(townArea(area)&&last&&!townArea(last)&&act==prior)portal=last;
+    if(!townArea(area))portal=0;
     lv=area;o=pack(orig);z=pack(span);
     if(act==2&&desertA.x){
      bins[0].words[254]=pack(desertA);bins[0].words[255]=pack(desertB);
@@ -127,8 +158,8 @@ void locateAndPublish(){
  }
  // Preserve the optional filtered sample separately from the logical position.
  float2 display=hero;
- if(hit&&continuous&&bins[0].words[230]==(proof(g,lv)^prev^bins[0].words[226])){
-  float2 last=unpack(prev)+(float2(unpack(bins[0].words[226]))-128.)/32.;
+ if(hit&&all(travel<=8)){
+  float2 last=unpack(prev)+(float2(unpack(motion&0x00ff00ffu))-128.)/32.;
   float2 diff=display-last;
   if(dot(diff,diff)<6.25){
    float length2=dot(diff,diff);
@@ -139,8 +170,11 @@ void locateAndPublish(){
  int2 fine=int2(round(display*16));
  int2 whole=(fine+8)>>4;
  uint fracCode=uint(fine.x&15)|(uint(fine.y&15)<<4);
- bins[0].words[226]=pack(int2(round((display-person)*32))+128);
- bins[0].words[230]=proof(g,lv)^pack(person)^bins[0].words[226];
+ // Each signed residual fits in one byte. Use the two spare bytes for
+ // the trusted departure and the same-act town portal return level.
+ motion=(pack(int2(round((display-person)*32))+128)&0x00ff00ffu)|(lv<<8)|(portal<<24);
+ bins[0].words[226]=motion;
+ bins[0].words[230]=proof(g,act)^pack(person)^motion;
  bins[0].words[WF_FILTERED]=pack(whole);bins[0].words[WF_FRACTION]=fracCode;
  bins[0].words[WF_FLAGS]=flags|(uint(seen)<<24);
  bins[0].words[242]=pack(person);

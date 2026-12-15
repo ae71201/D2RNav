@@ -23,8 +23,9 @@ void clearScene(uint state,uint act){
  bins[0].words[WF_FILTERED]=0;
  bins[0].words[WF_FRACTION]=0;
  bins[0].words[237]=0;
- bins[0].words[238]=0;
- bins[0].words[230]=0;
+ // WAIT publishes no geometry. The last confirmed departure is private
+ // and must survive a loading gap until the destination can be validated.
+ if(state==WF_EMPTY){bins[0].words[238]=0;bins[0].words[230]=0;}
  UNROLL for(uint i=0;i<WF_CAPACITY+2;i++)bins[0].words[WF_POINTS+i]=0;
  publish(state);
 }

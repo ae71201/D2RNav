@@ -249,29 +249,29 @@ lookup[237]=uint4(0x0u,0x0u,0x0u,0x0u);
 // Four directed doorway bits, random stream per room and an independent level stream.
 static uint2 rng;
 static uint nroom,baseDef;
-int2 cell(uint i){return asint(working[i].xy);}
+int2 cell(uint i){return asint(WORK_AT(i).xy);}
 uint maskFor(uint d){return (0x4281u>>(4*d))&15;}
 int2 stepDir(uint d){return d==0?int2(-1,0):d==1?int2(0,-1):d==2?int2(1,0):int2(0,1);}
 void joinRooms(uint a,uint b,uint d){
- working[64+a].x|=maskFor(d);
- working[64+b].x|=maskFor((d+2)&3);
+ WORK_AT(64+a).x|=maskFor(d);
+ WORK_AT(64+b).x|=maskFor((d+2)&3);
 }
 uint roomRoll(uint j){
- uint2 v=working[j].zw;uint t=roll(v);working[j].zw=v;return t;
+ uint2 v=WORK_AT(j).zw;uint t=roll(v);WORK_AT(j).zw=v;return t;
 }
 bool occupied(int2 p){
- LOOP for(uint j=0;j<nroom;j++)if(all(cell(j)==p))return true;
+ LOOP for(uint j=0;j<nroom;j+=stepOnce)if(all(cell(j)==p))return true;
  return false;
 }
 bool grow(uint from,uint dir,bool merge){
  uint2 next=newRoom(rng);int2 at=cell(from)+stepDir(dir);
  if(occupied(at)||nroom>=60)return false;
- working[nroom]=uint4(asuint(at),next);
- working[64+nroom]=0;
+ WORK_AT(nroom)=uint4(asuint(at),next);
+ WORK_AT(64+nroom)=0;
  joinRooms(from,nroom,dir);
  if(merge){
-  LOOP for(int k=int(nroom)-1;k>=0;k--){
-   if(k==int(from)||working[64+k].y!=0)continue;
+  LOOP for(int k=int(nroom)-1;k>=0;k-=int(stepOnce)){
+   if(k==int(from)||WORK_AT(64+k).y!=0)continue;
    int2 v=cell(k)-at;
    if(abs(v.x)+abs(v.y)!=1)continue;
    uint draw=roomRoll(k);
@@ -280,101 +280,8 @@ bool grow(uint from,uint dir,bool merge){
  }
  nroom++;return true;
 }
-void solveMaze(uint info){
- uint desired=info&255;
- int2 extent=int2((info>>8)&255,info>>16);
- rng=levelRng(area);
- nroom=1;working[0]=uint4(0,0,newRoom(rng));working[64]=0;
- baseDef=area<13?52:area<28?108:area==28?167:area<=31?205:257;
- if(area>=28&&area<=31){
-  LOOP for(uint k=0;k<3;k++){uint tail=nroom-1;grow(tail,k==0?1:k==1?0:3,true);}
-  joinRooms(3,0,2);
- }else if(area>=34){
-  uint axis=0;if(area!=34)axis=1-(roll(rng)&1);
-  LOOP for(uint h=0;h<(area==34?4u:2u);h++)grow(0,area==34?(1+h)&3:axis+2*h,true);
-  working[64].y=area==34?290:288+axis;
- }
- LOOP for(uint t=0;nroom<desired&&t<1024;t++){
-  uint at=nroom-1-roll(rng)%nroom;
-  uint side=roomRoll(at)&3;
-  if(!working[64+at].y)grow(at,side,true);
- }
- if(nroom!=desired)return;
- uint turn=0;uint n=2;uint fam=0;
- if(area==28){
-  turn=court;
-  uint side=(court+2)&3;int2 vec=stepDir(side);
-  int peak=-1000,anchor=-1;
-  LOOP for(int i=int(nroom)-1;i>=0;i--){
-   int2 v=cell(i);int val=v.x*vec.x+v.y*vec.y;
-   if(val<=peak||(working[64+i].x&maskFor(side)))continue;
-   roll(rng);
-   if(!occupied(v+vec)){peak=val;anchor=i;}
-  }
-  if(anchor<0)return;
-  if(!grow(anchor,side,false))return;
-  working[64+nroom-1].y=167;
-  int2 contact=court==0?int2(15000,4940):court==1?int2(15141,4800):int2(15280,4940);
-  orig=(court==0?int2(14950,4900):court==1?int2(15110,4730):int2(15280,4905))-cell(nroom-1)*extent;
-  put(1,contact-orig);
-  fam=(roll(rng)&1)?(198|202<<8):(202|198<<8);
- }else{
-  turn=roll(rng)&3;
-  if(area<=12){fam=83|((area==8?95:91)<<8)|((area==9?99:87)<<16);n=(area==9||area==10)?3:2;}
-  else if(area<=24)fam=139|((area==18?147:area==19?151:143)<<8);
-  else if(area<=31){fam=236|((area==29?248:area==30?252:244)<<8)|(240<<16);n=area==31?2:3;}
-  else{fam=291|(295<<8);n=area==35?2:1;}
- }
- LOOP for(uint j=0;j<n;j++){
-  uint dir=(turn+3)&3,mask=maskFor((dir+2)&3);
-  uint special=((fam>>(8*j))&255)+(area>=34?256:0)+((0x0213u>>(4*turn))&15);
-  int chosen=-1;
-  LOOP for(int i=int(nroom)-1;i>=0;i--){
-   if(working[64+i].x==mask&&!working[64+i].y){chosen=i;break;}
-  }
-  if(chosen<0){
-   LOOP for(int k=int(nroom)-1;k>=0;k--){
-    if(working[64+k].y)continue;
-    if(grow(k,dir,false)){chosen=int(nroom)-1;break;}
-   }
-  }
-  if(chosen<0)return;
-  working[64+chosen].y=special;
-  turn=(turn+1)&3;
- }
- int2 lo=0,hi=0;
- LOOP for(uint i=0;i<nroom;i++){lo=min(lo,cell(i));hi=max(hi,cell(i));}
- if(area==28){orig+=lo*extent;span=(hi-lo+1)*extent;pins.y=pack((court==0?int2(15000,4940):court==1?int2(15141,4800):int2(15280,4940))-orig)+1;}
- if(area!=8){
-  uint slot=roll(rng)%15;
-  LOOP for(uint i=0;i<15;i++)working[128+i]=uint4(i,0,0,0);
-  LOOP for(uint i=0;i<15;i++){
-   uint a=roll(rng)%15;uint b=roll(rng)%15;
-   uint v=working[128+a].x;working[128+a].x=working[128+b].x;working[128+b].x=v;
-  }
-  uint need=max(2u,nroom/5+1);
-  LOOP for(uint k=0;k<nroom*2&&need;k++){
-   uint target=working[128+slot].x;
-   LOOP for(int i=int(nroom)-1;i>=0;i--)if(!working[64+i].y&&working[64+i].x==target){
-    working[64+i].y=baseDef+target+15;need--;break;
-   }
-   slot=(slot+1)%15;
-  }
- }
- uint seen=0;
- LOOP for(int i=int(nroom)-1;i>=0;i--){
-  uint mask=working[64+i].x,def=working[64+i].y;
-  uint raw=roll(rng);
-  if(!def && !(seen&(1u<<mask))){seen|=1u<<mask;roll(rng);}
-  uint file=def>=83&&def<=94?raw&1:def==288||def==289?raw&3:def>=291&&def<=294?raw&1:0;
-  uint xy=warpXY(def*4+file);
-  if(xy){
-   uint slot=(def>=87&&def<=90)?2:((def>=91&&def<=94)||(def>=143&&def<=146)||(def>=240&&def<=247)||(def>=291&&def<=294))?1:0;
-   put(slot,(cell(i)-lo)*extent+int2(xy&255,xy>>8));
-  }
-  LOOP for(int k=0;k<(area<=12?9:area==28?4:1);k++)roll(rng);
- }
-}
+// The common maze builder runs after the act-specific layout is known.
+static uint mazeRequest;
 static uint cfgA,cfgB;
 static uint savedWest,savedEast;
 static uint stationAct;
@@ -392,9 +299,8 @@ void gateTo(uint slot,uint id,int dist){
  put(slot,max(o,orig)-orig+(vertical?int2(0,dist):int2((id==1||area==1)?152:dist,0)));
 }
 void locateFirst(){
- initMaps();
  uint2 state=uint2(game,666);roll(state);uint k=0;
- LOOP for(uint t=0;t<6;t++)k|=(roll(state)&3)<<(2*t);
+ LOOP for(uint t=0;t<6;t+=stepOnce)k|=(roll(state)&3)<<(2*t);
  uint first=(k&31)|(((k>>6)&7)<<5)|(((k>>10)&3)<<8);
  cfgA=savedWest?savedWest-1:keyA(first);
  cfgB=savedEast?savedEast-1:keyB(k&15);
@@ -402,13 +308,13 @@ void locateFirst(){
  uint2 cr=levelRng(27);
  court=m.x==14600?2-(k&1):m.x==15400?1-(k&1):roll(cr)%3;
  area=0;
- LOOP for(uint j=0;j<10;j++){
+ LOOP for(uint j=0;j<10;j+=stepOnce){
   uint idx=rectIndex((j<5?cfgA:cfgB)*5+j%5)*2,v=rectData(idx+1);
   orig=unpack(rectData(idx));span=int2(v&1023,(v>>10)&1023);
   if(inside(person,orig,span)){area=v>>26;board=((v>>20)&63)-1;break;}
  }
  if(!area){
-  LOOP for(uint i=8;i<=38;i++){
+  LOOP for(uint i=8;i<=38;i+=stepOnce){
    if(i==17||i==26||i==28)continue;
    orig=unpack(fixedXY(i));span=unpack(fixedDim(i));
    if(inside(person,orig,span)){area=i;break;}
@@ -423,11 +329,11 @@ void recoverFirst(){
  bool west=stationPos.x<10000;
  uint original=west?cfgA:cfgB;
  int best=-1;bool tied=false;uint selected=0,slot=0;
- LOOP for(uint row=west?0:64;row<(west?64:72);row++){
+ LOOP for(uint row=west?0:64;row<(west?64:72);row+=stepOnce){
    int score=0;
-   [unroll]for(uint k=0;k<5;k++)score+=int(rectIndex(row*5+k)==rectIndex(original*5+k));
+   [loop]for(uint k=0;k<5;k+=stepOnce)score+=int(rectIndex(row*5+k)==rectIndex(original*5+k));
    if(score<best)continue;
-   LOOP for(uint j=0;j<4;j++){
+   LOOP for(uint j=0;j<4;j+=stepOnce){
     uint idx=2*rectIndex(row*5+j),v=rectData(idx+1),id=v>>26;
     if(id!=1&&id!=3&&id!=4&&id!=5&&id!=6)continue;
     int2 b=unpack(rectData(idx)),wh=int2(v&1023,(v>>10)&1023);
@@ -442,21 +348,26 @@ void recoverFirst(){
   locateFirst();
  }
 }
+uint firstRoutes(uint id);
 void identify(){
- locateFirst();
  recoverFirst();
  if(!area)return;
  uint maze=mazeInfo(area);
- if(maze){solveMaze(maze);return;}
- if(area==1)gateTo(0,2,112);
- if(area==2){gateTo(1,1,112);gateTo(2,3,101);}
- if(area==3){gateTo(1,2,101);gateTo(2,4,141);gateTo(3,17,61);}
- if(area==4)gateTo(2,3,141);
- if(area==5)gateTo(1,6,141);
- if(area==6){gateTo(2,5,141);gateTo(3,7,141);}
- if(area==7){gateTo(1,6,141);put(2,int2(161,0));}
+ if(maze){mazeRequest=maze;return;}
+ // Four bits per level, with a bit for each known outdoor exit slot.
+ if(area<=7||area==17){
+  uint mask=area==17?8:(0x2c24e610u>>(4*(area&7)))&15;
+  uint ids=firstRoutes(area);
+  LOOP while(mask){
+   uint slot=firstbitlow(mask);mask&=mask-1;
+   uint id=(ids>>(8*slot))&255;
+   uint dist=(area==1||(area==2&&id==1))?112:area==2||(area==3&&id==2)?101:area==17||id==17?61:141;
+   gateTo(slot,id,dist);
+  }
+  if(area==7)put(2,int2(161,0));
+ }
  if(area>=13&&area<=16)put(0,area==14?int2(52,50):area==15?int2(92,50):int2(22,30));
- if(area==17){put(0,int2(105,175));put(1,int2(100,72));put(2,int2(88,114));gateTo(3,3,61);}
+ if(area==17){put(0,int2(105,175));put(1,int2(100,72));put(2,int2(88,114));}
  if(area==20){put(0,int2(2,13));put(1,int2(4,3));}
  if(area==25){uint2 x=levelRng(25);bool v=(roll(x)&1)!=0;put(0,v?int2(70,126):int2(135,61));put(1,v?int2(65,15):int2(21,70));}
  if(area==26){put(0,int2(161,90));put(1,int2(141,0));}

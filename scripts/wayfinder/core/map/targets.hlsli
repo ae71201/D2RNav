@@ -20,24 +20,48 @@ static const uint routeIds[137]={
  0x00007881u,0x00008082u,0x00008183u,0x00000000u,0x00000000u,0x00000000u,0x00000000u,0x00000000u,
  0x00000000u
 };
+uint firstRoutes(uint id){return routeIds[id];}
+// All seven doors are traversable even though only the true tomb is drawn.
+int2 tombDoor(uint id){
+ return id==66?int2(35,35):id==67?int2(29,126):id==68?int2(30,206):id==69?int2(24,285):id==70?int2(133,32):id==71?int2(214,25):int2(295,32);
+}
 uint tailIds(uint id){
  if(id==76)return 78;
  if(id==78)return 77;
  if(id==80||id==81)return 92|((id-1)<<8);
  return id==92?80:0;
 }
+
+// Only the publisher is active here. The solver no longer needs cells.
+// Each maze room contributes at most one target (60 rooms plus a gate).
+static uint pending;
 void assignTarget(uint id,int2 p,bool estimated){
- if(!id||any(p<0)||any(p>span))return;
+ uint i=pending++*3;
+ cells[i]=id|(uint(estimated)<<16);
+ cells[i+1]=asuint(p.x);
+ cells[i+2]=asuint(p.y);
+}
+bool gatePosition(uint id,out int2 p);
+void resolveTargets(){
  uint first=routeIds[area],more=tailIds(area);
- // Internal positions use +1 as a temporary sentinel. Publication uses
- // a separate validity mask, so an entrance at (0,0) is representable.
- LOOP for(uint s=0;s<(more?6:4);s++){
+ LOOP for(uint n=0;n<pending;n+=stepOnce){
+   uint entry=cells[n*3];
+   int2 p=asint(uint2(cells[n*3+1],cells[n*3+2]));
+   uint id=entry&65535;
+   bool estimated=(entry&65536)!=0;
+   if(entry&131072){
+    if(!gatePosition(id,p))continue;
+    estimated=area<103||area>106;
+   }
+   if(!id||any(p<0)||any(p>span))continue;
+   LOOP for(uint s=0;s<(more?6:4);s+=stepOnce){
     uint i=s&3;
     if((((s<4?first:more)>>(8*i))&255)!=id)continue;
     if((s<4?pins[i]:extraPins[i])!=0)continue;
     if(s<4)pins[i]=pack(p)+1;else extraPins[i]=pack(p)+1;
     if(estimated)approximate|=1u<<s;
-    return;
+    break;
+   }
  }
 }
 void pin(uint name,int x,int y){assignTarget(name,int2(x,y),false);}

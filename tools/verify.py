@@ -7,6 +7,29 @@ from nav import (ASSETS, CS, GAME_BUILD, MODES, PACKAGES, PS, ROOT, common_files
 from scripts.wayfinder.dual import wire
 
 
+def waypoint_tags(common):
+    """All 39 destinations, including the two town lights merged into presets."""
+    names = {
+        1: ("waypoint_outside_act_1", "waypoint_inside_act_1"),
+        2: ("waypoint_act_2", "sewer_waypoint", "waypoint_cellar", "waypoint_desert_valley"),
+        3: ("waypoint_act_3", "travincal_waypoint"),
+        4: ("waypoint_outside_act_4", "waypoint_act_4_town"),
+        5: ("waypoint_wilderness", "waypoint_ice_cave", "waypoint_baal", "waypoint_exp"),
+    }
+    presets = {"waypoint_act_4_town": "env/preset/act4/fort/fortress",
+               "waypoint_exp": "env/preset/expansion/town/townwest"}
+    tags = {}
+    for act, group in names.items():
+        for name in group:
+            path = presets.get(name, "objects/waypoint_portals/" + name)
+            doc = json.loads(common[f"data/hd/{path}.json"])
+            lamps = [c for e in doc["entities"] for c in e["components"] if c.get("name") == "wayfinder_act"]
+            check(len(lamps) == 1 and lamps[0]["type"] == "PointLightDefinitionComponent"
+                  and lamps[0]["radius"] == 304.625 + act, f"Invalid waypoint marker: {name}")
+            tags[name] = lamps[0]["radius"]
+    return tags
+
+
 def check(ok, message):
     if not ok:
         raise ValueError(message)
@@ -16,7 +39,9 @@ def inspect(folder, modes=tuple(MODES)):
     expected = {MODES[m] + ".zip" for m in modes}
     actual = {p.name for p in folder.iterdir() if p.suffix.lower() == ".zip"}
     check(actual == expected, f"Unexpected package set: {sorted(actual ^ expected)}")
-    common = {k: digest(v) for k, v in common_files().items()}
+    assets = common_files()
+    waypoint_tags(assets)
+    common = {k: digest(v) for k, v in assets.items()}
     baseline = json.loads((ASSETS / "baseline.json").read_bytes())
     locked = version() == baseline["version"]
     if locked:

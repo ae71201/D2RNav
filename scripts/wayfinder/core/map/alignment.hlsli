@@ -9,7 +9,7 @@ void calibrateSnow(){
  if(any((id==111?d1:d2)>6))return;
  if(fits(q,rect(id))&&fits(person,rect(id)))return;
  int best=-1;uint pick=iceRow;
- [unroll]for(uint k=0;k<4;k++){
+ [loop]for(uint k=0;k<4;k+=stepOnce){
   int4 box=iceBox(k,id==117?2:id-111);
   if(!fits(q,box)||!fits(person,box))continue;
   int2 clearance=min(q-box.xy,box.xy+box.zw-q);

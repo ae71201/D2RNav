@@ -68,11 +68,11 @@ void checkRoot(uint root,uint start,uint size,uint f){
                 if(!fits)continue;
                 g-=(zone(f)-1)*0x8a3e6e0du;
                 if(roomSeed(g,k,f)!=root)continue;
-                bool valid=guardPass(g,f);
-                if(full&&!valid){
-                    [loop]for(int d=-2;d<=2;d++){
-                        if(d!=0&&guardAt(g,f,guardTick(f)+d)){valid=true;break;}
-                    }
+                bool valid=false;
+                // Test the primary tick first, then -2, -1, +1, +2
+                // only for a complete two-room observation.
+                [loop]for(int d=0;d<=(full?4:0);d++){
+                    if(guardAt(g,f,guardTick(f)+(d==0?0:d<=2?d-3:d-2))){valid=true;break;}
                 }
                 if(!valid)continue;
                 InterlockedMin(chosen,g);InterlockedMax(maximum,g);InterlockedOr(found,1);
@@ -97,11 +97,16 @@ void invert(uint model,uint f,uint guess,uint share,uint task){
     uint at=6*model;
     uint off=ruleAt(at),n=ruleAt(at+1),src=ruleAt(at+2),size=ruleAt(at+3);
     uint Q=off+n,R=Q+((n*n+1)>>1);
-    float v[18],target[18],z[18],budget[19];
+    float target[18],z[18],budget[19];
     int coef[18],upper[18];
+    // Shift observations in from the high row down to row zero. A dynamic
+    // private array here made RDNA reserve a scratch stack for every thread.
+    // Preserve the ascending dot-product order and the final 0.5 component.
+    float4 u0=float4(.5,0,0,0),u1=0,u2=0,u3=0,u4=0;
     uint carry=0;
     [loop]for(int ii=int(n)-2;ii>=0;--ii){
         uint refTag=getroomWords(src+size+uint(ii)),code=cells[refTag?int(refTag&1023)+gridDelta:0];
+        uint value;
         if(f>=4){
             uint modN=(refTag>>10)&31;
             if(!modN)carry=0;
@@ -110,21 +115,30 @@ void invert(uint model,uint f,uint guess,uint share,uint task){
              if(!code||code>modN)return;
              carry=(2*modN-code+carry*((refTag>>15)&31)-(refTag>>20))%modN;
             }
-            v[ii]=float(carry)+.5-asfloat(getroomWords(src+size+n-1+ii));
-            continue;
+            value=carry;
+        }else{
+            if(!code)code=guess;
+            if(code>12)return;
+            uint r=(code-1)&3;
+            carry=(carry+code-1)%3;
+            r+=4*((carry+3-r)%3);
+            if(refTag&4096)carry=0;
+            value=r;
         }
-        if(!code)code=guess;
-        if(code>12)return;
-        uint r=(code-1)&3;
-        carry=(carry+code-1)%3;
-        r+=4*((carry+3-r)%3);
-        if(refTag&4096)carry=0;
-        v[ii]=float(r)+.5-asfloat(getroomWords(src+size+n-1+ii));
+        float obs=float(value)+.5-asfloat(getroomWords(src+size+n-1+ii));
+        u4=float4(u3.w,u4.xyz);u3=float4(u2.w,u3.xyz);
+        u2=float4(u1.w,u2.xyz);u1=float4(u0.w,u1.xyz);
+        u0=float4(obs,u0.xyz);
     }
-    v[n-1]=.5;
     [loop]for(uint i=0;i<n;i++){
         float sum=0;
-        [loop]for(uint k=0;k<n;k++)sum+=coeffAt(Q,i*n+k,1.0/32767)*v[k];
+        float4 a0=u0,a1=u1,a2=u2,a3=u3,a4=u4;
+        [loop]for(uint k=0;k<n;k++){
+            sum+=coeffAt(Q,i*n+k,1.0/32767)*a0.x;
+            a0=float4(a0.yzw,a1.x);a1=float4(a1.yzw,a2.x);
+            a2=float4(a2.yzw,a3.x);a3=float4(a3.yzw,a4.x);
+            a4=float4(a4.yzw,0);
+        }
         target[i]=sum;
     }
     // Maintain QR coordinates in registers, nearest row first.
@@ -202,7 +216,7 @@ void searchCamp(uint model,uint f,uint share,uint task){
     uint base=ruleAt(at+2)+ruleAt(at+3),limit=1,missing=0;
     [loop]for(uint k=0;k<ruleAt(at+4);k++){
         uint item=getroomWords(base+k);
-        if(item&&!cells[int(item&1023)+gridDelta]){missing++;limit*=f>=4?((item>>10)&31):12;}
+        if(item) if(!cells[int(item&1023)+gridDelta]){missing++;limit*=f>=4?((item>>10)&31):12;}
     }
     if(missing>(f>=6?2:1))return;
     // A single inversion call site keeps the traversal stack shared between

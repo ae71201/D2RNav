@@ -8,9 +8,9 @@ static const uint SEED_KEY=0x57465331u;
 #include "map/first.hlsli"
 #include "map/field.hlsli"
 #include "map/world.hlsli"
+#include "frame.hlsli"
 #include "map/choose.hlsli"
 #include "seed/scan.hlsli"
-#include "frame.hlsli"
 #ifdef NAV_EDGE_CACHE
 #define MU_LINKED 1
 #define NAV_STYLE 2

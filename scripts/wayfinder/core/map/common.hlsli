@@ -1,8 +1,9 @@
-uint fetch(uint i){
- uint4 v;
- v=lookup[i>>2];
- return (i&2)?((i&1)?v.w:v.z):((i&1)?v.y:v.x);
-}
+uint fetch(uint i){return lookup[i>>2][i&3];}
+// Keep a runtime unit stride for map loops. Some drivers expand even
+// [loop] RNG walks with a constant stride. Lane 0 publishes one before
+// the first group barrier and reads it once before map evaluation.
+groupshared uint mapStep;
+static uint stepOnce;
 #define LOOP [loop]
 #define UNROLL [unroll]
 #define LOW_BIT(v) uint(firstbitlow(v))

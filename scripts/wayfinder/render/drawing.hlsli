@@ -1,6 +1,8 @@
 #include "font.hlsli"
 
+#if NAV_STYLE == NAV_PANEL
 static const float paperAlpha = .72;
+#endif
 
 float3 accentFor(Target t, bool arrived) {
     return arrived ? float3(.09, .83, .46) :
@@ -23,5 +25,10 @@ float markerDistance(float2 q, float2 direction, bool diamond, bool approximate)
 }
 
 float4 panelInk(float3 tint, float glyph) {
+#if NAV_STYLE == NAV_EDGE
+    glyph = saturate(glyph * 1.25);
+    return float4(tint * 1.30 * glyph, .90 + glyph * .10);
+#else
     return float4(tint * glyph, paperAlpha + glyph * (1. - paperAlpha));
+#endif
 }

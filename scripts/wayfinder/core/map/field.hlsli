@@ -446,71 +446,84 @@ lookup[424]=uint4(0x0u,0xffffffffu,0x1u,0x9924u);
 static uint lowWord,carryWord,rollCount,regionFlags,activeShape;
 static int stationCell,towerCell;
 
-
-
-
 uint advanceRng(){
     uint product=lowWord*0x6ac690c5u,lo=product+carryWord;
     carryWord=HIGH_PRODUCT(lowWord,0x6ac690c5u)+uint(lo<product);lowWord=lo;rollCount++;
     return lo;
 }
-void skipRng(uint n){LOOP for(uint i=0;i<n;i++)advanceRng();}
+void skipRng(uint n){LOOP for(uint i=0;i<n;i+=stepOnce)advanceRng();}
 static int W,H;
 bool inMap(int x,int y){return uint(x)<uint(W) && uint(y)<uint(H);}
-uint readCell(int x,int y){int i=W*y+x;return inMap(x,y)?working[0+(i)].x:0u;}
+uint readCell(int x,int y){int i=W*y+x;if(!inMap(x,y))return 0;return WORK_AT(i).x;}
 bool isFree(int x,int y){return (readCell(x,y)&0x1b81u)==0;}
 uint tileDef(uint c){return (c>>20)&255;}
 uint tileFile(uint c){return (c>>16)&15;}
-uint getRotation(uint d){return (working[100+(d>>3)].x>>(4*(d&7)))&15;}
+uint getRotation(uint d){return (WORK_AT(100+(d>>3)).x>>(4*(d&7)))&15;}
 void setRotation(uint d,uint v){
     uint shift=4*(d&7);
-    working[100+(d>>3)].x=(working[100+(d>>3)].x&~(15u<<shift))|(v<<shift);
+    WORK_AT(100+(d>>3)).x=(WORK_AT(100+(d>>3)).x&~(15u<<shift))|(v<<shift);
 }
 void setupField(){
  W=span.x/40;H=span.y/40;
  lowWord=game*0x6ac690c5u+666u+area;carryWord=666;rollCount=0;
  uint tag=bInfo(board),num=(tag>>12)&15,off=tag>>16;regionFlags=tag&2047;
- LOOP for(uint j=0;j<21;j++)working[100+(j)].x=0xffffffffu;
- LOOP for(uint k=0;k<num;k++){
+ LOOP for(uint j=0;j<21;j+=stepOnce)WORK_AT(100+(j)).x=0xffffffffu;
+ LOOP for(uint k=0;k<num;k+=stepOnce){
   uint r=bOrder(off+k),d=r&255,files=max(1u,presetInfo(d)>>8);
   uint raw=advanceRng()%max(1u,files);setRotation(d,raw);
-  working[221+(k)].x=(raw+(r>>8))%max(1u,files);
+  WORK_AT(221+(k)).x=(raw+(r>>8))%max(1u,files);
  }
- LOOP for(int y=0;y<H;y++){
+ LOOP for(int y=0;y<H;y+=int(stepOnce)){
   uint row=bRow(board*12+y);
-  LOOP for(int x=0;x<W;x++){
+  LOOP for(int x=0;x<W;x+=int(stepOnce)){
    uint z=bCell(row*12+x),def=z>>20,file=(z>>16)&15;
    if(def>=4&&def<=7&&file<3)z=(z&0xfff0ffffu)|(((file+getRotation(def))%3)<<16);
-   working[0+(W*y+x)].x=z;
+   WORK_AT(0+(W*y+x)).x=z;
   }
  }
- LOOP for(uint k=0;k<num;k++){uint r=bOrder(off+k);setRotation(r&255,working[221+(k)].x);}
+ LOOP for(uint k=0;k<num;k+=stepOnce){uint r=bOrder(off+k);setRotation(r&255,WORK_AT(221+(k)).x);}
+}
+// Verified fixed footprints. The single-file choices must still take the
+// initial rotation draw; later placements reuse the same rotation slot.
+void stamp(int x,int y,uint d,uint file){
+ if(!inMap(x,y))return;
+ int i=W*y+x;
+ WORK_AT(i).x=(WORK_AT(i).x&65535u)|0x200u|((file&15)<<16)|(d<<20);
+}
+void rotateStamp(int x,int y,uint d){
+ uint mask=(d==51||d==52)?1:0;
+ uint f=getRotation(d);
+ if(f==15)f=advanceRng();
+ f=(f+1)&mask;setRotation(d,f);
+ stamp(x,y,d,f);
+}
+void placeExit(int x,int y,uint d){
+ rotateStamp(x,y,d);
+ if(d==50){
+  stamp(x+1,y,0,0);stamp(x,y+1,0,0);stamp(x+1,y+1,0,0);
+ }
+}
+void stampStrip(int x,int y,uint d,uint f){
+ LOOP for(int k=0;k<(d==3?7:5);k+=int(stepOnce))
+  stamp(x+(d==3?k:0),y+(d==2?k:0),k==0?d:0,f);
 }
 void placeAt(int x,int y,uint d,int f,bool edge){
-    if(!d){if(inMap(x,y))working[0+(W*y+x)].x&=0x000fffffu;return;}
-    uint meta=presetInfo(d),w=meta&15,h=(meta>>4)&15,files=meta>>8;
-    if(f<0){
-        if(!files)f=0;
-        else{
-            uint old=getRotation(d);
-            if(old==15)old=advanceRng()%max(1u,files);
-            f=int((old+1)%max(1u,files));setRotation(d,uint(f));
-        }
-    }
-    LOOP for(uint j=0;j<h;j++)LOOP for(uint i=0;i<w;i++){
+    if(!d){if(inMap(x,y))WORK_AT(0+(W*y+x)).x&=0x000fffffu;return;}
+    uint meta=presetInfo(d),w=meta&15,h=(meta>>4)&15;
+    LOOP for(uint j=0;j<h;j+=stepOnce)LOOP for(uint i=0;i<w;i+=stepOnce){
         int xx=x+int(i),yy=y+int(j);if(!inMap(xx,yy))continue;
         uint pos=uint(W*yy+xx);
 
-        working[0+(pos)].x=(working[0+(pos)].x&65535u)|0x200u|((uint(f)&15)<<16)|
+        WORK_AT(0+(pos)).x=(WORK_AT(0+(pos)).x&65535u)|0x200u|((uint(f)&15)<<16)|
                      uint(edge && d>=4 && d<16);
     }
-    if(inMap(x,y))working[0+(W*y+x)].x=(working[0+(W*y+x)].x&0xfffffu)|(d<<20);
+    if(inMap(x,y))WORK_AT(0+(W*y+x)).x=(WORK_AT(0+(W*y+x)).x&0xfffffu)|(d<<20);
 }
 bool fitsAt(int x,int y,uint d,int margin){
-    int w=int(presetInfo(d)&15)+2*margin,h=int((presetInfo(d)>>4)&15)+2*margin;
+    int w=(d==50?2:1)+2*margin,h=w;
     x-=margin;y-=margin;
     if(x<0||y<0||x+w>W||y+h>H)return false;
-    LOOP for(int j=0;j<h;j++)LOOP for(int i=0;i<w;i++)if(!isFree(x+i,y+j))return false;
+    LOOP for(int j=0;j<h;j+=int(stepOnce))LOOP for(int i=0;i<w;i+=int(stepOnce))if(!isFree(x+i,y+j))return false;
     return true;
 }
 // The same divisor is used for every swap. The reciprocal quotient can
@@ -524,27 +537,27 @@ void shuffleRooms(uint n){
     uint reciprocal=0xffffffffu/n;
     // The scratch region has 100 entries. Every caller uses 1..100.
     LOOP for(uint i=0;i<n;i+=4){
-        UNROLL for(uint j=0;j<4;j++)working[121+i+j].x=i+j;
+        UNROLL for(uint j=0;j<4;j++)WORK_AT(121+i+j).x=i+j;
     }
-    LOOP for(uint i=0;i<n;i++){
+    LOOP for(uint i=0;i<n;i+=stepOnce){
         uint x=121+shuffleIndex(n,reciprocal);
         uint y=121+shuffleIndex(n,reciprocal);
-        uint old=working[x].x;
-        working[x].x=working[y].x;
-        working[y].x=old;
+        uint old=WORK_AT(x).x;
+        WORK_AT(x).x=WORK_AT(y).x;
+        WORK_AT(y).x=old;
     }
 }
 int anywhere(uint d,int margin){
     shuffleRooms(64);
-    LOOP for(uint k=0;k<64;k++){
-        uint s=working[121+(k)].x;int x=1+int(s&7),y=1+int(s>>3);
-        if(fitsAt(x,y,d,margin)){placeAt(x,y,d,-1,false);return int(s);}
+    LOOP for(uint k=0;k<64;k+=stepOnce){
+        uint s=WORK_AT(121+(k)).x;int x=1+int(s&7),y=1+int(s>>3);
+        if(fitsAt(x,y,d,margin)){placeExit(x,y,d);return int(s);}
     }
     return -1;
 }
-bool matchesSub(uint group,int x,int y){
-    uint desc=subGroups(3*group),start=subGroups(3*group+1),n=desc>>16;
-    LOOP for(uint i=0;i<n;i++){
+bool matchesSub(uint desc,uint start,int x,int y){
+    uint n=desc>>16;
+    LOOP for(uint i=0;i<n;i+=stepOnce){
         uint c=subChecks(start+i),want=c&255;
         uint cell=readCell(x+int((c>>8)&15),y+int((c>>12)&15));
         if((cell&0x400) || (want!=68 && tileDef(cell)!=want-2))return false;
@@ -553,32 +566,37 @@ bool matchesSub(uint group,int x,int y){
 }
 void applySub(uint group,int x,int y,uint variant){
     uint desc=subGroups(3*group),w=desc&15,h=(desc>>4)&15,at=subGroups(3*group+2)+variant*w*h;
-    LOOP for(uint j=0;j<h;j++)LOOP for(uint i=0;i<w;i++){
+    LOOP for(uint j=0;j<h;j+=stepOnce)LOOP for(uint i=0;i<w;i+=stepOnce){
         uint n=at+j*w+i,code=(subTiles(n>>2)>>(8*(n&3)))&255;
         int xx=x+int(i),yy=y+int(j);
-        if(code<2){if(inMap(xx,yy)){working[0+(W*yy+xx)].x=code==1?0:0x100u;}}
+        if(code<2){if(inMap(xx,yy)){WORK_AT(0+(W*yy+xx)).x=code==1?0:0x100u;}}
         else if(code!=68)placeAt(xx,yy,code-2,0,true);
     }
 }
-bool canUse(uint g,int x,int y){
- uint r=freeRect(g);int w=(r>>8)&15,h=(r>>12)&15,start=W*(y+int((r&255)/10))+x+int(r%256%10);
- LOOP for(int j=0;j<h;j++)LOOP for(int k=0;k<w;k++){
-  if((working[0+(start+j*W+k)].x&0x1b81u)!=0)return false;
+bool canUse(uint r,uint desc,uint checks,int x,int y){
+ int w=(r>>8)&15,h=(r>>12)&15,start=W*(y+int((r&255)/10))+x+int(r%256%10);
+ LOOP for(int j=0;j<h;j+=int(stepOnce))LOOP for(int k=0;k<w;k+=int(stepOnce)){
+  if((WORK_AT(0+(start+j*W+k)).x&0x1b81u)!=0)return false;
  }
- return matchesSub(g,x,y);
+ return matchesSub(desc,checks,x,y);
 }
 void borderSubs(uint stage){
  uint total=subCount(stage),first=0;
  if(stage==1)first=advanceRng()%max(1u,total);
- LOOP for(uint k=0;k<total;k++){
+ LOOP for(uint k=0;k<total;k+=stepOnce){
   uint g=subFirst(stage)+(k+first)%max(1u,total),desc=subGroups(3*g);
   int nx=W-int(desc&15)+((stage==1&&(regionFlags&12))?-1:1),ny=H+1-int((desc>>4)&15);
   int n=nx*ny;if(n<=0||nx<1||ny<1||n>100)continue;
+  // 1 <= nx <= n <= 100. Rounding the reciprocal upward cannot
+  // cross the next integer for any index in the permutation.
+  uint reciprocal=(65535u+uint(nx))/uint(nx);
+  uint rectFree=freeRect(g),checks=subGroups(3*g+1);
   shuffleRooms(n);bool found=false;
-  LOOP for(int i=0;i<n;i++){
-   int s=int(working[121+(i)].x),x=s/nx,y=s%nx;
+  LOOP for(int i=0;i<n;i+=int(stepOnce)){
+   uint s=WORK_AT(121+i).x;
+   int x=int((s*reciprocal)>>16),y=int(s)-x*nx;
    if(stage==1&&nx<=5&&ny<=5&&x==2&&y==2&&area<39)continue;
-   if(!canUse(g,y,x))continue;
+   if(!canUse(rectFree,desc,checks,y,x))continue;
    uint variant=advanceRng()%max(1u,(desc>>8)&255);
    applySub(g,y,x,variant);found=true;
    if(stage!=3)break;
@@ -594,58 +612,58 @@ void moor(){
  else at=int2((bridge.x-152)/5+28,bridge.y==0?-20:H*8+20);
  int sx=int(advanceRng()%uint(W-2)),sy=int(advanceRng()%uint(H-2)),best=0;
  int2 choice=-1;
- LOOP for(int j=0;j<H-2;j++)LOOP for(int i=0;i<W-2;i++){
+ LOOP for(int j=0;j<H-2;j+=int(stepOnce))LOOP for(int i=0;i<W-2;i+=int(stepOnce)){
   int x=1+(sx+i)%(W-2),y=1+(sy+j)%(H-2);
   if(!fitsAt(x,y,52,1))continue;
   int2 d=abs(int2(x,y)*8+4-at);
   int score=max(d.x,d.y)+min(d.x,d.y)/2;
   if(score>best){choice=int2(x,y);best=score;}
  }
- if(best>0)placeAt(choice.x,choice.y,52,-1,false);
+ if(best>0)rotateStamp(choice.x,choice.y,52);
 }
 uint riverFile(uint cell,uint halfIndex){
     uint def=tileDef(cell);
     if(!def)return (cell&0x100)?0:3;
     if(def==7 && tileFile(cell)==3)return 3;
-    return def<16?(riverPair(def)>>(16*halfIndex))&65535u:0;
+    if(def>=16)return 0;return (riverPair(def)>>(16*halfIndex))&65535u;
 }
 void river(int x){
-    LOOP for(int y=0;y<H;y++)if((readCell(x,y)|readCell(x+1,y))&2)return;
-    LOOP for(int y=0;y<H;y++){
-        placeAt(x,y,26,int(riverFile(readCell(x,y),0)),false);
-        placeAt(x+1,y,27,int(riverFile(readCell(x+1,y),1)),false);
+    LOOP for(int y=0;y<H;y+=int(stepOnce))if((readCell(x,y)|readCell(x+1,y))&2)return;
+    LOOP for(int y=0;y<H;y+=int(stepOnce)){
+        stamp(x,y,26,int(riverFile(readCell(x,y),0)));
+        stamp(x+1,y,27,int(riverFile(readCell(x+1,y),1)));
     }
     if(!(regionFlags&0x14))return;
     int row=int(advanceRng()%uint(H-2));
-    LOOP for(int i=0;i<H-2;i++){
+    LOOP for(int i=0;i<H-2;i+=int(stepOnce)){
         int y=((row+i)%(H-2))+1;
         if(!isFree(x-1,y)||(!(regionFlags&4)&&!isFree(x+2,y)))continue;
         if(tileFile(readCell(x,y))!=3||tileFile(readCell(x+1,y))!=3)continue;
-        placeAt(x,y,28,1,false);placeAt(x+1,y,28,2+int((regionFlags&4)!=0),false);return;
+        stamp(x,y,28,1);stamp(x+1,y,28,2+int((regionFlags&4)!=0));return;
     }
 }
 void features(){
-    if(regionFlags&12)river(W-2);
+
     if((regionFlags&32) && !(regionFlags&64)){
         uint vertical=advanceRng()&1;
-        LOOP for(int i=0;i<100;i++){
+        LOOP for(int i=0;i<100;i+=int(stepOnce)){
             int x=vertical?i/10:i%10,y=vertical?i%10:i/10;
             uint d=tileDef(readCell(x,y));
             if(d!=16 && d!=17)continue;
-            placeAt(x,y,d==16?25:24,-1,false);regionFlags|=64;break;
+            rotateStamp(x,y,d==16?25:24);regionFlags|=64;break;
         }
     }
     if((regionFlags&28) && !(regionFlags&64)){
         uint v=advanceRng()&3;
-        placeAt((v&1)?3:W-((regionFlags&16)?4:5),(v&2)?3:H-4,area==2?52:51,-1,false);regionFlags|=64;
+        rotateStamp((v&1)?3:W-((regionFlags&16)?4:5),(v&2)?3:H-4,area==2?52:51);regionFlags|=64;
     }
 }
 void transitions(){
-    if(regionFlags&16)river(W/2-1);
-    if(regionFlags&128)placeAt(0,0,3,1,false);
-    if(regionFlags&256)placeAt(W-7,0,3,2,false);
-    if(regionFlags&512)placeAt(0,1,2,1,false);
-    if(regionFlags&1024)placeAt(0,H-6,2,1,false);
+
+    if(regionFlags&128)stampStrip(0,0,3,1);
+    if(regionFlags&256)stampStrip(W-7,0,3,2);
+    if(regionFlags&512)stampStrip(0,1,2,1);
+    if(regionFlags&1024)stampStrip(0,H-6,2,1);
     if(!(regionFlags&64)){if(area==2)moor();else anywhere(51,1);regionFlags|=64;}
 }
 int heuristic(int dx,int dy){dx=abs(dx);dy=abs(dy);return min(dx,dy)+2*max(dx,dy);}
@@ -661,26 +679,26 @@ int direction(int x,int y,int gx,int gy){
 void roadPath(int sx,int sy,int gx,int gy){
  int first=heuristic(sx-gx,sy-gy);
  if(abs(sx-gx)+abs(sy-gy)<2){
-  if(inMap(sx,sy))working[0+(10*sy+sx)].x|=128;
-  if(inMap(gx,gy))working[0+(10*gy+gx)].x|=128;
+  if(inMap(sx,sy))WORK_AT(0+(10*sy+sx)).x|=128;
+  if(inMap(gx,gy))WORK_AT(0+(10*gy+gx)).x|=128;
   advanceRng();return;
  }
  int lower=first+first/2,depth=-1,bound=lower-5;
  bool back=false;
- LOOP for(uint guard=0;guard<8192;guard++){
+ LOOP for(uint guard=0;guard<8192;guard+=stepOnce){
   if(depth<0){
    bound+=5;if(bound>=lower+35)break;
-   depth=0;working[233+(0)].x=uint(sx+16)|(uint(sy+16)<<6);
-   working[297+(0)].x=uint(direction(sx,sy,gx,gy));
-   if(inMap(sx,sy))working[0+(10*sy+sx)].x|=0x80000000u;
+   depth=0;WORK_AT(233+(0)).x=uint(sx+16)|(uint(sy+16)<<6);
+   WORK_AT(297+(0)).x=uint(direction(sx,sy,gx,gy));
+   if(inMap(sx,sy))WORK_AT(0+(10*sy+sx)).x|=0x80000000u;
    back=false;
   }
-  uint pt=working[233+(depth)].x,s=working[297+(depth)].x;
+  uint pt=WORK_AT(233+(depth)).x,s=WORK_AT(297+(depth)).x;
   int x=int(pt&63)-16,y=int(pt>>6)-16,dir=int(s&3);
   if(!back&&x==gx&&y==gy){
-   LOOP for(int j=0;j<=depth;j++){
-    uint a=working[233+(j)].x;int ax=int(a&63)-16,ay=int(a>>6)-16;
-    if(inMap(ax,ay))working[0+(10*ay+ax)].x=(working[0+(10*ay+ax)].x&0x7fffffffu)|128;
+   LOOP for(int j=0;j<=depth;j+=int(stepOnce)){
+    uint a=WORK_AT(233+(j)).x;int ax=int(a&63)-16,ay=int(a>>6)-16;
+    if(inMap(ax,ay))WORK_AT(0+(10*ay+ax)).x=(WORK_AT(0+(10*ay+ax)).x&0x7fffffffu)|128;
    }
    skipRng(1+2*uint(max(0,depth-1)));break;
   }
@@ -688,14 +706,14 @@ void roadPath(int sx,int sy,int gx,int gy){
   bool goal=xx==gx&&yy==gy;
   if(!back&&depth<62&&(goal||(inMap(xx,yy)&&!(readCell(xx,yy)&0x80000200u)))&&2*(depth+1)+heuristic(xx-gx,yy-gy)<=bound){
    int aim=direction(xx,yy,gx,gy),next=((dir-aim)&3)*4;
-   depth++;working[233+(depth)].x=uint(xx+16)|(uint(yy+16)<<6);
-   working[297+(depth)].x=uint((int(turnStep(next))+aim)&3)|(uint(next)<<2)|128;
-   if(inMap(xx,yy))working[0+(10*yy+xx)].x|=0x80000000u;
+   depth++;WORK_AT(233+(depth)).x=uint(xx+16)|(uint(yy+16)<<6);
+   WORK_AT(297+(depth)).x=uint((int(turnStep(next))+aim)&3)|(uint(next)<<2)|128;
+   if(inMap(xx,yy))WORK_AT(0+(10*yy+xx)).x|=0x80000000u;
   }else{
    uint next=((s>>2)&31)+1,tr=(s>>7)+1;
-   working[297+(depth)].x=((s+uint(int(turnStep(next))))&3)|(next<<2)|(tr<<7);
+   WORK_AT(297+(depth)).x=((s+uint(int(turnStep(next))))&3)|(next<<2)|(tr<<7);
    back=tr==4;
-   if(back){depth--;if(inMap(x,y))working[0+(10*y+x)].x&=0x7fffffffu;}
+   if(back){depth--;if(inMap(x,y))WORK_AT(0+(10*y+x)).x&=0x7fffffffu;}
   }
  }
 }
@@ -704,80 +722,74 @@ int snapped(int cell,int plus,int minus,int dir){
 }
 void roads(){
     uint count=0;int sumX=0,sumY=0;
-    LOOP for(int x=0;x<10;x++)LOOP for(int y=0;y<10;y++){
+    LOOP for(int x=0;x<10;x+=int(stepOnce))LOOP for(int y=0;y<10;y+=int(stepOnce)){
         uint c=readCell(x,y),d=tileDef(c),f=tileFile(c);int dir=4;
         if(d>=4 && d<=7 && f==3)dir=(int(d)-1)&3;
         else if(d==24)dir=1;else if(d==25)dir=0;
         else if(d==28 && f==1 && x==8)dir=2;
         else if(d==51||d==52)dir=int(f!=0);
-        if(dir!=4 && count<6){working[361+(count++)].x=uint(x+16*y+256*dir);sumX+=8*x+3;sumY+=8*y+3;}
+        if(dir!=4 && count<6){WORK_AT(361+(count++)).x=uint(x+16*y+256*dir);sumX+=8*x+3;sumY+=8*y+3;}
     }
     int bridgeX=-1,bridgeY=-1;
     if(regionFlags&16){
-        LOOP for(int y=0;y<10 && bridgeX<0;y++)LOOP for(int x=1;x<9;x++){
+        LOOP for(int y=0;y<10 && bridgeX<0;y+=int(stepOnce))LOOP for(int x=1;x<9;x+=int(stepOnce)){
             uint c=readCell(x,y);if(tileDef(c)==28&&tileFile(c)==1){bridgeX=x;bridgeY=y;break;}
         }
     }
     int cx=count==1?5:sumX/int(max(1u,count)*8),cy=count==1?5:sumY/int(max(1u,count)*8);
     int hx=cx,hy=cy;bool found=false;
-    if(bridgeX<0)LOOP for(int r=0;r<8&&!found;r++)LOOP for(int k=0;k<4;k++){
+    if(bridgeX<0)LOOP for(int r=0;r<8&&!found;r+=int(stepOnce))LOOP for(int k=0;k<4;k+=int(stepOnce)){
         hx=cx+(k==0?-r:k==3?r:0);hy=cy+(k==1?r:k==2?-r:0);
         if(inMap(hx,hy)&&isFree(hx,hy)){found=true;break;}
     }
-    LOOP for(uint i=0;i<count;i++){
-        int x=int(working[361+(i)].x&15),y=int((working[361+(i)].x>>4)&15),dir=int(working[361+(i)].x>>8);
+    LOOP for(uint i=0;i<count;i+=stepOnce){
+        int x=int(WORK_AT(361+(i)).x&15),y=int((WORK_AT(361+(i)).x>>4)&15),dir=int(WORK_AT(361+(i)).x>>8);
         int gx=hx,gy=hy;
         if(bridgeX>=0){int d=bridgeX<x?0:2;gx=snapped(bridgeX+(d==0?1:0),0,2,d);gy=bridgeY;}
         roadPath(snapped(x,0,2,dir),snapped(y,1,3,dir),gx,gy);
     }
 }
-int nextFree(uint first,uint bit){
-    LOOP for(uint i=first;i<64;i++){
-        int s=int(working[121+(i)].x),x=1+(s&7),y=1+(s>>3);
-        if(isFree(x,y)){working[0+(10*y+x)].x|=bit;return s;}
-    }
-    return -1;
-}
-void placeStation(){
-    shuffleRooms(64);stationCell=nextFree(0,0x800);
-}
-void shrines(){
-    advanceRng();shuffleRooms(64);
-    int count=0;LOOP for(uint i=0;i<64 && count<5;i++){
-        int s=int(working[121+(i)].x),x=1+(s&7),y=1+(s>>3);
-        if(isFree(x,y)){working[0+(10*y+x)].x|=0x1000;count++;}
-    }
-}
 
-void byRoad(uint d){
-    shuffleRooms(64);
-    LOOP for(uint i=0;i<64;i++){
-        int c=int(working[121+(i)].x),x=1+(c&7),y=1+(c>>3);
-        if(!(readCell(x,y)&128))continue;
-        LOOP for(int k=0;k<8;k++){
-            int ax=x+int(aroundX(k)),ay=y+int(aroundY(k));
-            if(fitsAt(ax,ay,d,0)){placeAt(ax,ay,d,-1,false);return;}
-        }
+// Each pass consumes a full 64-cell permutation even when its search succeeds early.
+// 0 = waypoint, 1 = shrines, 2 = roadside test, 3 = unconstrained placement.
+void finishOutdoor(){
+ bool forest=area==4||area==6;
+ if(forest)roads();
+ if(forest||area==39){
+  uint def=area==39?50:area==6?163:160;
+  LOOP for(uint passId=forest?0:3;passId<=3;passId+=stepOnce){
+   if(passId==1)advanceRng();
+   if(passId==2&&area!=4)continue;
+   shuffleRooms(64);
+   bool found=false;
+   uint placed=0;
+   LOOP for(uint i=0;i<64;i+=stepOnce){
+    int c=int(WORK_AT(121+i).x),x=1+(c&7),y=1+(c>>3);
+    if(passId<2){
+     if(isFree(x,y)){
+      WORK_AT(10*y+x).x|=passId==0?0x800:0x1000;
+      if(++placed==(passId?5:1))break;
+     }
+     continue;
     }
-    anywhere(d,0);
-}
-
-void wild(){
- initFields();setupField();
- LOOP for(uint passNum=0;passNum<4;passNum++){
-  borderSubs(passNum);
-  if(area==39)continue;
-  if(passNum==0)features();
-  if(passNum==2)transitions();
-  if(passNum==2&&area!=6&&area!=4)break;
+    bool road=passId==2;
+    if(road&&!(readCell(x,y)&128))continue;
+    LOOP for(uint k=0;k<(road?8:1);k+=stepOnce){
+     int ax=x,ay=y;
+     if(road){ax+=int(aroundX(k));ay+=int(aroundY(k));}
+     if(fitsAt(ax,ay,def,0)){
+      placeExit(ax,ay,def);
+      found=true;
+      break;
+     }
+    }
+    if(found)break;
+   }
+   if(found)break;
+  }
  }
- if(area==39)anywhere(50,0);
- if(area==6||area==4){
-  roads();placeStation();shrines();
-  if(area==6)anywhere(163,0);else byRoad(160);
- }
- LOOP for(int i=0;i<W*H;i++){
-  uint c=working[0+(i)].x,d=tileDef(c),f=tileFile(c);
+ LOOP for(int i=0;i<W*H;i+=int(stepOnce)){
+  uint c=WORK_AT(0+(i)).x,d=tileDef(c),f=tileFile(c);
   int2 offset=int2(i%W,i/W)*40;
   if(d==51||d==52||d==24||d==25){
    int2 p=d==24?int2(33,26):d==25?int2(26,14):d==52?(f==0?int2(14,21):int2(26,19)):(f==0?int2(14,21):int2(16,19));
