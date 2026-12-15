@@ -1,0 +1,8 @@
+[
+  {"id": 3060, "Key": "Diablo", "zhCN": "迪亚波罗", "sgCN": "迪亚波罗", "zhTW": "迪亞布羅", "enUS": "Diablo", "koKR": "디아블로"},
+  {"id": 5036, "Key": "Forgotten Tower", "zhCN": "被遗忘的高塔", "sgCN": "遗忘之塔", "zhTW": "遺忘之塔", "enUS": "Forgotten Tower", "koKR": "잊힌 탑"},
+  {"id": 803, "Key": "Ruined Temple", "zhCN": "毁灭的神庙", "sgCN": "残破神殿", "zhTW": "荒廢的神殿", "enUS": "Ruined Temple", "koKR": "허물어진 사원"},
+  {"id": 22526, "Key": "Waypoint", "zhCN": "传送点", "sgCN": "传送点", "zhTW": "傳送平台", "enUS": "Waypoint", "koKR": "순간이동진"},
+  {"id": 5050, "Key": "Black Marsh", "zhCN": "黑色沼泽", "sgCN": "黑色荒地", "zhTW": "黑色荒地", "enUS": "Black Marsh", "koKR": "검은 습지"},
+  {"id": 5055, "Key": "Rogue Encampment", "zhCN": "流亡者营地", "sgCN": "萝格营地", "zhTW": "俠盜營地", "enUS": "Rogue Encampment", "koKR": "자매단 야영지"}
+]

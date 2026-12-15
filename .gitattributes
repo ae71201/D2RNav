@@ -2,3 +2,4 @@
 *.bin binary
 *.zip binary
 *.png binary
+*.exe binary

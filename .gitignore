@@ -2,3 +2,7 @@ artifacts/
 __pycache__/
 *.pyc
 .venv/
+/developer/fonts/
+/developer/*.display.json
+/developer/*.zip
+/developer/report.json

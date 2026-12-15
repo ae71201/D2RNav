@@ -1,0 +1,172 @@
+"""Logic tests for the native target manager. No Tk root or running game needed."""
+import json
+from pathlib import Path
+import sys
+from tempfile import TemporaryDirectory
+import unittest
+from unittest.mock import patch
+
+import desktop_common as common
+import desktop_targets as ui
+import styles
+import typeface
+
+
+class TargetEditorTests(unittest.TestCase):
+    def setUp(self):
+        self.original = styles.defaults("edge")
+        self.draft = ui.TargetDraft(self.original)
+        d = TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.folder = Path(d.name)
+
+    def file(self, name, entries):
+        path = self.folder/name
+        path.write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8-sig")
+        return path
+
+    def test_filter_hide_reset_and_cancel(self):
+        d = self.draft
+        self.assertEqual(d.filter("", 0)[:6], list(ui.SAMPLES))
+        self.assertEqual(d.filter("", 1), list(ui.SAMPLES))
+        self.assertEqual(len(d.filter("", 0)), 160)
+        self.assertEqual(d.filter("荒廢的神殿", 0), [94])
+        self.assertEqual(d.filter("forgotten tower", 0), [20])
+        self.assertEqual(d.filter("020", 0), [20])
+        d.hide(d.filter("Sewers Level 1", 0), True)
+        self.assertEqual(d.filter("", 2), [47, 92])
+        d.set_name(92, "西水道")
+        d.style["colors"]["92"] = "#EE0022"
+        d.hide([47], False)
+        self.assertEqual(d.filter("", 3), [92])
+        self.assertEqual(d.color(92), "#EE0022")
+        self.assertEqual(self.original, styles.defaults("edge"))
+        d.reset(92)
+        self.assertEqual(d.style, self.original)
+
+    def test_songgang_custom_import_and_profile_roundtrip(self):
+        d = self.draft
+        d.set_name(20, "古塔")
+        d.load([self.file("松岗.json", {"Forgotten Tower": {"sgCN": "高塔入口"}})])
+        self.assertEqual(d.adopt([20]), 1)
+        self.assertEqual(d.locale, "sgCN")
+        self.assertEqual(d.name(94), "残破神殿")
+        d.hide([94], True)
+        path = self.folder/"边缘.display.json"
+        common.write_output(path, common.profile_bytes(d.style))
+        loaded = ui.TargetDraft(common.read_profile(path))
+        self.assertEqual(loaded.name(20), "高塔入口")
+        loaded.switch("compact")
+        self.assertEqual(loaded.name(20), "古塔")
+        self.assertEqual(loaded.style["hidden"], [94])
+
+    def test_portable_export_protects_packages(self):
+        exe = self.folder/"developer"/"D2RNavBuilder.exe"
+        target = self.folder/"packages"/"D2RNavEdge.zip"
+        target.parent.mkdir()
+        target.write_bytes(b"baseline")
+        with patch.object(sys, "frozen", True, create=True), patch.object(sys, "executable", str(exe)):
+            with self.assertRaisesRegex(ValueError, "packages"):
+                common.write_output(target, b"custom")
+            self.assertEqual(target.read_bytes(), b"baseline")
+            custom = self.folder/target.name
+            common.write_output(custom, b"custom")
+            self.assertEqual(custom.read_bytes(), b"custom")
+
+    def test_language_overrides_and_validation(self):
+        d = self.draft
+        d.set_name(20, "古塔")
+        d.switch("sgCN")
+        self.assertEqual(d.name(20), styles.LOCALIZED["sgCN"][20])
+        d.set_name(20, "塔")
+        d.switch("enUS")
+        d.set_name(20, "W"*41)
+        self.assertTrue(d.problem())
+        with self.assertRaises(ValueError):
+            d.switch("sgCN")
+        for bad in ("A\nB", " A", "a\u0301", "ÿc1", " "):
+            d.set_name(20, bad)
+            self.assertTrue(d.problem())
+        d.set_name(20, "W"*40)
+        d.validate()
+        d.set_name(20, "")
+        self.assertEqual(d.name(20), "Forgotten Tower")
+        d.switch("sgCN")
+        self.assertEqual(d.name(20), "塔")
+        d.switch("compact")
+        self.assertEqual(d.name(20), "古塔")
+        self.assertEqual(self.original["labels"], {})
+
+    def test_language_lock(self):
+        d = self.draft
+        d.load([styles.HERE/"examples/game-translation.json"])
+        d.match("koKR")
+        self.assertEqual(d.locale, styles.COMPACT)
+        with patch.object(typeface, "korean_available", return_value=False):
+            with self.assertRaisesRegex(ValueError, "Malgun"):
+                d.adopt([20])
+            self.assertEqual(d.style, self.original)
+        with patch.object(typeface, "korean_available", return_value=True):
+            self.assertEqual(d.adopt([20]), 1)
+            self.assertEqual(d.style["font"], "malgun")
+            self.assertEqual(d.name(20), "잊힌 탑")
+            self.assertEqual(d.name(94), "허물어진 사원")
+            d.match("zhTW")
+            self.assertEqual(d.adopt([20]), 1)
+            self.assertEqual(d.name(20), "遺忘之塔")
+            self.assertEqual(d.style["font"], "yahei")
+
+    def test_references_merge_and_protect_edits(self):
+        d = self.draft
+        left = self.file("left.json", [
+            {"Key":"Forgotten Tower", "id":94, "enUS":"Tower"},
+            {"Key":"Tal Rasha's Tomb", "enUS":"Tomb"},
+            {"Key":"Waypoint", "enUS":"WP"},
+            {"Key":"Black Marsh", "enUS":"W"*41},
+            {"Key":"Ruined Temple", "enUS":"Temple"}])
+        right = self.file("right.json", [
+            {"Key":"Ruined Temple", "enUS":"Dungeon"}, {"Key":"Diablo", "enUS":"Boss"}])
+        d.load([left, right])
+        self.assertEqual(d.source, "enUS")
+        self.assertEqual(d.matches[20].text, "Tower")
+        self.assertEqual(len(d.filter("", 4)), 12)
+        self.assertEqual(len(d.filter("", 5)), 9)
+        self.assertEqual(d.matches[66].warning, "共用键")
+        self.assertEqual(d.matches[94].warning, "译名冲突")
+        self.assertEqual(d.matches[6].warning, "超过长度限制")
+        self.assertEqual(d.candidates(ui.IDS, False), [168, 20, 167])
+        d.adopt([66])
+        self.assertEqual(d.name(66), "Tomb")
+        self.assertNotEqual(d.name(67), "Tomb")
+        d.set_name(20, "My tower")
+        d.switch("compact")
+        self.assertEqual(d.candidates(ui.IDS, False), [168, 167])
+        self.assertEqual(d.candidates(ui.IDS, True), [168, 20, 167])
+        self.assertEqual(d.adopt(d.candidates([167], False)), 1)
+        self.assertEqual(d.name(20), "My tower")
+        self.assertEqual(d.name(167), "WP")
+        with self.assertRaises(ValueError):
+            d.adopt([94])
+        with self.assertRaises(ValueError):
+            d.load([left, self.file("bad.json", {"x":1})])
+        self.assertEqual(d.matches[94].warning, "译名冲突")
+        d.clear_files()
+        self.assertFalse(d.matches)
+        self.assertEqual(d.name(167), "WP")
+
+    def test_atlas_capacity_keeps_previous_overrides(self):
+        d = self.draft
+        d.switch("enUS")
+        d.set_name(20, "Old tower")
+        d.load([self.file("long.json", [
+            {"Key": "Forgotten Tower", "enUS": "塔" * 40},
+            {"Key": "Waypoint", "enUS": "WP"}])])
+        with patch.object(typeface, "MAX_GLYPHS", d.glyph_count()):
+            self.assertEqual(d.adopt(d.candidates(ui.IDS, True)), 1)
+            self.assertEqual(d.name(20), "Old tower")
+            self.assertEqual(d.name(167), "WP")
+            self.assertFalse(d.problem())
+
+
+if __name__ == "__main__":
+    unittest.main()

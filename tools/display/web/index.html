@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="token" content="__TOKEN__">
+<link rel="icon" href="data:,">
+<title>D2RNav · 显示配置器</title>
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="targets.css">
+<script src="targets.js" defer></script>
+<script src="app.js" defer></script>
+</head>
+<body>
+<header>
+  <div class="identity">
+    <svg id="logo" viewBox="0 0 42 42" aria-hidden="true"><path d="m21 1 4 6a15 15 0 0 1 10 10l6 4-6 4a15 15 0 0 1-10 10l-4 6-4-6A15 15 0 0 1 7 25l-6-4 6-4A15 15 0 0 1 17 7Z" fill="none" stroke="currentColor"/><path d="m30.5 10.5-6 14-14 6 6-14Z" fill="currentColor"/><circle cx="20.5" cy="20.5" r="2.5" fill="#16191e"/></svg>
+    <strong>D2RNav</strong><h1>显示配置器</h1>
+  </div>
+  <div id="modes" class="seg" aria-label="显示模式">
+    <button data-mode="edge" data-icon="edge">边缘</button>
+    <button data-mode="head" data-icon="head">头顶</button>
+    <button data-mode="feet" data-icon="feet">脚下</button>
+  </div>
+  <div class="actions" id="editorActions">
+    <input id="pick" type="file" accept=".json,application/json" hidden>
+    <button id="import" class="flat" data-icon="open">导入配置</button>
+    <button id="save" class="flat" data-icon="save">保存配置</button>
+    <button id="export" class="primary" data-icon="export" disabled>导出 MOD</button>
+  </div>
+  <div id="targetActions" class="actions" hidden>
+    <button id="cancelTargets" class="flat">取消</button>
+    <button id="applyTargets" class="primary" data-icon="check">应用并预览</button>
+  </div>
+</header>
+<main id="editor">
+  <section id="workspace">
+    <div class="bar">
+      <div class="tools" id="previewTools">
+        <select id="resolution" aria-label="预览分辨率"></select>
+        <label class="tools" id="languageMenu"><span>导航语言</span><select id="previewLocale" aria-label="导航语言"></select></label>
+        <label id="guideSwitch" class="inline"><input type="checkbox" id="guide" checked>范围框</label>
+      </div>
+      <div class="tools">
+        <span id="status" role="status">载入中…</span>
+        <button id="shot" data-icon="camera" title="保存原图" aria-label="保存原图" disabled></button>
+        <button id="full" data-icon="full" title="全屏" aria-label="全屏"></button>
+      </div>
+    </div>
+    <div id="viewport">
+      <div id="plane" hidden>
+        <img id="preview" draggable="false" alt="全图导航预览">
+        <div id="gameFrame"><span>游戏窗口</span></div>
+        <div id="boundary" tabindex="0" role="group" aria-label="移动范围或面板">
+          <div id="renderFrame"><span>导航渲染范围 <b id="sizeTag"></b></span></div>
+          <i data-grip="nw"></i><i data-grip="n"></i><i data-grip="ne"></i>
+          <i data-grip="w"></i><i data-grip="e"></i>
+          <i data-grip="sw"></i><i data-grip="s"></i><i data-grip="se"></i>
+        </div>
+      </div>
+      <div id="working"><span class="spinner"></span><span id="progress">正在准备预览</span></div>
+    </div>
+    <div class="bar instructions"><span id="hint"></span><button id="restorePosition" class="flat">还原位置和范围</button></div>
+    <div id="palette" aria-label="点击色块调整分类配色"></div>
+  </section>
+  <aside>
+    <div class="bar prop"><b>显示设置</b><div class="tools">
+      <button id="undo" class="flat" data-icon="undo" aria-label="撤销" title="撤销" disabled></button>
+      <button id="redo" class="flat" data-icon="redo" aria-label="重做" title="重做" disabled></button>
+      <button id="reset" class="flat">恢复默认</button>
+    </div></div>
+    <div id="tabs"><button data-tab="layout" class="active">布局</button><button data-tab="look">外观</button>
+      <button id="openTargets" data-icon="list" disabled>目标管理</button>
+    </div>
+    <div id="options"></div>
+    <div id="changes" role="alert" hidden></div>
+  </aside>
+</main>
+<main id="targetPage" hidden>
+  <div class="bar pageTitle">
+    <div class="tools"><h2>目标管理</h2><span id="editingMode"></span>
+      <label class="tools">导航语言<select id="targetLocale"></select></label>
+      <span id="koreanLock" hidden>韩文 · Malgun Gothic 已锁定</span>
+    </div>
+    <div class="tools">
+      <input type="file" id="translationFiles" accept=".json,application/json" multiple hidden>
+      <button id="importTranslations" data-icon="open">导入自定义翻译</button>
+    </div>
+  </div>
+  <div id="translationPanel" hidden>
+    <div class="tools">
+      <label class="tools">文件语言<select id="locale"></select></label>
+      <span id="matchCount"></span>
+      <button id="acceptNames">采用可用译名</button>
+      <label class="inline"><input type="checkbox" id="replaceNames">覆盖已改名项</label>
+      <button class="flat" id="unload" title="移除翻译参考，保留已编辑的名称">移除参考</button>
+    </div>
+    <span id="translationHint">仅批量更新当前列表，共用键和冲突请逐项核对。</span>
+  </div>
+  <div class="bar targetTools">
+    <div class="tools">
+      <input id="searchTargets" type="search" aria-label="搜索目标" placeholder="搜索名称、编号或游戏 Key">
+      <select id="targetView" aria-label="筛选目标">
+        <option value="all">全部目标</option><option value="sample">预览中的目标</option>
+        <option value="hidden">已隐藏</option><option value="changed">已修改</option>
+        <option value="matched" disabled>翻译匹配</option><option value="review" disabled>需手动核对</option>
+      </select>
+    </div>
+    <div id="counts"></div>
+  </div>
+  <div id="targetMessage" role="status" hidden></div>
+  <div id="tableWrap">
+    <table>
+      <thead><tr>
+        <th><label title="勾选或取消勾选筛选结果中的全部目标"><input type="checkbox" id="hideSelection">隐藏</label></th>
+        <th>编号</th><th>默认名称</th><th>分类</th><th>游戏 Key</th>
+        <th class="translated">文件译名</th><th>显示名称 <small id="nameLimit"></small></th>
+        <th>颜色</th><th>操作</th>
+      </tr></thead>
+      <tbody id="targetRows"></tbody>
+    </table>
+    <p id="noResults" hidden>没有匹配的目标</p>
+  </div>
+  <div class="bar targetFoot">
+    <span>名称留空时使用默认名称。长名称会自动加宽标签，空间不足时压缩文字。</span>
+    <span id="glyphBudget"></span>
+  </div>
+</main>
+<noscript>请开启 JavaScript 后使用本机配置器。</noscript>
+</body></html>
