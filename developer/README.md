@@ -4,6 +4,8 @@
 
 [**D2RNavBuilder.exe**](D2RNavBuilder.exe) 内置生成 D2RNav **2.1.0** 三种模式所需的资源，适配游戏构建 **95039**。把这一个文件交给其他 MOD 作者，就能离线预览和生成完整的自定义 MOD。[SHA256SUMS](SHA256SUMS) 只校验这个 EXE。第三方声明见 [NOTICE.txt](NOTICE.txt) 和窗口内的“关于”。
 
+请从仓库的 `developer/` 目录单独下载 EXE，或用 Git 克隆仓库。玩家发行附件和通过 `git archive` 导出的源码包均不包含此程序。
+
 | 交给谁 | 需要的文件 |
 | --- | --- |
 | 制作新样式的 MOD 作者 | 单独的 `D2RNavBuilder.exe`。无需另下成品包、源码或翻译表 |

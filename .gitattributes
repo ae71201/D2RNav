@@ -3,3 +3,4 @@
 *.zip binary
 *.png binary
 *.exe binary
+developer/D2RNavBuilder.exe export-ignore
