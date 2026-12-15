@@ -1,11 +1,11 @@
 # 游戏译名与导航目标
 
-[translation_keys.json](translation_keys.json) 按导航 ID 保存游戏字符串 `Key`。现有 160 个可命名目标中，158 个能关联到游戏译名，含仅用于预览的迪亚波罗。配置器直接加载下列内置表，用户改名只覆盖当前语言。共用名称的七座古墓在游戏译名后追加 1 到 7 的序号。另有两个目标缺少一一对应的游戏键，采用下表中的补译。
+[translation_keys.json](translation_keys.json) 按导航 ID 保存游戏字符串 `Key`。现有 160 个可命名目标中，158 个能关联到游戏译名，含仅用于预览的迪亚波罗。成品和生成器默认读取同一份国服松岗表，生成器支持下列内置译名，用户改名只覆盖当前语言。共用名称的七座古墓在游戏译名后追加 1 到 7 的序号。另有两个目标缺少一一对应的游戏键，采用下表中的补译。
 
 | 导航语言 | ID 140 | ID 162 |
 | --- | --- | --- |
 | [简体中文](locales/zhCN.json) | 石阵 | 真墓 |
-| [国服松岗](locales/sgCN.json) | 石阵 | 真墓 |
+| [国服松岗](../../config/locales/sgCN.json) | 石阵 | 真墓 |
 | [繁體中文](locales/zhTW.json) | 石陣 | 真墓 |
 | [English](locales/enUS.json) | Cairn Stones | True Tomb |
 | [한국어](locales/koKR.json) | 돌기둥 | 진짜 무덤 |

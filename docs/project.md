@@ -1,12 +1,12 @@
 # D2RNav 项目结构与构建规范
 
-[玩家下载与安装](../README.md) · [成品版本记录](CHANGELOG.md) · [MOD 作者使用说明](../developer/README.md) · [模式定义](../tools/nav.py)
+[玩家下载与安装](../README.md) · [English](../README.en.md) · [成品版本记录](CHANGELOG.md) · [MOD 作者使用说明](../developer/README.md) · [模式定义](../tools/nav.py)
 
 ## 按用途选择入口
 
 | 使用场景 | 入口 | 结果 |
 | --- | --- | --- |
-| 玩家直接安装 | [packages/](../packages/) 中的一个 ZIP | 安装所选模式，显示简中短名。无需 EXE、Python 或开发配置 |
+| 玩家直接安装 | [发行页](https://github.com/gjy991229/D2RNav/releases/tag/v2.1.0) 的一个 ZIP | 选择国服松岗、英文或韩文。无需 EXE、Python 或开发配置 |
 | MOD 作者制作样式 | [developer/D2RNavBuilder.exe](../developer/D2RNavBuilder.exe) | 离线预览并导出完整的自定义 ZIP。作者保留 `.display.json`，给玩家只发 ZIP |
 | 维护区域目标、顺序或计算逻辑 | [config/](../config/README.md) 与 [tools/build.py](../tools/build.py) | 从源码构建，候选包写入 `artifacts/build/` |
 | 维护生成器本身 | [tools/display/](../tools/display/README.md) 与 [build_exe.py](../tools/display/build_exe.py) | 单独更新 `developer/` 下的 EXE、声明和校验值 |
@@ -17,10 +17,10 @@
 
 | 对照项 | 仓库成品 | 生成器导出的自定义包 |
 | --- | --- | --- |
-| 名称 | 简中短名 | 生成时选择一套名称，支持国服松岗、长标签、自定义翻译及手动改名 |
+| 名称 | 国服松岗，另有英文和韩文发行包 | 生成时选择一套名称，支持国服松岗、长标签、自定义翻译及手动改名 |
 | 边缘版默认范围 | 远处箭头向中心收进 20%，近处菱形保留原投影 | 屏幕中央矩形，1920 × 1080 下默认 856 × 506 像素，可调整位置和范围 |
 | 显示着色器 | [正式构建入口](../scripts/wayfinder/render/resolve.hlsl) | [样式构建入口](../tools/display/overlay.hlsl)，导出仅替换 `ps_transparent_resolve.bin` |
-| 校验依据 | 同版本的 [packages/SHA256SUMS](../packages/SHA256SUMS) | 为每个导出的 ZIP 单独计算 SHA-256 |
+| 校验依据 | 仓库[默认三包校验值](../packages/SHA256SUMS)或发行附件中的九包校验值 | 为每个导出的 ZIP 单独计算 SHA-256 |
 
 两者都不依赖小地图开关，游戏内均不读取样式配置或跟随游戏语言切换。生成器的“恢复默认”只还原生成器预设。恢复仓库成品需重新安装对应的成品 ZIP。
 
@@ -40,9 +40,15 @@
 | head | D2RNavHead.zip | mods/D2RNavHead/D2RNavHead.mpq/ | D2RNavHead |
 | feet | D2RNavFeet.zip | mods/D2RNavFeet/D2RNavFeet.mpq/ | D2RNavFeet |
 
-- 正式 ZIP、安装目录、`.mpq` 目录、`modinfo.json` 的名称和启动参数必须使用同一个模式名，保持大小写。不追加版本号、日期、难度、实验编号或平台后缀。
+- 默认松岗 ZIP、安装目录、`.mpq` 目录、`modinfo.json` 的名称和启动参数必须使用同一个模式名，保持大小写。不追加版本号、日期、难度、实验编号或平台后缀。
 - `packages/` 仅保留以上三包、`manifest.json` 和 `SHA256SUMS`。每包独立使用，保留 `savepath: "../"`。实验和临时输出放在 `artifacts/`，不提交到主线。
 - 在 [nav.py](../tools/nav.py) 中维护模式名，构建器按路径排序并固定 ZIP 时间戳。清单记录版本、游戏构建号、公共文件与各包差异文件的 SHA-256。核对已下载文件时使用同一次发布的 SHA256SUMS。
+
+### 额外语言发行包
+
+完成默认松岗包构建后，在仓库根目录运行 `python -B tools/localized.py`。该脚本使用[英文表](../tools/display/locales/enUS.json)和[韩文表](../tools/display/locales/koKR.json)，重新编译各模式的显示着色器。除该文件外，同模式的其余 128 项必须与松岗包逐字节一致。再次验证可用 `python -B tools/localized.py --verify`。
+
+仅将 `artifacts/localized/` 中的九个 ZIP 和一份 `SHA256SUMS` 上传到玩家发行页。默认松岗版沿用固定包名，英文和韩文在 ZIP 文件名末尾加 `-enUS`、`-koKR`。包内目录、`modinfo.name` 和启动参数始终使用原模式名。
 
 ## 常用命令
 
@@ -53,7 +59,7 @@ python -B tools/verify.py
 python -B tools/repack.py artifacts/repack-v2
 ```
 
-源码构建使用 Windows SDK 10.0.26100.0 x64 的 DXC 和 FXC、Pillow（已测 13.0.0）、系统微软雅黑和下述外部开发输入。
+源码构建使用 Windows SDK 10.0.26100.0 x64 的 DXC 和 FXC、Pillow（已测 13.0.0）、系统微软雅黑和下述外部开发输入，构建韩文包还需 Malgun Gothic。
 
 ```powershell
 python -B tools/build.py all
@@ -70,9 +76,9 @@ python -B tools/test.py all
 
 ## 2.1.0 成品的目标、文字与小站
 
-详见[自定义导航](../config/README.md)。默认全量构建和正式包使用[基础目标表](../config/targets.json)和[简体中文](../config/locales/zhCN.json)。[生成器](../scripts/wayfinder/core/navigation.py)保留同名入口和空槽。固定坐标生成逐区域分支，随机目标按 ID 匹配槽位。自定义构建通过 `--targets` 选择可见目标，字 229 的低字节继续存位置余量，第二字节保存隐藏槽掩码。物理出口仍参与过门检测。通过 `--locale` 局部替换标签时，三套绘制着色器按同一份译名生成字形。
+详见[自定义导航](../config/README.md)。默认全量构建和正式包使用[基础目标表](../config/targets.json)和[国服松岗](../config/locales/sgCN.json)。[生成器](../scripts/wayfinder/core/navigation.py)保留同名入口和空槽。固定坐标生成逐区域分支，随机目标按 ID 匹配槽位。自定义构建通过 `--targets` 选择可见目标，字 229 的低字节继续存位置余量，第二字节保存隐藏槽掩码。物理出口仍参与过门检测。通过 `--locale` 局部替换标签时，三套绘制着色器按同一份译名生成字形。
 
-远距离小站由地图种子、房间预设和区域布局推算。冰冷之原只标记鲜血荒地入口相邻的内侧房间，置近似位。同幕小站信号落在当前区域范围内时，用实测坐标修正，普通缓存命中保留结果。[库拉集市](waypoints.png)与库拉上层可同时显示七个目标。
+远距离小站由地图种子、房间预设和区域布局推算。冰冷之原只标记鲜血荒地入口相邻的内侧房间，置近似位。同幕小站信号落在当前区域范围内时，用实测坐标修正，普通缓存命中保留结果。[库拉斯特商场](waypoints.png)与库拉斯特上层可同时显示七个目标。
 
 合并小站美化 MOD 时，请保留小站 JSON 中的 `wayfinder_act` 组件。直接用同名文件覆盖会影响跨幕识别。
 
@@ -88,8 +94,10 @@ AMD3 的 [QR 系数生成](../scripts/wayfinder/core/generate_tables.py) 保留�
 | RTX 3070 与 UHD 770 | 每卡 8 条 D3D12 管线通过，每套计算内核分别通过 450 帧导航回放 |
 | RTX 3070 连续路线 | Edge 和面板内核各 221,197 帧，零错误，公开目标和定位字段一致。扣除新增小站后，原目标编号、槽位、世界坐标和近似标记与 2.0.4 一致 |
 | 80 张种子地图 × 39 站 | 3,040 个未见小站信号的预测精确到子格，冰冷之原 80 个均命中正确房间。收到信号后 3,120 个均匹配参考坐标 |
-| 七目标绘制 | 库拉集市和库拉上层共 160 帧，三模式均显示全部目标。Edge 缓存与直接绘制对照中，1 帧的 5 个标签切角像素有超过 1/255 的通道差异 |
+| 七目标绘制 | 库拉斯特商场和库拉斯特上层共 160 帧，三模式均显示全部目标。Edge 缓存与直接绘制对照中，1 帧的 5 个标签切角像素有超过 1/255 的通道差异 |
 | AMD3 专项输入 | 两张本机显卡、两套内核各 804 帧，逐帧核对种子、幕、区域、状态及网格缓存签名，均与参考一致。gfx1032 离线编译保留完整的 56,112 字节 QR 数据，两套内核均未再出现原可疑跳转 |
+
+三语九包的显示着色器均通过 RTX 3070、UHD 770 的 D3D12 管线创建检查。三套译名各 160 项，按字形实际宽度布局。边缘版的长名称在原有标记范围内分两行显示，英文优先按单词分行。640 × 480 下部分长名称的留白较小。
 
 这些测试使用离线地图、模拟灯光及实际安装包中的着色器。2.1.0 尚未在游戏内或 Radeon 实卡上复测。
 
@@ -108,7 +116,7 @@ Edge 的标签增强仅在 [drawing.hlsli](../scripts/wayfinder/render/drawing.h
 | 内容 | 维护位置 |
 | --- | --- |
 | 区域、种子、目标、角色定位 | [core](../scripts/wayfinder/core) 与 [计算编译](../tools/nav_compute.py) |
-| 三种模式共享绘制与文字 | [Resolve](../scripts/wayfinder/render/resolve.hlsl)、[标签](../config/locales/zhCN.json)、[图形编译](../tools/nav_graphics.py) |
+| 三种模式共享绘制与文字 | [Resolve](../scripts/wayfinder/render/resolve.hlsl)、[标签](../config/locales/sgCN.json)、[边缘断行](../tools/nav_edge_text.py)、[图形编译](../tools/nav_graphics.py) |
 | Head、Feet | [共用面板](../scripts/wayfinder/render/panel.hlsli)，Feet 通过 NAV_PANEL_FEET 将面板下移四分之一视口 |
 | Edge | [边缘布局](../scripts/wayfinder/render/edge)，由计算阶段预排标记，透明合成时读取布局，缓存无效时直接绘制 |
 | 公共资源 | [common.zip](../scripts/wayfinder/assets/common.zip) 保存三包一致的 126 项资源，根目录为 data/。调整资源时统一更新此文件 |
