@@ -187,6 +187,8 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
   }
   GroupMemoryBarrierWithGroupSync();
   if(stage){
+   loadTownQR(face,lane);
+   GroupMemoryBarrierWithGroupSync();
    uint view=face<4?0:lane/16;
    bool activeView=view<4&&(!(view&1)||alternate.x!=0)&&(!(view&2)||alternate.y!=0);
    if(activeView)gridDelta=((view&1)?alternate.x:0)+((view&2)?31*alternate.y:0);

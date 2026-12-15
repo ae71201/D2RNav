@@ -1,7 +1,7 @@
 #include "cache.hlsli"
 
 // One layout dispatch, no retained frame dependency. With no room or a
-// different projection in Resolve, use the unmodified MU4 drawing path.
+// different projection in Resolve, lay out the same arrows directly.
 float4 muEdge(float4 scene,float2 screen,float2 pixels){
     uint nc,nb,stride;
     counts.GetDimensions(nc,stride);bins.GetDimensions(nb,stride);
@@ -31,11 +31,8 @@ float4 muEdge(float4 scene,float2 screen,float2 pixels){
     float right=size.x-inset, bottom=size.y*.817-19.*safe;
     float bevel=right-inset-max(size.y*.285,211.*safe);
     if(px.y<inset-reach||px.y>bottom+reach||px.x<inset-reach||px.x>right+reach)return scene;
-    uint side=FIELD;
-    if(px.y<=inset+strip.y)side=TOP;
-    else if(px.y>=bottom-strip.y)side=BOTTOM;
-    else if(px.x<=inset+strip.x)side=LEFT;
-    else if(px.x>=min(right,bevel+px.y)-(strip.x+labelBounds.y+1.))side=RIGHT;
+    ArrowFrame arrows=arrowFrame(.5*size,inset,right,bottom,bevel);
+    uint side=arrowSide(arrows,px);
     [loop]while(mask) {
         uint idx=firstbitlow(mask);mask&=mask-1;
         uint at=MU_RECORD+idx*7;

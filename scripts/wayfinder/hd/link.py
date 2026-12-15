@@ -11,6 +11,7 @@ SRC = Path(__file__).resolve().parent
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(SRC.parent))
 import catalog
+from core import navigation
 
 HD = catalog.HD
 OUT = HD.parent / "WayfinderDual2" / "hd"
@@ -104,11 +105,10 @@ def link():
         shutil.copyfile(HD / name, OUT / name)
     # Labels have a fixed slot identity in this version of the public contract.
     # Follow the core table verbatim, including repeated and conditional IDs.
-    table = (SRC.parent / "core/map/targets.hlsli").read_text(encoding="ascii")
-    labels, boundary, _ = table.partition("void assignTarget(")
+    labels, boundary, _ = navigation.targets().partition("void fixedTargets(")
     if not boundary or "uint tailIds(" not in labels:
         raise ValueError("Review core target table before linking HD")
-    names = catalog.read_names((catalog.T3 / "atlas.hlsli").read_text(encoding="ascii"))
+    names = navigation.labels()
     (OUT / "font.hlsli").write_text(catalog.font_hlsl(names), encoding="ascii")
     (OUT / "labels.hlsli").write_text(labels, encoding="ascii")
     (OUT / "names.json").write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")

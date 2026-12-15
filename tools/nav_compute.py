@@ -5,7 +5,7 @@ from pathlib import Path
 from scripts.wayfinder.core import build
 
 
-def compile_compute(kind: str, out: Path, cache: Path) -> bytes:
+def compile_compute(kind: str, out: Path, cache: Path, selection=None) -> bytes:
     if kind not in ("panel", "edge"):
         raise ValueError(f"Unknown compute profile: {kind!r}")
     wf = build.SOURCE.parent
@@ -14,7 +14,7 @@ def compile_compute(kind: str, out: Path, cache: Path) -> bytes:
     if kind == "edge":
         defines.append("NAV_EDGE_CACHE=1")
     kernel = build.compile_kernel(
-        out, hd=hd, defines=defines, includes=(wf / "render", wf / "render/edge", wf)
+        out, hd=hd, defines=defines, includes=(wf / "render", wf / "render/edge", wf), selection=selection
     )
     # compile_kernel pins this manifest. Check the enclosing SHAD header too.
     name = "data/hd/shaders/cs_light_bin_c.bin"

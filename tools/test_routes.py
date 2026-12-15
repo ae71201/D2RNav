@@ -8,6 +8,7 @@ from collections import Counter
 from pathlib import Path
 
 from nav import CACHE, CS, PACKAGES, ROOT, common_files, digest, prefix, read_zip
+from scripts.wayfinder.core.navigation import WAYPOINT
 from verify import check, waypoint_tags
 
 TOWNS = (1, 40, 75, 103, 109)
@@ -233,6 +234,9 @@ def replay(exe, folder, rows, adapter, mode, out):
                    input="".join(row[-1]+"\n" for row in rows).encode("ascii"), timeout=900)
     check(capture.stat().st_size == STRIDE*len(rows), "incomplete capture")
     errors, examples, counts = Counter(), [], Counter()
+    waypoints = {(int(g), lv): (x, y) for g, sites in load("WayfinderW3/stations.json").items()
+                 for lv, _, _, x, y, _ in sites}
+    predicted, measured = set(), set()
     signature = bytearray()
     with capture.open("rb") as fp, mmap.mmap(fp.fileno(), 0, access=mmap.ACCESS_READ) as data:
         for i, (group, seed, src, lv, _) in enumerate(rows):
@@ -250,6 +254,23 @@ def replay(exe, folder, rows, adapter, mode, out):
                 ok = bool(mask) == guiding and state == (0x57460103 if guiding else 0x57460102)
                 labels = list(data[start+1008:start+1016])
                 ok &= mask == sum(1 << k for k, v in enumerate(labels) if v)
+                # The first walk through a door has no station light. Compare
+                # that prediction separately from a landing and a cached walk.
+                key = seed, lv
+                if key in waypoints and group in ("passage", "town-entry", "camp", "station",
+                                                   "start", "offset", "walk"):
+                    observed = group in ("station", "start", "offset", "walk")
+                    (measured if observed else predicted).add(key)
+                    ok &= labels.count(WAYPOINT) == 1
+                    if WAYPOINT in labels:
+                        slot = labels.index(WAYPOINT)
+                        pos = words[24] + words[28 + slot]
+                        actual = (pos & 65535, pos >> 16)
+                        estimated = bool(flags & (1 << (16 + slot)))
+                        if not observed and lv == 3:
+                            ok &= estimated and all(a//40 == b//40 for a, b in zip(actual, waypoints[key]))
+                        else:
+                            ok &= not estimated and actual == waypoints[key]
                 if lv in range(20, 26):
                     ok &= labels[:2] == ([21, 6] if lv == 20 else [lv-1, 142 if lv == 25 else lv+1])
                 if mode == "edge" and guiding:
@@ -263,7 +284,11 @@ def replay(exe, folder, rows, adapter, mode, out):
                 errors[f"{group} {src}->{lv} got {area}"] += 1
                 if len(examples) < 24:
                     examples.append([i, seed, src, lv, area, words[3], hex(state), group])
+    check(measured == waypoints.keys(), "incomplete measured waypoint coverage")
+    if counts["passage"]:
+        check(predicted == waypoints.keys(), "incomplete unmarked waypoint coverage")
     result = dict(shader=digest(code), frames=len(rows), groups=counts, errors=errors,
+                  predicted_waypoints=len(predicted), measured_waypoints=len(measured),
                   examples=examples, core=digest(signature))
     (out / f"{mode}.json").write_text(json.dumps(result, indent=2)+"\n")
     print(mode, sum(errors.values()), "failures", errors.most_common(10), flush=True)

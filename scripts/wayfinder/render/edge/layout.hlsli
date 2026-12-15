@@ -56,7 +56,10 @@ void muLayout() {
     uint flags=bins[0].words[WF_FLAGS];
     g.valid=(flags>>8)&255;g.approx=(flags>>16)&255;
     if(g.area<1||g.area>136||!g.valid||(g.approx&~g.valid))return;
-    uint code=bins[0].words[WF_FRACTION]&255;
+    uint fraction=bins[0].words[WF_FRACTION];
+    g.valid&=~(fraction>>8);
+    if(!g.valid)return;
+    uint code=fraction&255;
     g.fine=float2(int(code<<28)>>28,int(code<<24)>>28)/16.;
     g.hero=pairOf(bins[0].words[WF_FILTERED])-pairOf(bins[0].words[WF_ORIGIN]);
 
@@ -67,11 +70,11 @@ void muLayout() {
     // Keep the fused small-view clamp separate from the rounded marker inset.
     float margin=labelBounds.x+2.-reach;
     float labelMargin=max(26.+margin,mad(26.*.875*1080.,1./pixels.y,margin));
-    float rightStrip=strip.x+labelBounds.y+1.;
     float2 size=pixels/scale, pivot=.5*size;
     float right=size.x-inset,bottom=size.y*.817-19.*safe;
     float cut=max(size.y*.285,211.*safe);
     float bevel=right-inset-cut;
+    ArrowFrame arrows=arrowFrame(pivot,inset,right,bottom,bevel);
     float2 dx,dz;
     axes(size,dx,dz);
     float2 lo=pivot-inset,hi=float2(right,bottom)-pivot;
@@ -103,6 +106,7 @@ void muLayout() {
             // Preserve the original projection rounding after moving the queue to LDS.
             float2 hit=mad(d,1./t,pivot);
             m.side=hit.y<inset+32.*safe?TOP:hit.y>bottom-32.*safe?BOTTOM:hit.x<pivot.x?LEFT:RIGHT;
+            hit=lerp(pivot,hit,arrowRadius);
             m.along=m.side<2?hit.x:hit.y;
             sizes+=uint4(m.side==0,m.side==1,m.side==2,m.side==3);
         }
@@ -117,8 +121,9 @@ void muLayout() {
         }
         muSave(j,m);++n;
     }
-    float4 cursor=float4(labelMargin,labelMargin,inset+corner,inset+corner);
+    float4 cursor=float4(arrowRange(arrows,TOP).xx,arrowRange(arrows,LEFT).xx);
     uint4 ranks=0;
+    uint grounds=0;
     [unroll]for(uint k=0;k<25;k++)lookup[16+k].x=0;
     [loop]for(uint j=0;j<n;j++) {
         MuMark m=muLoad(j);
@@ -129,26 +134,33 @@ void muLayout() {
             lab.x=clamp(lab.x,labelMargin,min(size.x-labelMargin,bevel+lab.y-bevelMargin));
             rectLo=min(mark-13.,lab-labelBounds);
             rectHi=max(mark+13.,lab+labelBounds);
+            // Ground records sort first. Reuse each consumed queue entry
+            // for its bounds without increasing shared memory or bin size.
+            lookup[2*j]=asuint(float4(rectLo,rectHi));
+            ++grounds;
         } else {
             bool horizontal=side<2;
-            float low=horizontal?labelMargin:inset+corner;
-            float high=horizontal?(side==TOP?right-cut:size.x-labelMargin):bottom-corner;
+            float2 range=arrowRange(arrows,side);
+            float low=range.x, high=range.y;
             float gap=min(horizontal?spacing.x:spacing.y,(high-low)/max(1.,float(sizes[side])-1.));
-            float along=clamp(m.along,cursor[side],high-float(sizes[side]-1-ranks[side])*gap);
+            uint remaining=sizes[side]-1-ranks[side];
+            float along=clamp(m.along,cursor[side],high-float(remaining)*gap);
+            [loop]for(uint k=0;k<grounds;++k){
+                float4 box=asfloat(lookup[2*k]);
+                float2 block=groundBlock(arrows,side,box.xy,box.zw);
+                along=avoidGround(along,block,cursor[side],high,gap,remaining);
+            }
             uint4 hitSide=uint4(side==0,side==1,side==2,side==3);
             cursor=lerp(cursor,along+gap,float4(hitSide));ranks+=hitSide;
-            mark=horizontal?float2(along,side==TOP?inset:bottom):
-                      float2(side==LEFT?inset:min(right,bevel+along),along);
-            lab=mark+(horizontal?float2(0,side==TOP?captionOffset.y:-captionOffset.y):
-                                float2(side==LEFT?captionOffset.x:-captionOffset.x,0));
+            placeArrow(arrows,side,along,mark,lab);
             // Keep the whole eligible strip, even its transparent pixels.
             // MU4 gives the first matching item precedence at tight spacing.
             if(horizontal) {
                 rectLo=mark-float2(labelBounds.x,strip.y);
                 rectHi=mark+float2(labelBounds.x,strip.y);
             } else {
-                rectLo=float2(side==LEFT?inset-reach:min(right,bevel+along-reach)-rightStrip,along-reach);
-                rectHi=float2(side==LEFT?inset+strip.x:right+reach,along+reach);
+                rectLo=float2(side==LEFT?arrows.lo.x-reach:min(arrows.hi.x,arrows.bevel+along-reach)-rightStrip,along-reach);
+                rectHi=float2(side==LEFT?arrows.lo.x+strip.x:arrows.hi.x+reach,along+reach);
             }
         }
         uint at=MU_RECORD+j*7;

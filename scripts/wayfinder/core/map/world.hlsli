@@ -8,7 +8,6 @@ static const uint aWH[137]={0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0u,0
 uint pieceInfo(uint i){return get_pieceData((get_pieceTable(i>>2)>>(8u*(i&3)))&255u);}
 uint getOffset(uint i,uint j){return get_coordinates(((pieceInfo(i)&0xffffff)>>(3+7*(j&3)))&127);}
 
-#include "targets.hlsli"
 void tombRoll(inout uint2 r){
  LOOP for(uint k=0;k<24;k+=stepOnce){boss=66+roll(r)%7;staff=66+roll(r)%7;if(boss!=staff)break;}
 }
@@ -137,7 +136,7 @@ void buildMaze(uint info,bool firstAct){
  }
  int2 lo=0,hi=0;
  LOOP for(uint r=0;r<nroom;r+=stepOnce){lo=min(lo,cell(r));hi=max(hi,cell(r));}
- if(area==28){orig+=lo*extent;span=(hi-lo+1)*extent;pins.y=pack((court==0?int2(15000,4940):court==1?int2(15141,4800):int2(15280,4940))-orig)+1;}
+ if(area==28){orig+=lo*extent;span=(hi-lo+1)*extent;mark(27,(court==0?int2(15000,4940):court==1?int2(15141,4800):int2(15280,4940))-orig);}
  if(area==107){
   lo.x--;hi+=1;
   orig=int2(7740,5600)+(lo-cell(bridge))*120;
@@ -173,13 +172,21 @@ void buildMaze(uint info,bool firstAct){
   uint mask=WORK_AT(64+i).x,d=WORK_AT(64+i).y;
   uint raw=roll(rng);
   if(!d&&!(seenMask&(1u<<mask))){seenMask|=1u<<mask;roll(rng);}
+  // Special room presets include waypoints. Their offsets are independent
+  // of the warp file selection and consume no additional random draws.
+  if(d){
+   int2 offset=mazeWaypointOffset(d);
+   if(offset.x>=0)markWaypoint((cell(i)-lo)*extent+offset);
+  }
   if(firstAct){
    uint def=d;
    uint file=def>=83&&def<=94?raw&1:def==288||def==289?raw&3:def>=291&&def<=294?raw&1:0;
    uint xy=warpXY(def*4+file);
    if(xy){
     uint slot=(def>=87&&def<=90)?2:((def>=91&&def<=94)||(def>=143&&def<=146)||(def>=240&&def<=247)||(def>=291&&def<=294))?1:0;
-    put(slot,(cell(i)-lo)*extent+int2(xy&255,xy>>8));
+    uint exitId=area<=12?(slot==2?5:slot==1?area+4:area-(area<=10?6:5)):
+                area<=19?17:area==28?29:slot==1?area+1:area-1;
+    mark(exitId,(cell(i)-lo)*extent+int2(xy&255,xy>>8));
    }
   }else{
    uint desc=pieceInfo(d),id=desc>>24;
@@ -330,6 +337,31 @@ void obstacle(int x,int y,int sx,int sy){
  LOOP for(int j=0;j<sy;j+=int(stepOnce))LOOP for(int i=0;i<sx;i+=int(stepOnce))WORK_AT((y+j)*10+x+i).x=0x200;
 }
 int2 kurastPreset(uint levelId,bool emitPins);
+// Dry Hills goes straight to the waypoint shuffle. Far Oasis and Lost City
+// draw a starting preset and place two or four obstacles before that pass.
+void desertWaypoint(int2 entrance){
+ obstacle(entrance.x,entrance.y,1,1);
+ uint n=area==42?0:area==43?2:4;
+ // HLSL 2018 evaluates both branches of ?:, including RNG side effects.
+ uint start=0;
+ if(n)start=advanceRng()&(n-1);
+ LOOP for(uint j=0;j<=n;j+=stepOnce){
+  uint kind=(start+j)&3;
+  int w=(area==44&&kind==3)?1:2,h=(area==44&&kind==2)?1:2;
+  shuffleRooms(64);
+  LOOP for(uint k=0;k<64;k+=stepOnce){
+   uint cellId=WORK_AT(121+k).x;int x=1+(cellId&7),y=1+(cellId>>3);
+   if(!isFree(x,y))continue;
+   if(j==n){markWaypoint(40*int2(x,y)+19);return;}
+   if((w==2&&!isFree(x+1,y))||(h==2&&!isFree(x,y+1))||
+      (w==2&&h==2&&!isFree(x+1,y+1)))continue;
+   obstacle(x,y,w,h);advanceRng();break;
+  }
+ }
+}
+void mesaWaypoint(int2 lava){
+ markWaypoint(lava+((lava.x%40==17)?int2(12,-13):int2(22,17)));
+}
 void solveField(bool first){
  initFields();
  if(first)setupField();
@@ -370,7 +402,7 @@ void solveField(bool first){
   if((j==0&&(regionFlags&12))||(j==2&&(regionFlags&16)))river(j==0?W-2:W/2-1);
   if(j==0)features();
   if(j==2)transitions();
-  if(j==2&&area!=6&&area!=4)break;
+  if(j==2&&(area<4||area>6))break;
  }
  if(first){finishOutdoor();return;}
 
@@ -382,6 +414,8 @@ void solveField(bool first){
   uint f=(advanceRng()+1)&3;
   int2 d=area==43?int2(18,22):area==44?int2(15,30):area==106?((f&1)?int2(17,22):int2(12,17)):f<2?int2(31,26):f==2?int2(26,32):int2(21,32);
   mark(area==41?55:area==42?56:area==43?62:area==44?65:107,40*int2(x,y)+d);
+  if(area==106)mesaWaypoint(40*int2(x,y)+d);
+  if(area>=42&&area<=44)desertWaypoint(int2(x,y));
   break;
  }
 }
@@ -396,7 +430,7 @@ void jungle(){
  int right=max(5000,max(rect(77).x,rect(78).x))+320;
  gw=(right-left)/160+2;
  int len=gw*((5000-top)/160+2);
- uint which=area==76?0:WORK_AT(398).x;
+ uint which=area==76?0:area==77?3-WORK_AT(398).x:WORK_AT(398).x;
  LOOP for(uint k=0;k<3;k+=stepOnce){
   int2 p=(int2(WORK_AT(395+k).xy)-int2(left,top))/160+1;
   WORK_AT(401+k).x=p.x+gw*p.y;
@@ -485,10 +519,15 @@ void jungle(){
  LOOP for(int j=0;j<12;j+=int(stepOnce)){uint v=lookup[jungleIdx(which,j)].w;if(v>15&&!(v&15))total++;}
  uint2 random=levelRng(area);uint order=roll(random)%(total==3?6:2),idx=0;
  LOOP for(int j=0;j<12;j+=int(stepOnce)){
-  if(area==76?j>=10:j<2)continue;
+  if((area==76&&j>=10)||(area==78&&j<2))continue;
   uint v=lookup[jungleIdx(which,j)].w;if(v<=15||(v&15))continue;
   uint code=(v>>4)&15;uint def=code<7?574+code:code<=10?573+code:584;if(!def||idx>=3)continue;
-  uint permutation=order==0?36u:order==1?33u:order==2?24u:order==3?9u:order==4?18u:6u;uint f=(permutation>>(2*idx))&3;idx++;if(f==2)continue;
+  uint permutation=order==0?36u:order==1?33u:order==2?24u:order==3?9u:order==4?18u:6u;uint f=(permutation>>(2*idx))&3;idx++;
+  if(!f){
+   int2 offset=jungleWaypointOffset(def+10*(area-76));
+   if(offset.x>=0)markWaypoint(offset+160*int2(j%2,j/2));
+  }
+  if(f==2||area==77)continue;
   int2 delta=0;uint item=(area==76?0:20)+(def-575)*2+f;
   if(item==0)delta=int2(75,71);
   if(item==1)delta=int2(110,86);
@@ -578,15 +617,10 @@ uint roomVariant(uint id,uint skip,uint count){
 void otherActs(uint act){
  if(!area||area==73||area==108||area>=131)return;
  uint a=area;
- // Keep these 24 presets explicit. On RX 9070 GRE the indexed rule and pin
- // tables in 2.0.1 produced no targets for every one of these areas.
- if(a==50){pin(40,5,43);pin(51,42,16);pin(51,44,82);return;}
- if(a==51){pin(50,0,145);pin(50,144,0);pin(52,12,16);pin(52,144,142);return;}
- if(a==61){pin(58,42,5);pin(150,43,50);return;}
+ if(a==50||a==51||a==61||a==93||a==102||a==120||a==121)return;
  if(a==74){
   uint k=roomVariant(a,62,4);
   mark(154,k==0?int2(431,861):k==1?int2(11,446):k==2?int2(431,11):int2(866,431));
-  pin(54,427,426);
   return;
  }
  if(a==90){
@@ -602,7 +636,6 @@ void otherActs(uint act){
   mark(151,k==3?int2(184,179):k==4?int2(97,97):int2(14,(k==1||k==5)?179:14));
   return;
  }
- if(a==93){pin(92,6,56);pin(152,42,12);return;}
  if(a==94){
   uint k=roomVariant(a,0,3);
   mark(80,k==0?int2(1,57):k==1?int2(57,1):int2(22,11));
@@ -629,18 +662,15 @@ void otherActs(uint act){
            k==3?int2(45,145):k==4?int2(5,135):int2(25,16));
   return;
  }
- if(a==120){pin(118,57,126);pin(128,47,26);return;}
- if(a==121){pin(122,57,30);return;}
  if(a==122||a==123){
   uint k=roomVariant(a,4,3);
-  pin(a-1,193,180);
+  if(a==123)markWaypoint(k==0?int2(279,279):k==1?int2(344,119):int2(14,119));
   mark(a+1,k==0?int2(68,333):k==1?int2(258,368):int2(228,13));
   return;
  }
  if(a==124){
   uint k=roomVariant(a,0,4);
   mark(155,k==0?int2(394,205):k==1?int2(205,20):k==2?int2(206,391):int2(20,205));
-  pin(123,208,225);
   return;
  }
  if(a>=125&&a<=127){
@@ -650,8 +680,8 @@ void otherActs(uint act){
   mark(156,k==0?int2(140,459):k==1?int2(174,174):k==2?int2(185,220):int2(415,169));
   return;
  }
- if(a==40){gate(41);pin(47,218,180);pin(47,35,55);pin(50,50,142);return;}
- if(a>=41&&a<=45){gate(a-1);if(a<45)gate(a+1);if(a==45)pin(58,84,76);return;}
+ if(a==40){gate(41);return;}
+ if(a>=41&&a<=45){gate(a-1);if(a<45)gate(a+1);return;}
  if(a==46){mark(162,tombDoor(boss));return;}
  if(a>=52&&a<=54){
   uint2 r=levelRng(a);LOOP for(uint j=0;j<4;j+=stepOnce)roll(r);
@@ -669,9 +699,12 @@ void otherActs(uint act){
   if(a==75)gate(76);
   if(a>=76&&a<=78){if(a==76)gate(75);if(a==78)gate(79);LOOP for(uint i=76;i<=78;i+=stepOnce)if(a!=i)gate(i);}
   if(a>=79){gate(a-1);if(a!=83)gate(a+1);}
-  if(a==76||a==78)jungle();if(a==80||a==81){pin(92,140,a==80?135:175);pin(92,260,a==80?135:175);kurastPreset(area,true);}
-  if(a==82){pin(98,170,40);pin(99,65,35);}
-  if(a==83){pin(100,155,85);pin(164,136,91);}
+  if(a>=76&&a<=78)jungle();
+  if(a>=79&&a<=81){
+   int2 wp=kurastPreset(area,false);
+   if(wp.x)markWaypoint(wp);
+   if(a>=80)kurastPreset(area,true);
+  }
   return;
  }
  if(a==84||a==85){
@@ -683,13 +716,13 @@ void otherActs(uint act){
    LOOP for(uint t=0;t<4;t+=stepOnce)roll(r);
   }return;
  }
- if(a==102){pin(101,185,21);pin(166,40,65);pin(103,102,69);return;}
  if(a==106&&riverPin.x&&inside(riverPin,orig,span)){
    gate(105);
-   mark(107,riverPin-orig);return;
+   mark(107,riverPin-orig);mesaWaypoint(riverPin-orig);return;
  }
  if(a>=103&&a<=106){if(a!=103)gate(a-1);if(a!=106)gate(a+1);return;}
 
+ if(a==111)markWaypoint(span.x==800?int2(779,269):int2(299,749));
  if(a>=109&&a<=112){if(a!=109)gate(a-1);if(a!=112)gate(a+1);else if(span.x==320)pin(113,171,47);else pin(113,47,146);return;}
  if(a==117){if(span.x==800){pin(115,737,152);pin(118,52,146);}else{pin(115,152,742);pin(118,146,57);}return;}
  mazeRequest=get_mInfo(area);

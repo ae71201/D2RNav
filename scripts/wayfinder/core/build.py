@@ -10,9 +10,13 @@ import zipfile
 if __package__:
     from .link import extended_product, fuse_native
     from .basis import expected_basis
+    from .navigation import targets
+    from .shad import replace_permutation
 else:
     from link import extended_product, fuse_native
     from basis import expected_basis
+    from navigation import targets
+    from shad import replace_permutation
 
 SOURCE = Path(__file__).resolve().parent
 ARTIFACTS = SOURCE.parents[2] / "artifacts"
@@ -56,7 +60,7 @@ def feature_mask(kernel):
     return flags[0]
 
 
-def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=()):
+def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=(), selection=None):
     hd = HD if hd is None else hd
     out.mkdir(parents=True, exist_ok=True)
     for filename, value in FROZEN.items():
@@ -69,7 +73,8 @@ def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=()):
     text = out / "combined.ll"
     binary = out / "combined.dxil"
     flags = [f"-D{define}" for define in defines]
-    for folder in (source, source / "map", *includes):
+    (out / "nav_targets.hlsli").write_text(targets(selection=selection), encoding="ascii", newline="\n")
+    for folder in (out, source, source / "map", *includes):
         flags.extend(["-I", folder])
     # Explicit control flow guards conditional RNG calls and table accesses.
     subprocess.run([compiler, "-T", "cs_6_0", "-E", "main", "-HV", "2018", "-O3",
@@ -93,26 +98,6 @@ def compile_kernel(out=OUT, source=SOURCE, *, hd=None, defines=(), includes=()):
 
 def replace_kernel(blob, kernel):
     return replace_permutation(blob, kernel, FROZEN["combined.dxil"])
-
-
-def replace_permutation(blob, code, expected):
-    """Preserve a single-permutation SHAD envelope and update each length."""
-    data = bytearray(blob)
-    def word(i):
-        return struct.unpack_from("<I", data, i)[0]
-    table = data.index(b"PRM[PRM[")
-    start = table + word(table+20) + word(table+28)
-    offset = start + 92
-    if (word(table+8) != 1 or start+word(start+24) != len(blob)
-            or digest(data[offset:]) != expected):
-        raise ValueError("Unexpected SHAD permutation layout or source bytecode")
-    delta = len(code) - len(data) + offset
-    for pos in (24, table-4, table+24, start+12, start+24, start+84):
-        struct.pack_into("<I", data, pos, word(pos)+delta)
-    data[offset:] = code
-    if word(24) != len(data) or data[offset:] != code:
-        raise ValueError("Bad SHAD envelope")
-    return bytes(data)
 
 
 def player_marker(raw, name):

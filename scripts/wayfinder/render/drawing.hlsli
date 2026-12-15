@@ -6,6 +6,7 @@ static const float paperAlpha = .72;
 
 float3 accentFor(Target t, bool arrived) {
     return arrived ? float3(.09, .83, .46) :
+           t.id == WAYPOINT_ID ? float3(.65, .58, 1.) :
            isGoal(t.id) ? float3(1, .77, .25) : float3(.52, .87, 1);
 }
 

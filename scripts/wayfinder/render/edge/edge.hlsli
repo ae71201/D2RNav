@@ -24,18 +24,14 @@ float4 drawEdge(float4 scene,float2 screen,float2 pixels){
     float safe=max(1.,.875/scale);
     float inset=26.*safe;
     float labelMargin=inset-reach+labelBounds.x+2.;
-    float rightStrip=strip.x+labelBounds.y+1.;
     float2 size=pixels/scale, px=screen/scale, pivot=.5*size;
     float right=size.x-inset, bottom=size.y*.817-19.*safe;
     float cut=max(size.y*.285,211.*safe);
     float bevel=right-inset-cut;
     if(px.y<inset-reach||px.y>bottom+reach||px.x<inset-reach||px.x>right+reach)return scene;
 
-    uint side=FIELD;
-    if(px.y<=inset+strip.y)side=TOP;
-    else if(px.y>=bottom-strip.y)side=BOTTOM;
-    else if(px.x<=inset+strip.x)side=LEFT;
-    else if(px.x>=min(right,bevel+px.y)-rightStrip)side=RIGHT;
+    ArrowFrame arrows=arrowFrame(pivot,inset,right,bottom,bevel);
+    uint side=arrowSide(arrows,px);
 
     Guide g;
     [branch]if(!loadGuide(g))return scene;
@@ -46,7 +42,7 @@ float4 drawEdge(float4 scene,float2 screen,float2 pixels){
     float diag=bevel-pivot.x+pivot.y;
     bool horizontal=side<2;
     float2 items[WF_CAPACITY];
-    uint n=0,selected=WF_CAPACITY;
+    uint n=0,tail=WF_CAPACITY,selected=WF_CAPACITY;
     float2 anchor=0,caption=0;
     [loop]while(valid){
         uint i=firstbitlow(valid);valid&=valid-1;
@@ -57,9 +53,17 @@ float4 drawEdge(float4 scene,float2 screen,float2 pixels){
         // An in-view target owns exactly one marker, including at zero
         // distance. Never normalize its bearing or reserve a perimeter slot.
         [branch]if(all(mark>=inset)&&mark.x<=min(right,bevel+mark.y)&&mark.y<=bottom){
-            if(abs(px.y-mark.y)>groundRange||abs(px.x-mark.x)>112.)continue;
+            bool nearby=abs(px.y-mark.y)<=groundRange && abs(px.x-mark.x)<=112.;
+            if(!nearby && side==FIELD)continue;
             float2 lab=mark+float2(0,mark.y<inset+44.*safe?groundOffset:-groundOffset);
             lab.x=clamp(lab.x,labelMargin,min(size.x-labelMargin,bevel+lab.y-bevelMargin));
+            // Ground and perimeter targets are disjoint. Reuse the free end
+            // of the queue for just the obstacles touching this pixel's lane.
+            if(side!=FIELD){
+                float2 block=groundBlock(arrows,side,min(mark-13.,lab-labelBounds),max(mark+13.,lab+labelBounds));
+                if(block.x<block.y)items[--tail]=block;
+            }
+            if(!nearby)continue;
             float2 q=px-mark,r=px-lab;
             if(dot(abs(q),float2(1,1))>13.&&any(abs(r)>=labelBounds))continue;
             selected=i;anchor=mark;caption=lab;
@@ -72,6 +76,7 @@ float4 drawEdge(float4 scene,float2 screen,float2 pixels){
         float2 hit=pivot+d/t;
         uint lane=hit.y<inset+32.*safe?TOP:hit.y>bottom-32.*safe?BOTTOM:hit.x<pivot.x?LEFT:RIGHT;
         if(lane!=side)continue;
+        hit=lerp(pivot,hit,arrowRadius);
         float along=horizontal?hit.x:hit.y;
         float2 carry=float2(along,i);
         [unroll]for(uint j=0;j<WF_CAPACITY-1;++j){
@@ -88,20 +93,19 @@ float4 drawEdge(float4 scene,float2 screen,float2 pixels){
     bool onGround=selected<WF_CAPACITY;
     [branch]if(!onGround){
         if(n==0)return scene;
-        float low=horizontal?labelMargin:inset+corner;
-        float high=horizontal?(side==TOP?right-cut:size.x-labelMargin):bottom-corner;
+        float2 range=arrowRange(arrows,side);
+        float low=range.x, high=range.y;
         float gap=min(horizontal?spacing.x:spacing.y,(high-low)/max(1.,float(n)-1.));
         float where=horizontal?px.x:px.y;
         [loop]for(uint j=0;j<n;++j){
-            float along=clamp(items[j].x,low,high-float(n-1-j)*gap);
+            uint remaining=n-1-j;
+            float along=clamp(items[j].x,low,high-float(remaining)*gap);
+            [loop]for(uint k=WF_CAPACITY;k>tail;--k)
+                along=avoidGround(along,items[k-1],low,high,gap,remaining);
             low=along+gap;
             if(abs(where-along)>(horizontal?labelBounds.x:reach))continue;
             selected=uint(items[j].y);
-            float2 mark=horizontal?float2(along,side==TOP?inset:bottom):
-                                    float2(side==LEFT?inset:min(right,bevel+along),along);
-            float2 lab=mark+(horizontal?float2(0,side==TOP?captionOffset.y:-captionOffset.y):
-                                        float2(side==LEFT?captionOffset.x:-captionOffset.x,0));
-            anchor=mark;caption=lab;
+            placeArrow(arrows,side,along,anchor,caption);
             break;
         }
     }

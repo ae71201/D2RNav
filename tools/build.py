@@ -8,7 +8,7 @@ from nav import BUILD, CACHE, MODES, common_files, replace_file, selected, write
 from verify import metadata
 
 
-def build(target="all"):
+def build(target="all", locale=None, selection=None):
     from nav_compute import compile_compute
     from nav_graphics import compile_graphics
 
@@ -19,9 +19,9 @@ def build(target="all"):
     kinds = {m: "edge" if m == "edge" else "panel" for m in modes}
     with TemporaryDirectory(dir=BUILD) as tmp, ThreadPoolExecutor(max_workers=3) as pool:
         work = Path(tmp)
-        kernels = {k: pool.submit(compile_compute, k, work / ("cs-" + k), CACHE)
+        kernels = {k: pool.submit(compile_compute, k, work / ("cs-" + k), CACHE, selection)
                    for k in set(kinds.values())}
-        pixels = {m: pool.submit(compile_graphics, m, work / ("ps-" + m), CACHE)
+        pixels = {m: pool.submit(compile_graphics, m, work / ("ps-" + m), CACHE, locale)
                   for m in modes}
         for m in modes:
             write_mod(work, m, common, kernels[kinds[m]].result(), pixels[m].result())
@@ -36,4 +36,7 @@ def build(target="all"):
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("target", nargs="?", choices=("all", *MODES), default="all")
-    build(parser.parse_args().target)
+    parser.add_argument("--locale", type=Path, help="JSON caption overrides, keyed by numeric ID")
+    parser.add_argument("--targets", type=Path, help="JSON visible target IDs in preferred order, keyed by area")
+    args = parser.parse_args()
+    build(args.target, args.locale, args.targets)

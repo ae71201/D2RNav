@@ -1,11 +1,10 @@
 """Compile the three Resolve layouts directly from their shared HLSL sources."""
 
-import json
 import struct
 import subprocess
 from pathlib import Path
 
-from scripts.wayfinder.catalog import RESERVED
+from scripts.wayfinder.core.navigation import WAYPOINT, labels
 from scripts.wayfinder.compat.pso.check import Package, u32
 from scripts.wayfinder.core.build import SDK, SOURCE, replace_permutation
 from scripts.wayfinder.particle.typeface import atlas
@@ -22,7 +21,7 @@ DEFINES = {
 }
 
 
-def compile_graphics(mode: str, out: Path, cache: Path) -> bytes:
+def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     """Compile one layout, preserving the stock pass and its permutation header."""
     if mode not in DEFINES:
         raise ValueError(f"Unknown Resolve layout: {mode}")
@@ -31,12 +30,11 @@ def compile_graphics(mode: str, out: Path, cache: Path) -> bytes:
         raise ValueError("Unexpected native Resolve bindings")
 
     # Label IDs must agree with the core. Each word stores up to four glyph IDs.
-    names = json.loads((RENDER / "labels.json").read_bytes())
-    if (len(names) != 173 or any(names[i] for i in RESERVED)
-            or any(not isinstance(name, str) or len(name) > 4 for name in names)):
-        raise ValueError("Invalid Resolve label table")
+    names = labels(locale)
     out.mkdir(parents=True, exist_ok=True)
-    (out / "atlas.hlsli").write_text(atlas(names=names, native23=mode == "edge"), encoding="ascii")
+    (out / "atlas.hlsli").write_text(
+        f"static const uint WAYPOINT_ID={WAYPOINT};\n" + atlas(names=names, native23=mode == "edge"),
+        encoding="ascii")
     binary = out / "resolve.cso"
     # Treat warnings as errors here. FXC's /WX also changes the DXBC flags.
     compiled = subprocess.run(

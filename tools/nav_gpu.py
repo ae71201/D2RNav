@@ -12,6 +12,7 @@ from zipfile import Path as ZipPath
 from zipfile import ZipFile
 
 from nav import CS, MODES, PS, prefix
+from test_edge_layout import check_layout
 from scripts.wayfinder.compat.pso import check
 
 
@@ -143,6 +144,7 @@ def _validate(words, seed, level, expected, edge):
         raise ValueError("missing Edge layout")
     if Counter(layout[193 + 7*j] & 255 for j in range(len(pins))) != Counter(t[0] for t in pins):
         raise ValueError("Edge layout IDs differ")
+    check_layout(layout, len(pins))
     for j in range(len(pins)):
         for mask in (layout[168:184], layout[184:193]):
             if not any(word & (0x01010101 << j) for word in mask):

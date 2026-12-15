@@ -607,7 +607,7 @@ void borderSubs(uint stage){
 void moor(){
  int2 town;int2 sz;uint sh;
  // The center of the camp is implicit in the bridge endpoint and orientation.
- int2 bridge=unpack(pins.y-1);int2 at;
+ int2 bridge=moorBridge;int2 at;
  if(bridge.x==0||bridge.x==span.x)at=int2(bridge.x==0?-28:W*8+28,(bridge.y-(bridge.x==0?80:112))/5+20);
  else at=int2((bridge.x-152)/5+28,bridge.y==0?-20:H*8+20);
  int sx=int(advanceRng()%uint(W-2)),sy=int(advanceRng()%uint(H-2)),best=0;
@@ -753,11 +753,11 @@ void roads(){
 // Each pass consumes a full 64-cell permutation even when its search succeeds early.
 // 0 = waypoint, 1 = shrines, 2 = roadside test, 3 = unconstrained placement.
 void finishOutdoor(){
- bool forest=area==4||area==6;
+ bool forest=area>=4&&area<=6;
  if(forest)roads();
  if(forest||area==39){
   uint def=area==39?50:area==6?163:160;
-  LOOP for(uint passId=forest?0:3;passId<=3;passId+=stepOnce){
+  LOOP for(uint passId=forest?0:3;passId<=(area==5?0:3);passId+=stepOnce){
    if(passId==1)advanceRng();
    if(passId==2&&area!=4)continue;
    shuffleRooms(64);
@@ -767,6 +767,7 @@ void finishOutdoor(){
     int c=int(WORK_AT(121+i).x),x=1+(c&7),y=1+(c>>3);
     if(passId<2){
      if(isFree(x,y)){
+      if(!passId)markWaypoint(int2(x,y)*40+19);
       WORK_AT(10*y+x).x|=passId==0?0x800:0x1000;
       if(++placed==(passId?5:1))break;
      }
@@ -793,10 +794,10 @@ void finishOutdoor(){
   int2 offset=int2(i%W,i/W)*40;
   if(d==51||d==52||d==24||d==25){
    int2 p=d==24?int2(33,26):d==25?int2(26,14):d==52?(f==0?int2(14,21):int2(26,19)):(f==0?int2(14,21):int2(16,19));
-   put(area==6?1:0,offset+p);
+   mark(area<=4?area+6:area+5,offset+p);
   }
-  if(d==163&&area==6)put(0,offset+int2(11,15));
-  if(d==160&&area==4)put(1,offset+int2(15,15));
-  if(d==50&&area==39)put(0,offset+int2(41,41));
+  if(d==163&&area==6)mark(20,offset+int2(11,15));
+  if(d==160&&area==4)mark(140,offset+int2(15,15));
+  if(d==50&&area==39)mark(145,offset+int2(41,41));
  }
 }

@@ -4,7 +4,10 @@ bool loadGuide(out Guide g) {
     g = (Guide)0;
     if (!readGuide(g.area, g.valid, g.approx)) return false;
     uint position = bins[0].words[WF_FILTERED];
-    uint code = bins[0].words[WF_FRACTION] & 255;
+    uint fraction = bins[0].words[WF_FRACTION];
+    g.valid &= ~(fraction >> 8);
+    if (!g.valid) return false;
+    uint code = fraction & 255;
     g.fine = float2(int(code << 28) >> 28, int(code << 24) >> 28) / 16.;
     g.hero = pairOf(position) - pairOf(bins[0].words[WF_ORIGIN]);
     return true;

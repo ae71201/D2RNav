@@ -5,6 +5,7 @@ static const uint SEED_KEY=0x57465331u;
 #include "seed/tables.hlsli"
 #include "seed/invert.hlsli"
 #include "map/common.hlsli"
+#include "map/targets.hlsli"
 #include "map/first.hlsli"
 #include "map/field.hlsli"
 #include "map/world.hlsli"

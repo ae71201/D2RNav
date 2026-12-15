@@ -15,13 +15,6 @@ static uint game,area,board,court;
 static int2 orig,span,person;
 static uint4 pins,extraPins;
 static uint approximate;
-void put(uint slot,int2 p){
- uint a=pack(p)+1;
- if(slot==0)pins.x=a;
- else if(slot==1)pins.y=a;
- else if(slot==2)pins.z=a;
- else if(slot==3)pins.w=a;
-}
 uint2 levelRng(uint id){return uint2(game*0x6ac690c5u+666u+id,666);}
 // Keep the exact 16-bit partial products in HLSL. The final DXIL linker
 // substitutes the high half of the two-word UMul operation.

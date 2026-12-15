@@ -1,7 +1,7 @@
 """CPU reference for the logical HD chroma packet, independent of raster layout (one byte per bit)."""
 
 from pathlib import Path
-import re
+import json
 from struct import unpack_from
 
 
@@ -13,16 +13,12 @@ _DIGITS = b"01" + b"?" * 254
 
 
 def _labels():
-    source = Path(__file__).resolve().parents[1] / "core/map/targets.hlsli"
-    text = source.read_text(encoding="utf-8")
-    table = re.search(r"routeIds\[137\]\s*=\s*\{([^}]+)\}", text)[1]
-    first = [int(v.strip().removesuffix("u"), 0) for v in table.split(",")]
-    if len(first) != 137:
-        raise ValueError("Unexpected core route table")
-    # Mirrors tailIds. Compare against every actual eight-ID publication.
-    tail = {76: 78, 78: 77, 80: 92 | 79 << 8, 81: 92 | 80 << 8, 92: 80}
-    return tuple((base | tail.get(i, 0) << 32).to_bytes(8, "little")
-                 for i, base in enumerate(first))
+    source = Path(__file__).resolve().parents[3] / "config/targets.json"
+    rows = json.loads(source.read_bytes())
+    return (bytes(8),) + tuple(
+        bytes(item[0] if isinstance(item, list) else item for item in rows[str(area)]).ljust(8, b"\0")
+        for area in range(1, 137)
+    )
 
 
 LABELS = _labels()

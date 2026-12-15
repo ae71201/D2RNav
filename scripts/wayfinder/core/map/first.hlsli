@@ -292,11 +292,17 @@ void outdoorRect(uint id,out int2 o,out int2 size,out uint shape){
  uint q=rectIndex(cfg*5+pos)*2,r=rectData(q+1);
  o=unpack(rectData(q));size=int2(r&1023,(r>>10)&1023);shape=((r>>20)&63)-1;
 }
-void gateTo(uint slot,uint id,int dist){
+static int2 moorBridge;
+#include "plains_waypoint.hlsli"
+void gateTo(uint id,int dist){
  int2 o,b;uint s;outdoorRect(id,o,b,s);
  bool vertical=o.x==orig.x+span.x||orig.x==o.x+b.x;
  if((area==1&&orig.x<o.x)||(area==2&&orig.x>o.x&&id==1))dist=80;
- put(slot,max(o,orig)-orig+(vertical?int2(0,dist):int2((id==1||area==1)?152:dist,0)));
+ int2 p=max(o,orig)-orig+(vertical?int2(0,dist):int2((id==1||area==1)?152:dist,0));
+ mark(id,p);
+ if(area==2&&id==1)moorBridge=p;
+ if(area==3&&id==2)plainsWaypoint(p);
+ if(area==1)markWaypoint(p.x==0?int2(84,69):p.x==span.x?int2(179,49):p.y==0?int2(114,9):int2(119,94));
 }
 void locateFirst(){
  uint2 state=uint2(game,666);roll(state);uint k=0;
@@ -348,32 +354,27 @@ void recoverFirst(){
   locateFirst();
  }
 }
-uint firstRoutes(uint id);
 void identify(){
  recoverFirst();
  if(!area)return;
  uint maze=mazeInfo(area);
  if(maze){mazeRequest=maze;return;}
- // Four bits per level, with a bit for each known outdoor exit slot.
- if(area<=7||area==17){
-  uint mask=area==17?8:(0x2c24e610u>>(4*(area&7)))&15;
-  uint ids=firstRoutes(area);
-  LOOP while(mask){
-   uint slot=firstbitlow(mask);mask&=mask-1;
-   uint id=(ids>>(8*slot))&255;
-   uint dist=(area==1||(area==2&&id==1))?112:area==2||(area==3&&id==2)?101:area==17||id==17?61:141;
-   gateTo(slot,id,dist);
-  }
-  if(area==7)put(2,int2(161,0));
+ // Physical borders also determine the camp, bridge and Cold Plains
+ // waypoint. They must be reconstructed even if a caption is disabled.
+ if(area==1)gateTo(2,112);
+ if(area==2){gateTo(1,112);gateTo(3,101);}
+ if(area==3){gateTo(2,101);gateTo(4,141);gateTo(17,61);}
+ if(area==4)gateTo(3,141);
+ if(area==5)gateTo(6,141);
+ if(area==6){gateTo(5,141);gateTo(7,141);}
+ if(area==7)gateTo(6,141);
+ if(area==17)gateTo(3,61);
+ if(area==25){
+  uint2 x=levelRng(25);bool v=(roll(x)&1)!=0;
+  mark(24,v?int2(70,126):int2(135,61));mark(142,v?int2(65,15):int2(21,70));
  }
- if(area>=13&&area<=16)put(0,area==14?int2(52,50):area==15?int2(92,50):int2(22,30));
- if(area==17){put(0,int2(105,175));put(1,int2(100,72));put(2,int2(88,114));}
- if(area==20){put(0,int2(2,13));put(1,int2(4,3));}
- if(area==25){uint2 x=levelRng(25);bool v=(roll(x)&1)!=0;put(0,v?int2(70,126):int2(135,61));put(1,v?int2(65,15):int2(21,70));}
- if(area==26){put(0,int2(161,90));put(1,int2(141,0));}
- if(area==27){put(0,int2(141,200));put(1,court==0?int2(0,140):court==1?int2(141,0):int2(280,140));}
- if(area==32){put(0,int2(9,18));put(1,int2(51,0));}
- if(area==33){put(0,int2(71,170));put(1,int2(108,51));}
- if(area==37){put(0,int2(95,111));put(1,int2(46,46));}
- if(area==38)put(0,int2(48,179));
+ if(area==27){
+  mark(28,court==0?int2(0,140):court==1?int2(141,0):int2(280,140));
+  markWaypoint(court==0?int2(159,134):court==1?int2(154,119):int2(129,154));
+ }
 }

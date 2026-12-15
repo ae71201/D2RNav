@@ -175,7 +175,10 @@ void locateAndPublish(){
  motion=(pack(int2(round((display-person)*32))+128)&0x00ff00ffu)|(lv<<8)|(portal<<24);
  bins[0].words[226]=motion;
  bins[0].words[230]=proof(g,act)^pack(person)^motion;
- bins[0].words[WF_FILTERED]=pack(whole);bins[0].words[WF_FRACTION]=fracCode;
+ // Byte 0 holds the signed residuals. Byte 1 hides selected HUD slots
+ // without removing their coordinates from physical door validation.
+ bins[0].words[WF_FILTERED]=pack(whole);
+ bins[0].words[WF_FRACTION]=fracCode|(hiddenTargets(lv)<<8);
  bins[0].words[WF_FLAGS]=flags|(uint(seen)<<24);
  bins[0].words[242]=pack(person);
 #ifdef NAV_EDGE_CACHE

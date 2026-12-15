@@ -102,10 +102,14 @@ def emit_array(name, values):
     return f'static const uint {name}[{len(values)}]={{' + ','.join(f'{v}u' for v in values) + '};'
 
 
-def stores(name, values, base=0):
+def vector_rows(values):
     v = values + [0]*(-len(values)%4)
-    return [f'  {name}[{base+j//4}]=uint4('+','.join(f'{u}u' for u in v[j:j+4])+');'
+    return ['uint4('+','.join(f'{u}u' for u in v[j:j+4])+')'
             for j in range(0,len(v),4)]
+
+
+def stores(name, values, base=0):
+    return [f'  {name}[{base+i}]={row};' for i,row in enumerate(vector_rows(values))]
 
 
 def camp_basis(tags, original):
@@ -147,6 +151,7 @@ def camp_basis(tags, original):
 def generate(path):
     mat, meta, info, rooms, guards = read_hd13(path)
     new_meta, body = [], []
+    qr_rows, qr_ranges = [], []
     info_size = 0
     changed = 0
     hint_offsets, hints = [], []
@@ -204,8 +209,12 @@ def generate(path):
         body.extend(stores('ruleInfo',rules))
         body.extend(stores('lookup',primary))
         body.extend(stores('lookup',check,192))
-        body.extend(stores('lookup',weights_qr,256))
         body.extend(['  return;', ' }'])
+        # Thousands of inline stores forced long branches on gfx1032 for
+        # Acts IV and V. Keep each padded face intact in a constant array.
+        rows = vector_rows(weights_qr)
+        qr_ranges.append(f' if(f=={f}){{at={len(qr_rows)};n={len(rows)};}}')
+        qr_rows.extend(rows)
     hint_offsets.append(len(hints))
     assert changed==23
     counts = new_meta[1::7]
@@ -237,6 +246,18 @@ def generate(path):
         'void loadTownRules(uint townFace){',*body,'}',
         'uint getroomWords(uint k){return lookup[k>>2][k&3];}',
         'uint getguardWords(uint k){return lookup[192+(k>>2)][k&3];}',
+        '',
+        f'static const uint4 qrRows[{len(qr_rows)}]={{',
+        ',\n'.join(qr_rows),
+        '};',
+        '// Copy only the selected orientation to the original contiguous LDS addresses.',
+        '// This is called uniformly by all 128 threads after the hot-grid decision.',
+        'void loadTownQR(uint f,uint lane){',
+        ' uint at=0,n=0;',
+        *qr_ranges,
+        '',
+        ' [loop]for(uint j=lane;j<n;j+=WORKERS)lookup[256+j]=qrRows[at+j];',
+        '}',
         ''
     ])
 
