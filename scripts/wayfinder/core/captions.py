@@ -1,9 +1,11 @@
-"""Shared navigation IDs and compact captions for the release and display builder."""
+"""Shared navigation IDs and names for release builds and the display builder."""
 import json
 from pathlib import Path
+import unicodedata
 
 
 CONFIG = Path(__file__).resolve().parents[3] / "config"
+DEFAULT_LOCALE = "sgCN"
 WAYPOINT = 167
 LABELS = 173
 RESERVED = {0, 146, 147, 148, 149}
@@ -24,18 +26,28 @@ def read_table(path):
     return data
 
 
-def labels(locale=None, config=CONFIG):
-    """A translation may override just a few names. Missing entries use zhCN."""
-    files = [config / "locales/zhCN.json"]
-    if locale is not None:
-        files.append(Path(locale))
+def _names(files, limit, glyphs):
     names = [""] * LABELS
     for path in files:
         for key, value in read_table(path).items():
             if key in RESERVED or key >= LABELS or not isinstance(value, str) or not (
-                    value.strip() == value and 1 <= len(value) <= 4 and value.isprintable()):
+                    value.strip() == value and 1 <= len(value) <= limit and value.isprintable()
+                    and not any(unicodedata.category(c).startswith("M") for c in value)):
                 raise ValueError(f"{path}: invalid label {key} = {value!r}")
             names[key] = value
-    if len(set("".join(names))) > 256:
-        raise ValueError("Navigation font supports at most 256 unique characters")
+    if len(set("".join(names))) > glyphs:
+        raise ValueError(f"Navigation font supports at most {glyphs} unique characters")
     return names
+
+
+def labels(locale=None, config=CONFIG):
+    """Partial translations inherit the same Songgang names as the release."""
+    files = [config / "locales" / f"{DEFAULT_LOCALE}.json"]
+    if locale is not None:
+        files.append(Path(locale))
+    return _names(files, 40, 320)
+
+
+def compact_labels(config=CONFIG):
+    """Opt-in short captions for the builder and the original four-cell renderer."""
+    return _names([config / "locales/zhCN.json"], 4, 256)

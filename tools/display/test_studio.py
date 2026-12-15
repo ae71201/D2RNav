@@ -40,6 +40,8 @@ class LocalTests(unittest.TestCase):
     def test_grid_settings(self):
         _, payload = self.call("setup", {})
         meta = json.loads(payload)
+        for mode in styles.MODES:
+            self.assertEqual(meta["defaults"][mode]["locale"], "sgCN")
         self.assertEqual(meta["samples"], [168, 20, 94, 167, 6, 1])
         self.assertEqual(meta["arrived"], [1])
         self.assertEqual(meta["names"][meta["demoBoss"]], "迪亚波罗")
@@ -74,11 +76,12 @@ class LocalTests(unittest.TestCase):
     def test_adaptive_drag_widths(self):
         view = dict(size=[1920,1080], tier="quick", scene="showcase", background="scene")
         base = styles.defaults("head")
-        for changes in ({}, {"autoWidth": True}, {"labels": {"20": "Forgotten Tower", "94": "遗忘之塔入口"}}):
+        for changes in ({}, {"locale": "compact"}, {"locale": "compact", "autoWidth": True},
+                        {"labels": {"20": "Forgotten Tower", "94": "遗忘之塔入口"}}):
             style = dict(base, **changes)
             response, _ = self.call("preview", dict(view, style=style))
             widths = json.loads(response.getheader("X-Display-Widths"))
-            if not changes:
+            if changes == {"locale": "compact"}:
                 self.assertEqual(widths, {})
             else:
                 self.assertEqual(set(widths), {str(i) for i, _, _ in render.SHOWCASE})

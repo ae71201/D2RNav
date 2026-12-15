@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, str(SRC.parent))
 import catalog
 from core import navigation
+from core.captions import compact_labels
 
 HD = catalog.HD
 OUT = HD.parent / "WayfinderDual2" / "hd"
@@ -108,7 +109,7 @@ def link():
     labels, boundary, _ = navigation.targets().partition("void fixedTargets(")
     if not boundary or "uint tailIds(" not in labels:
         raise ValueError("Review core target table before linking HD")
-    names = navigation.labels()
+    names = compact_labels()
     (OUT / "font.hlsli").write_text(catalog.font_hlsl(names), encoding="ascii")
     (OUT / "labels.hlsli").write_text(labels, encoding="ascii")
     (OUT / "names.json").write_text(json.dumps(names, ensure_ascii=False), encoding="utf-8")

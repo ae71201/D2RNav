@@ -40,7 +40,7 @@ class KoreanTests(unittest.TestCase):
 
     def test_legacy_profiles(self):
         for mode in styles.MODES:
-            base = styles.defaults(mode)
+            base = dict(styles.defaults(mode), locale=styles.COMPACT)
             old = {k: v for k, v in base.items() if k not in ("locale", "previousFont")}
             self.assertEqual(styles.imported(old), base)
             self.assertEqual(styles.imported(dict(old, labels={"20": "Tower"})),
@@ -92,7 +92,7 @@ class KoreanTests(unittest.TestCase):
             self.assertEqual(custom[20], "탑")
             self.assertEqual(custom[94], "허물어진 사원")
             self.assertEqual(styles.validate(profile)[20], "잊힌 탑")
-            self.assertEqual(styles.validate(styles.defaults(mode)), styles.NAMES)
+            self.assertEqual(styles.validate(styles.defaults(mode)), styles.LOCALIZED["sgCN"])
 
     @needs_font
     def test_preview_and_export(self):

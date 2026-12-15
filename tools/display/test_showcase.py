@@ -56,7 +56,8 @@ class ShowcaseTests(unittest.TestCase):
 
     def test_grid_and_tints(self):
         for mode in styles.MODES:
-            style = styles.defaults(mode)
+            # regions() measures fixed-width plates for the short-name preset.
+            style = dict(styles.defaults(mode), locale=styles.COMPACT)
             code = compiler.compile_style(style, active=set(TARGETS))
             for w, h in styles.RESOLUTIONS:
                 with self.subTest(mode=mode, size=(w, h)):

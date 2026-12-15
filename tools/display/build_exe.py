@@ -106,7 +106,7 @@ def resources(folder):
                nav.PACKAGES / "manifest.json", nav.ASSETS / "common.zip",
                HERE / "translation_keys.json", HERE / "scenes/captures.json",
                HERE / "scenes/backdrop.hlsl", *compiler.SHADER_FILES.values(),
-               *(HERE / "locales" / (key + ".json") for key in styles.LOCALIZED)]
+               *styles.LOCALE_FILES.values()]
     files = {path.relative_to(ROOT).as_posix(): path for path in sources}
     # Git checkouts and older Windows working copies can have different EOLs.
     # Store the same LF text the compiler reads, leaving source files untouched.

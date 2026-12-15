@@ -60,7 +60,7 @@ float4 main(float4 pixel : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
 #endif
     float2 screen = hasView ? local * inv : uv;
     float2 p = (screen - float2(.5,.347)) * float2(1920,1080);
-    [branch] if (abs(p.x) <= 120 && p.y >= -100 && p.y <= 32) {
+    [branch] if (abs(p.x) <= panelRadius && p.y >= -100 && p.y <= 32) {
         blendPanel(sum, reveal, drawPanel(p));
     }
 #else

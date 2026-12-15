@@ -4,10 +4,11 @@ from pathlib import Path
 import sys
 from tempfile import TemporaryDirectory
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import desktop_common as common
 import desktop_targets as ui
+from desktop import Builder
 import styles
 import typeface
 
@@ -24,6 +25,20 @@ class TargetEditorTests(unittest.TestCase):
         path = self.folder/name
         path.write_text(json.dumps(entries, ensure_ascii=False), encoding="utf-8-sig")
         return path
+
+    def test_reset_presets_and_language_cycle(self):
+        for mode in styles.MODES:
+            editor = Mock(mode=mode, exporting=False)
+            Builder.reset(editor)
+            profile = editor.accept.call_args.args[0]
+            self.assertEqual(profile["locale"], "sgCN")
+            self.assertEqual(common.base_names(profile), styles.LOCALIZED["sgCN"])
+            self.assertEqual(common.language_keys(profile), ["sgCN", "compact", "zhCN", "zhTW", "enUS", "koKR"])
+            with patch.object(typeface, "korean_available", return_value=True):
+                for lang in (*common.language_keys(profile), "sgCN"):
+                    common.switch_language(profile, lang)
+                    self.assertEqual(common.base_names(profile), styles.LOCALIZED.get(lang, styles.NAMES))
+            self.assertEqual(profile, styles.defaults(mode))
 
     def test_filter_hide_reset_and_cancel(self):
         d = self.draft
@@ -46,6 +61,9 @@ class TargetEditorTests(unittest.TestCase):
 
     def test_songgang_custom_import_and_profile_roundtrip(self):
         d = self.draft
+        self.assertEqual(d.locale, "sgCN")
+        self.assertEqual(common.language_keys(d.style)[:2], ["sgCN", "compact"])
+        d.switch("compact")
         d.set_name(20, "古塔")
         d.load([self.file("松岗.json", {"Forgotten Tower": {"sgCN": "高塔入口"}})])
         self.assertEqual(d.adopt([20]), 1)
@@ -75,6 +93,7 @@ class TargetEditorTests(unittest.TestCase):
 
     def test_language_overrides_and_validation(self):
         d = self.draft
+        d.switch("compact")
         d.set_name(20, "古塔")
         d.switch("sgCN")
         self.assertEqual(d.name(20), styles.LOCALIZED["sgCN"][20])
@@ -101,7 +120,7 @@ class TargetEditorTests(unittest.TestCase):
         d = self.draft
         d.load([styles.HERE/"examples/game-translation.json"])
         d.match("koKR")
-        self.assertEqual(d.locale, styles.COMPACT)
+        self.assertEqual(d.locale, styles.DEFAULT_LOCALE)
         with patch.object(typeface, "korean_available", return_value=False):
             with self.assertRaisesRegex(ValueError, "Malgun"):
                 d.adopt([20])

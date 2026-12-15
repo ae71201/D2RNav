@@ -15,7 +15,8 @@ import styles
 
 
 def profiles():
-    base = styles.defaults("edge")
+    # records() uses the short-name preset's fixed 76 x 24 plates.
+    base = dict(styles.defaults("edge"), locale=styles.COMPACT)
     # Keep the M reference projection for this suite. test_bounds covers
     # user-adjusted frames, including asymmetrical ranges and offsets.
     sizes = {k: v for k, v in styles.limits("edge").items()

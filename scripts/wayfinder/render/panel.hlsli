@@ -1,12 +1,6 @@
-// The source mask can have holes. Compact by rank without merging duplicate IDs.
-uint panelSlot(uint valid, uint index) {
-    uint slot = index;
-    [branch] if ((valid & (valid + 1u)) != 0) {
-        [loop] for (uint k = 0; k < index && k < WF_CAPACITY; ++k) valid &= valid - 1u;
-        slot = firstbitlow(valid);
-    }
-    return slot;
-}
+// Allow 28 design pixels for the marker and a 6px rim on each side of
+// the text. A centred row contains at most two cells with a 4px gutter.
+static const float panelRadius = ADAPTIVE_MAX_WIDTH + 42.;
 
 float4 drawPanel(float2 p) {
     Guide g;
@@ -18,22 +12,38 @@ float4 drawPanel(float2 p) {
     float y0 = rows <= 1 ? 0 : -17. - 34. * (rows - 2);
     int row = int(floor((p.y - y0 + 17) / 34));
     if (uint(row) >= rows) return 0;
-    bool solo = uint(row * 2 + 1) == n;
-    uint index = uint(row * 2) + uint(!solo && p.x >= 0);
-    float2 q = p - float2(solo ? 0 : (p.x < 0 ? -60 : 60), y0 + 34 * row);
+    float dy = p.y - (y0 + 34 * row);
+    if (abs(dy) >= 15.) return 0;
+
+    // Skip holes in the source mask, preserving repeated target IDs.
+    uint bits = g.valid;
+    [loop] for (uint i = 0; i < uint(row * 2); ++i) bits &= bits - 1;
+    uint slot = firstbitlow(bits);
+    float halfWidth = .5 * labelWidth(min(guideLabel(slot), 172u)) + 20.;
+    float centre = 0.;
+    bits &= bits - 1;
+    if (bits) {
+        uint second = firstbitlow(bits);
+        float other = .5 * labelWidth(min(guideLabel(second), 172u)) + 20.;
+        bool right = p.x >= halfWidth - other;
+        centre = right ? halfWidth + 2. : -other - 2.;
+        if (right) {
+            slot = second;
+            halfWidth = other;
+        }
+    }
+    float2 q = float2(p.x - centre, dy);
     float2 edge = abs(q);
-    float cut = max(max(edge.x - 58., edge.y - 15.), (edge.x + edge.y - 69.) * .707);
-    if (cut >= 0) return 0;
+    if (edge.x >= halfWidth || edge.x + edge.y >= halfWidth + 11.) return 0;
 
     Target t;
-    if (!readTarget(g, panelSlot(g.valid, index), t)) return 0;
-    if (!widths[min(t.id,172u)]) return 0;
+    if (halfWidth <= 20. || !readTarget(g, slot, t)) return 0;
     float glyph;
-    [branch] if (q.x < -30) {
+    [branch] if (q.x + halfWidth < 28.) {
         // The fixed panel still needs a bearing outside the six-subtile radius.
         // Keep the four-subtile arrival color shared with the edge layout.
         bool diamond = !t.approximate && dot(t.offset, t.offset) <= 36.;
-        float sd = markerDistance(q + float2(43, 0), isometric(t.offset), diamond, t.approximate);
+        float sd = markerDistance(q + float2(halfWidth - 15., 0), isometric(t.offset), diamond, t.approximate);
         glyph = saturate(.55 + sd);
     } else {
         glyph = textCoverage(t.id, q - float2(14, 0));

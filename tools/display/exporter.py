@@ -16,7 +16,7 @@ from scripts.wayfinder.core.shad import replace_permutation, u32
 # The developer tool must be reviewed against each new release. Do not trust
 # a replacement ZIP just because someone rewrote its adjacent manifest.
 VERSION = "2.1.0"
-MANIFEST_SHA256 = "a6477505d7494a2b120b0e1cd21b1b5640e7397133946e3e4a65e2a7130319bc"
+MANIFEST_SHA256 = "3275a7cb8e1b8c7a686a85b58ae23ae34c7ba5c50a4663c20dff9d130d47d071"
 
 
 @lru_cache(maxsize=3)

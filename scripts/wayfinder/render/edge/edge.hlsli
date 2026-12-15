@@ -2,12 +2,30 @@
 
 float4 paintEdge(float4 scene, float2 r, float2 q, float2 direction,
                  bool onGround, Target t, float scale) {
-    if (!widths[t.id]) return 0;
+    uint run = runInfo(t.id);
+    if (!run) return 0;
     float3 tint = accentFor(t, onGround && t.arrived);
+    // Keep the original cache footprint and arrow/diamond centres. Wide
+    // captions use two centred lines with a glyph-safe break from the atlas.
+    float width = float(run >> 15);
+    uint split = edgeBreaks[t.id >> 2][t.id & 3];
+    float first = split ? float(split & 1023) : width;
+    float second = split ? width - float(split >> 10) : 0.;
+    float widest = max(first, second);
+    float halfW = clamp(ceil(.5 * widest) + 6., 24., labelBounds.x);
     float2 e = abs(r / magnify);
-    e.x -= extraWidth / magnify;
-    [branch] if (e.x < 44. && e.y < 15. && e.x + e.y < 55.)
-        return panelInk(tint, textCoverage(t.id, r));
+    e.x += 44. - halfW / magnify;
+    [branch] if (e.x < 44. && e.y < 15. && e.x + e.y < 55.) {
+        bool lower = split && r.y >= 0.;
+        float rowWidth = lower ? second : first;
+        float2 pos = r;
+        pos.x *= max(1., widest / 94.);
+        if (split) pos.y = (r.y + (lower ? -8.5 : 8.5)) * (18. / 16.);
+        if (abs(pos.x) >= .5 * rowWidth) return panelInk(tint, 0.);
+        pos.x += (lower ? 1. : -1.) * .5 * (width - rowWidth);
+        pos.x *= min(1., ADAPTIVE_LIMIT / width);
+        return panelInk(tint, sqrt(saturate(textCoverage(t.id, pos))));
+    }
 
     q /= magnify;
     float sd = markerDistance(q, direction, onGround, !onGround && t.approximate);

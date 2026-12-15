@@ -21,6 +21,11 @@ HD = (1920, 1080)
 FLAT = render.BACKGROUND_RGB["flat"]
 
 
+def fixed_panel(mode):
+    """box() checks the compact preset's fixed 116 x 30 cells."""
+    return dict(styles.defaults(mode), locale=styles.COMPACT)
+
+
 def difference(image):
     return ImageChops.difference(image, Image.new("RGB", image.size, FLAT))
 
@@ -94,7 +99,7 @@ class PanelTests(unittest.TestCase):
         frames = 0
         min_gap = 9999
         for mode, cols, x, y in product(MODES, range(1, 5), range(2), range(2)):
-            style = dict(styles.defaults(mode), columns=cols, gapX=(4, 32)[x],
+            style = dict(fixed_panel(mode), columns=cols, gapX=(4, 32)[x],
                          gapY=(4, 32)[y], scale=140 if x == y else 85,
                          corners="square", markerSize=110, arrowSize=115)
             bounds = styles.position_limits(style)
@@ -110,7 +115,7 @@ class PanelTests(unittest.TestCase):
     def test_town_and_arrival(self):
         for mode in MODES:
             with self.subTest(mode=mode):
-                standard = styles.defaults(mode)
+                standard = fixed_panel(mode)
                 code = self.export(standard)
                 self.assertIsNone(difference(self.draw(standard, "town", code=code)).getbbox())
                 self.check_cells(self.draw(standard, "arrived", code=code), standard, 7)
@@ -123,7 +128,7 @@ class PanelTests(unittest.TestCase):
         for mode in MODES:
             with self.subTest(mode=mode):
                 # The first real Bazaar destination is the quest temple.
-                base = dict(styles.defaults(mode), quest="#FFFFFF", backgroundAlpha=0)
+                base = dict(fixed_panel(mode), quest="#FFFFFF", backgroundAlpha=0)
                 def first(**options):
                     return cell(self.draw(base | options), base, 0)
                 marker = difference(first(showText=False))
@@ -151,7 +156,7 @@ class PanelTests(unittest.TestCase):
         # existing Boss fixture, independent of the synthetic showcase.
         for mode in MODES:
             with self.subTest(mode=mode):
-                style = dict(styles.defaults(mode), quest="#00FF00", boss="#FF0000",
+                style = dict(fixed_panel(mode), quest="#00FF00", boss="#FF0000",
                              normal="#0000FF", backgroundAlpha=100, corners="square")
                 code = self.export(style)
                 bazaar = self.draw(style, "dense", code=code)
@@ -166,7 +171,7 @@ class PanelTests(unittest.TestCase):
             with self.subTest(mode=mode):
                 # Square opaque plates make every non-ink pixel black. With
                 # cut corners the reference background would affect RGB peaks.
-                base = dict(styles.defaults(mode), colors={"92": "#0000FF", "167": "#00FF00", "142": "#FF0000"},
+                base = dict(fixed_panel(mode), colors={"92": "#0000FF", "167": "#00FF00", "142": "#FF0000"},
                             corners="square", backgroundAlpha=100, labels={"167": "W"})
                 code = self.export(base)
                 shot = self.draw(base, code=code)

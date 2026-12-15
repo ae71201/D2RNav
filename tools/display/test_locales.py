@@ -13,6 +13,7 @@ import studio
 import styles
 import typeface
 from scripts.wayfinder.compat.pso.check import Package
+from scripts.wayfinder.core.captions import labels as release_labels
 from test_hidden import visible_copy
 
 
@@ -39,7 +40,7 @@ class LocaleTests(unittest.TestCase):
         self.assertEqual(len(targets), 160)
         for lang, expected in EXPECTED.items():
             with self.subTest(lang=lang):
-                table = styles.strict_json((styles.HERE / "locales" / f"{lang}.json").read_bytes())
+                table = styles.strict_json(styles.LOCALE_FILES[lang].read_bytes())
                 names = meta["locales"][lang]
                 self.assertEqual(set(table), targets)
                 self.assertEqual(names, [table.get(str(i), "") for i in range(len(styles.NAMES))])
@@ -49,10 +50,22 @@ class LocaleTests(unittest.TestCase):
                 self.assertEqual(len(set(names[66:73])), 7)
                 typeface.validate_names(names)
 
+    def test_default_matches_release(self):
+        self.assertEqual(styles.LOCALE_FILES["sgCN"], styles.ROOT / "config/locales/sgCN.json")
+        for mode in styles.MODES:
+            profile = styles.defaults(mode)
+            self.assertEqual(profile["locale"], "sgCN")
+            names = styles.validate(profile)
+            self.assertEqual(names, release_labels())
+            self.assertEqual([names[i] for i in (1, 6, 94, 167)], ["萝格营地", "黑色荒地", "残破神殿", "传送点"])
+            self.assertTrue(typeface.adaptive_text(names, profile))
+            self.assertEqual(styles.imported(profile), profile)
+            self.assertEqual(styles.validate(dict(profile, locale="compact")), styles.NAMES)
+
     def test_legacy_short_names(self):
         for mode in styles.MODES:
-            original = styles.defaults(mode)
-            self.assertEqual(original["locale"], "compact")
+            original = dict(styles.defaults(mode), locale=styles.COMPACT)
+            self.assertEqual(styles.imported(original), original)
             old = dict(original, locale="zhCN", labels={"20": "塔"})
             del old["labelsByLocale"]
             migrated = styles.imported(old)

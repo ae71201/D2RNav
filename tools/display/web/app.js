@@ -34,7 +34,7 @@ const localeNames={compact:"简中短名",zhCN:"简体中文",sgCN:"国服松岗
  jaJP:"日本語",ptBR:"Português",ruRU:"Русский"};
 const baseNames=s=>meta.locales[s.locale]||meta.names;
 function languageMenu(node,s){
- const keys=new Set(["compact",...Object.keys(meta.locales),s.locale,...Object.keys(s.labelsByLocale)]);
+ const keys=new Set([meta.defaults[s.mode].locale,"compact",...Object.keys(meta.locales),s.locale,...Object.keys(s.labelsByLocale)]);
  node.replaceChildren();
  for(const key of keys){
   const item=new Option(localeNames[key],key);

@@ -126,7 +126,7 @@ class EdgeBounds(unittest.TestCase):
         ids = {i for i, _, _ in render.SHOWCASE}
         for x, y in ((-32, -61), (-3, -61), (-2, 92)):
             with self.subTest(x=x, y=y):
-                style = dict(styles.defaults("edge"), rangeX=70, rangeY=70,
+                style = dict(styles.defaults("edge"), locale=styles.COMPACT, rangeX=70, rangeY=70,
                              offsetX=x, offsetY=y, showMarker=False, arrived="#FFFFFF",
                              background="#FFFFFF", colors={str(i): "#FFFFFF" for i in ids})
                 code = compiler.compile_style(style, active=ids)

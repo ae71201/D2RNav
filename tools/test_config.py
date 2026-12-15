@@ -42,12 +42,16 @@ class NavigationTests(unittest.TestCase):
 
     def test_locale_is_partial(self):
         base = cfg.labels()
+        self.assertEqual((base[1], base[6], base[94], base[167]), ("萝格营地", "黑色荒地", "残破神殿", "传送点"))
+        self.assertEqual(sum(bool(t) for t in base), 160)
+        self.assertGreater(len(set("".join(base))), 256)
+        self.assertEqual(cfg.labels(self.override({20: "Forgotten Tower"}))[20], "Forgotten Tower")
         translated = cfg.labels(self.override({167: "WP"}))
         self.assertEqual(translated[167], "WP")
         self.assertEqual([i for i, pair in enumerate(zip(base, translated)) if pair[0] != pair[1]], [167])
 
     def test_invalid_inputs(self):
-        for obj in ({0: "X"}, {146: "X"}, {173: "X"}, {167: "ABCDE"}, {1: True}, {1: ""}):
+        for obj in ({0: "X"}, {146: "X"}, {173: "X"}, {167: "A"*41}, {1: True}, {1: ""}):
             with self.assertRaises(ValueError):
                 cfg.labels(self.override(obj))
         for obj in ({0: []}, {40: [47, 47, 47]}, {40: [True]}, {40: [21]}):

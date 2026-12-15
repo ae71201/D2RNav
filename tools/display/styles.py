@@ -9,11 +9,12 @@ HERE = (Path(sys._MEIPASS) / "tools/display" if getattr(sys, "frozen", False)
         else Path(__file__).resolve().parent)
 ROOT = HERE.parents[1]
 sys.path.insert(0, str(ROOT))
-from scripts.wayfinder.core.captions import labels, read_table, WAYPOINT
+from scripts.wayfinder.core.captions import DEFAULT_LOCALE, WAYPOINT, compact_labels, labels, read_table
 import edge_bounds
 import typeface
 
-NAMES = labels()
+# Legacy profiles and custom languages with missing entries use the old short names.
+NAMES = compact_labels()
 # Only the developer's synthetic input emits this ID. No new game route.
 DEMO_BOSS = 168
 NAMES[DEMO_BOSS] = "迪亚波罗"
@@ -21,18 +22,27 @@ COMPACT = "compact"
 KOREAN = "koKR"
 
 
+LOCALE_FILES = {key: (ROOT / "config" if key == DEFAULT_LOCALE else HERE) / "locales" / f"{key}.json"
+                for key in (DEFAULT_LOCALE, "zhCN", "zhTW", "enUS", KOREAN)}
+
+
 def _localized_names(locale):
-    table = read_table(HERE / "locales" / f"{locale}.json")
+    if locale == DEFAULT_LOCALE:
+        # Use the same resolved labels as the native MOD build.
+        result = labels()
+        table = {i: v for i, v in enumerate(result) if v}
+    else:
+        table = read_table(LOCALE_FILES[locale])
+        result = [table.get(i, "") for i in range(len(NAMES))]
     if set(table) != {i for i, name in enumerate(NAMES) if name}:
         raise ValueError(f"{locale} 名称表与导航目标编号不一致")
-    result = [table.get(i, "") for i in range(len(NAMES))]
     if not all(isinstance(result[i], str) and result[i] for i in table):
         raise ValueError(f"{locale} 包含空名称")
     typeface.validate_names(result)
     return result
 
 
-LOCALIZED = {key: _localized_names(key) for key in ("zhCN", "sgCN", "zhTW", "enUS", KOREAN)}
+LOCALIZED = {key: _localized_names(key) for key in LOCALE_FILES}
 KO_NAMES = LOCALIZED[KOREAN]
 MODES = ("edge", "head", "feet")
 SCHEMA = "D2RNav.Display/1"
@@ -123,7 +133,7 @@ def defaults(mode):
     common = dict(schema=SCHEMA, mode=mode, **TINTS, colors={}, labels={}, hidden=[], showText=True, autoWidth=False,
                   showMarker=True, hideTown=not edge, hideArrived=False,
                   backgroundAlpha=100 if edge else 72, textAlpha=100, markerAlpha=100,
-                  locale=COMPACT, labelsByLocale={}, previousFont="", font="yahei",
+                  locale=DEFAULT_LOCALE, labelsByLocale={}, previousFont="", font="yahei",
                   fontSize=16 if edge else 19, outline=False, shadow=False,
                   corners="cut", arrowShape="classic", markerShape="diamond", estimate="hollow",
                   markerSize=100, arrowSize=100, stroke=38 if edge else 33)

@@ -4,7 +4,10 @@ from typing import NamedTuple
 
 from PIL import Image, ImageFont
 
-import typeface
+if __package__:
+    from . import typeface
+else:
+    import typeface
 
 
 MAX_WIDTH = 360

@@ -1,5 +1,6 @@
 """Compile the three Resolve layouts directly from their shared HLSL sources."""
 
+import re
 import struct
 import subprocess
 from pathlib import Path
@@ -7,10 +8,11 @@ from pathlib import Path
 from scripts.wayfinder.core.navigation import WAYPOINT, labels
 from scripts.wayfinder.compat.pso.check import Package, u32
 from scripts.wayfinder.core.build import SDK, SOURCE, replace_permutation
-from scripts.wayfinder.particle.typeface import atlas
+from tools.display import adaptive
 
 WF = SOURCE.parent
 RENDER = WF / "render"
+DISPLAY = Path(__file__).resolve().parent / "display"
 RESOLVE = "ps_transparent_resolve.bin"
 STOCK_DXBC = "37c94a4e28eae010f720e258267f9035b8b9fcfe83c3ffa5486eadddfac4364c"
 PANEL = ("NAV_STYLE=1",)
@@ -29,18 +31,25 @@ def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     if stock.count != 1 or struct.unpack("<5Q", stock[0].binding) != (0, 0x3C00, 0, 1, 0):
         raise ValueError("Unexpected native Resolve bindings")
 
-    # Label IDs must agree with the core. Each word stores up to four glyph IDs.
+    # Keep the release's own panel and edge positioning. Share only the
+    # proportional caption atlas and its SM5 sampler with the style builder.
     names = labels(locale)
+    korean = re.search("[가-힣ㄱ-ㅎㅏ-ㅣ]", "".join(names))
+    style = {"font": "malgun" if korean else "yahei", "fontSize": 16 if mode == "edge" else 19}
+    atlas = adaptive.atlas(names, style, mode)
+    if mode == "edge":
+        from nav_edge_text import wrap_table
+        atlas += wrap_table(names, style)
     out.mkdir(parents=True, exist_ok=True)
     (out / "atlas.hlsli").write_text(
-        f"static const uint WAYPOINT_ID={WAYPOINT};\n" + atlas(names=names, native23=mode == "edge"),
+        f"static const uint WAYPOINT_ID={WAYPOINT};\n" + atlas,
         encoding="ascii")
     binary = out / "resolve.cso"
     # Treat warnings as errors here. FXC's /WX also changes the DXBC flags.
     compiled = subprocess.run(
         [SDK / "fxc.exe", "/nologo", "/O3", "/T", "ps_5_0", "/E", "main",
          *(f"/D{d}" for d in DEFINES[mode]),
-         "/I", out, "/I", WF, "/I", SOURCE, "/I", RENDER / "edge",
+         "/I", out, "/I", WF, "/I", SOURCE, "/I", RENDER / "edge", "/I", DISPLAY,
          "/Fo", binary, "/Fc", out / "resolve.asm", RENDER / "resolve.hlsl"],
         cwd=out, capture_output=True,
     )

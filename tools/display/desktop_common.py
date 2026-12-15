@@ -21,7 +21,8 @@ PROFILE_LIMIT = 512 * 1024
 
 
 def language_keys(style):
-    return list(dict.fromkeys((styles.COMPACT, *styles.LOCALIZED, style["locale"], *style["labelsByLocale"])))
+    return list(dict.fromkeys((styles.DEFAULT_LOCALE, styles.COMPACT, *styles.LOCALIZED,
+                               style["locale"], *style["labelsByLocale"])))
 
 
 def base_names(style):
