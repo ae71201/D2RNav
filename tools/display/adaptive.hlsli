@@ -10,12 +10,7 @@ float labelWidth(uint id) {
 float glyphTexel(uint offset) {
     uint word = glyphPixels[offset >> 6][(offset >> 4) & 3];
     float ink = float((word >> (2 * (offset & 15))) & 3) / 3.;
-#if NAV_STYLE == NAV_EDGE
-    // Edge blends the squared energies before converting back to colour.
-    return ink * ink;
-#else
     return ink;
-#endif
 }
 
 float glyphColumn(uint letter, int2 p, float fraction) {

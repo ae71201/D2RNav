@@ -35,12 +35,11 @@ def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     # proportional caption atlas and its SM5 sampler with the style builder.
     names = labels(locale)
     korean = re.search("[가-힣ㄱ-ㅎㅏ-ㅣ]", "".join(names))
-    style = {"font": "malgun" if korean else "yahei", "fontSize": 16 if mode == "edge" else 19}
+    style = {"font": "malgun" if korean else "yahei", "fontSize": 21 if mode == "edge" else 19}
     atlas = adaptive.atlas(names, style, mode)
-    if mode == "edge":
-        from nav_edge_text import wrap_table
-        atlas += wrap_table(names, style)
     out.mkdir(parents=True, exist_ok=True)
+    if mode == "edge":
+        (out / "widths.hlsli").write_text(adaptive.edge_sizes(names, style), encoding="ascii")
     (out / "atlas.hlsli").write_text(
         f"static const uint WAYPOINT_ID={WAYPOINT};\n" + atlas,
         encoding="ascii")
@@ -49,6 +48,7 @@ def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     compiled = subprocess.run(
         [SDK / "fxc.exe", "/nologo", "/O3", "/T", "ps_5_0", "/E", "main",
          *(f"/D{d}" for d in DEFINES[mode]),
+         *(["/DNAV_CUSTOM_WIDTHS=1"] if mode == "edge" and names != labels() else []),
          "/I", out, "/I", WF, "/I", SOURCE, "/I", RENDER / "edge", "/I", DISPLAY,
          "/Fo", binary, "/Fc", out / "resolve.asm", RENDER / "resolve.hlsl"],
         cwd=out, capture_output=True,
@@ -56,7 +56,11 @@ def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     if compiled.returncode or compiled.stderr.strip():
         raise RuntimeError((compiled.stderr + compiled.stdout).decode(errors="replace"))
 
-    code = binary.read_bytes()
+    return package_pixel(stock, binary.read_bytes(), out, mode)
+
+
+def package_pixel(stock, code, out, mode):
+    """Wrap native SDK output with the original pass and release bindings."""
     data = bytearray(replace_permutation(stock.raw, code, STOCK_DXBC))
     # Retain the four scene textures and sampler, adding t4/t5 and camera b3.
     header = stock.base + u32(stock.raw, stock.prm + 28)

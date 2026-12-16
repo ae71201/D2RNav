@@ -78,7 +78,12 @@ def _layout(names, path, stamp, size, edge):
     font = ImageFont.truetype(str(path), size, index=0)
     sentinel = font.getmask("\U0010ffff", mode="L")
     missing = sentinel.size, bytes(sentinel)
-    width, height = (18, 18) if edge else (20, 22)
+    width, height = (22, 24) if size > (16 if edge else 19) else ((18, 18) if edge else (20, 22))
+    # Preserve the 320-character budget even for 160 forty-letter labels.
+    # Derive the tile size from the entire table, including in quick previews.
+    quads = sum((len(t)+3)//4 for t in names)
+    if quads + len(set("".join(names))) * width * height / 64 > 3798:
+        width, height = 21, 20
     minimum = max(13 if edge else 16, size - 2)
     glyphs = {c: _raster(font, c, missing, width, height, minimum)
               for c in sorted(set("".join(names)))}
@@ -147,3 +152,13 @@ def atlas(names, style, mode, *, active=None):
             f"#define TILE_X {width}u\n#define TILE_Y {height}u\n"
             + _array("labelRuns", meta) + _array("glyphStarts", starts)
             + _array("glyphPixels", bits) + '#include "adaptive.hlsli"\n')
+
+
+def edge_sizes(names, style):
+    """Use the same single-line metrics in the layout pass and Resolve."""
+    sizes = [(15 << 8) | (6 + (w + 1) // 2) if w else 0
+             for w in widths(names, dict(style, mode="edge"))]
+    return _array("captionSizes", sizes) + """
+float reserveWidth(uint id){return float(captionSizes[id>>2][id&3]&255);}
+float reserveHeight(uint id){return float(captionSizes[id>>2][id&3]>>8);}
+"""

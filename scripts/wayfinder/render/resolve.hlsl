@@ -28,7 +28,7 @@ float4 edgeLayer(float4 background, bool hasView, float2 local, float2 inv) {
     float4 layer = background;
     [branch] if (hasView) {
         float2 pixels = round(1. / inv);
-        [branch] if (all(pixels >= float2(640,480)) && all(local >= 0) && all(local < pixels))
+        [branch] if (all(pixels >= float2(640,360)) && all(local >= 0) && all(local < pixels))
             layer = muEdge(background, local, pixels);
     }
     return layer;

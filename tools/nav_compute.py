@@ -12,7 +12,12 @@ def compile_compute(kind: str, out: Path, cache: Path, selection=None) -> bytes:
     hd = cache / "WayfinderHD13"
     defines = ["NAV_DIRECT=1"]
     if kind == "edge":
+        from scripts.wayfinder.core.captions import labels
+        from tools.display.adaptive import edge_sizes
         defines.append("NAV_EDGE_CACHE=1")
+        out.mkdir(exist_ok=True, parents=True)
+        (out / "widths.hlsli").write_text(
+            edge_sizes(labels(), {"font": "yahei", "fontSize": 21}), encoding="ascii")
     kernel = build.compile_kernel(
         out, hd=hd, defines=defines, includes=(wf / "render", wf / "render/edge", wf), selection=selection
     )

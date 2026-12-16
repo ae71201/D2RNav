@@ -140,7 +140,7 @@ def _validate(words, seed, level, expected, edge):
     if slot is None:
         raise ValueError("no eligible layout bin")
     layout = b[256*slot:256*(slot+1)]
-    if layout[249] != packed(1920, 1080) or layout[251] != 0x4D553601:
+    if layout[249] != packed(1920, 1080) or layout[251] != 0x4D553701:
         raise ValueError("missing Edge layout")
     if Counter(layout[193 + 7*j] & 255 for j in range(len(pins))) != Counter(t[0] for t in pins):
         raise ValueError("Edge layout IDs differ")

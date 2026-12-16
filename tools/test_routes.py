@@ -275,7 +275,7 @@ def replay(exe, folder, rows, adapter, mode, out):
                     ok &= labels[:2] == ([21, 6] if lv == 20 else [lv-1, 142 if lv == 25 else lv+1])
                 if mode == "edge" and guiding:
                     layout = struct.unpack_from("<256I", data, start+1024)
-                    ok &= layout[251] == 0x4d553601 and layout[249] == 1920 | (1080 << 16)
+                    ok &= layout[251] == 0x4d553701 and layout[249] == 1920 | (1080 << 16)
                     ok &= sorted(layout[193+7*j] & 255 for j in range(mask.bit_count())) == sorted(filter(None, labels))
             if expected:
                 ok &= all(struct.unpack_from("<II", data, start+1024*b+1008) == (seed, expected)

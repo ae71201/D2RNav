@@ -1,7 +1,7 @@
 // All offsets are word indices within one 256-word cluster. The final four
 // words remain the original seed replica. Never inspect an older replica.
 static const uint MU_START=168, MU_ROW=184, MU_RECORD=193;
-static const uint MU_VIEW=249, MU_KEY=250, MU_END=251, MU_MAGIC=0x4D553601u;
+static const uint MU_VIEW=249, MU_KEY=250, MU_END=251, MU_MAGIC=0x4D553701u;
 static const uint2 MU_GRID=uint2(64,36);
 uint muUsed(uint c) { return (c&63)+((c>>6)&1023)+((c>>16)&255)+(c>>24); }
 uint muBin() {
