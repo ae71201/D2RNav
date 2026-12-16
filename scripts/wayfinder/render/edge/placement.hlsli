@@ -58,8 +58,8 @@ uint placeTargets(Guide g, float2 size, out uint4 fallbackScratch[16]) {
         ++n;
     }
 
-    // Same anchor and inward offsets as the direct version. The original
-    // clearance now accounts for both row counts.
+    // Keep captions in their own column. Pins prefer the space below them,
+    // so a nearby top-edge arrow cannot flip a pin label from left to right.
 
     [loop]for(uint i=0;i<n;++i) {
         float2 m=asfloat(WORKSPACE[i].xy);
@@ -70,9 +70,7 @@ uint placeTargets(Guide g, float2 size, out uint4 fallbackScratch[16]) {
         float2 centre;
         bool sideEdge=abs(m.x)*limit.y>=abs(m.y)*limit.x;
         if(pin) {
-            float side=m.x>0.?-1.:1.;
-            float slide=saturate((halfH+34.-limit.y-m.y)/20.);
-            centre=m+float2(side*slide*(halfW+16.),-halfH-10.);
+            centre=m+float2(0.,halfH+10.);
         } else {
             float2 edge=m/max(.001,max(abs(m.x)/limit.x,abs(m.y)/limit.y));
             float2 offset=float2(halfW+20.,halfH+14.);
@@ -89,74 +87,40 @@ uint placeTargets(Guide g, float2 size, out uint4 fallbackScratch[16]) {
             centre-=axis*inset;
         }
         centre=clamp(centre,-safe,safe);
-#ifdef MU_LINKED
-        [loop]for(uint j=0;j<i;++j) {
-#else
-        [unroll]for(uint j=0;j<WF_CAPACITY;++j)if(j<i) {
-#endif
-            float3 prior=asfloat(WORKSPACE[8+j].xyz);
-            float2 delta=centre-prior.xy;
-            float2 margin=float2(halfW+prior.z+4.,halfH+reserveHeight(WORKSPACE[8+j].w&255u)+2.);
-            if(all(abs(delta)<margin)) {
-                bool vertical=!pin || abs(delta.x)<abs(delta.y);
-                float2 dir=float2(delta.x>=0.?1.:-1.,delta.y>=0.?1.:-1.);
-                if(!pin && !sideEdge)dir.y=-sign(m.y);
-                float2 moved=prior.xy+dir*margin;
-                if(abs(moved.y)>safe.y)vertical=false;
-                if(abs(moved.x)>safe.x)vertical=true;
-                centre=clamp(vertical?float2(centre.x,moved.y):float2(moved.x,centre.y),-safe,safe);
+        // Expand the blocked interval in both directions. Each moving
+        // endpoint permanently clears at least one obstacle per sweep.
+        // Only a fully blocked column requires a horizontal change.
+        [loop]for(uint col=0;col<5;++col) {
+            float x=centre.x;
+            if(col) {
+                float side=(col&1)?1.:-1.;
+                x=col<=2?clamp(m.x+side*(halfW+21.),-safe.x,safe.x):side*safe.x;
             }
-        }
-        float2 room=float2(284.-halfW,118.);
-        WORKSPACE[8+i].xy=asuint(m+clamp(centre-m,-room,room));
-    }
-    // Final label-only pass. Do not write to the marker or direction words.
-    // Try the original label first. When covered, look for an open row in
-    // the same column, then the columns beside the marker.
-    [loop]for(uint item=0;item<n;item++) {
-        float2 anchor=asfloat(WORKSPACE[item].xy);
-        float3 desired=asfloat(WORKSPACE[8+item].xyz);
-        float2 bound=limit-float2(desired.z+2.,17.);
-        float2 best=desired.xy;
-        float cost=1.e9;
-        [loop]for(uint col=0;col<7;col++) {
-            float x=desired.x;
-            if(col>0) x=clamp(anchor.x+(col%2?1.:-1.)*(desired.z+21.+float((col-1)/2)*74.),-bound.x,bound.x);
-            float dist=x-desired.x;
-            if(dist*dist>=cost)continue;
-            // Up to 15 rows, each at least 36 design pixels apart. Any
-            // individual obstacle forbids at most two adjacent rows.
-            float top=desired.y-7.*36.;
-            int lo=clamp(int(ceil((-bound.y-top)/36.)),0,14);
-            int hi=clamp(int(floor((bound.y-top)/36.)),0,14);
-            uint freeRows=((2u<<hi)-1u)&(0x7fffu<<lo);
-            [loop]for(uint obs=0;obs<n+item;obs++){
-                bool text=obs>=n;
-                uint index=text?obs-n:obs;
-                float2 pos=asfloat(WORKSPACE[(text?8:0)+index].xy);
-                float radius=(WORKSPACE[8+index].w&PIN_BIT)?10.:(index==item?13.5:18.);
-                float margin=text?asfloat(WORKSPACE[8+index].z)+3.:radius;
-                if(abs(pos.x-x)<desired.z+margin){
+            float2 ends=centre.yy;
+            [loop]for(uint sweep=0;sweep<=n+i;++sweep) {
+                float2 start=ends;
+                [loop]for(uint j=0;j<n+i;++j) {
+                    bool text=j>=n;
+                    uint k=text?j-n:j;
+                    float3 pos=asfloat(WORKSPACE[(text?8:0)+k].xyz);
+                    float radius=(WORKSPACE[8+k].w&PIN_BIT)?10.:(k==i?13.5:18.);
+                    if(abs(x-pos.x)>=halfW+(text?pos.z+3.:radius))continue;
                     float gap=text?32.:14.75+radius;
-                    int row=clamp(int(floor((pos.y-top)/36.)),-1,14);
-                    float y=top+row*36.;
-                    if(row>=0 && abs(y-pos.y)<gap)freeRows&=~(1u<<max(0,row));
-                    if(abs(y+36.-pos.y)<gap)freeRows&=~(1u<<(row+1));
+                    if(abs(ends.x-pos.y)<gap)ends.x=pos.y-gap-.25;
+                    if(abs(ends.y-pos.y)<gap)ends.y=pos.y+gap+.25;
                 }
+                if(all(ends==start) || (ends.x < -safe.y && ends.y > safe.y))break;
             }
-            if(freeRows){
-                int before=firstbithigh(freeRows&255u);
-                int after=firstbitlow(freeRows&0x7f80u);
-                int chosen=before<0?after:(after<0||7-before<=after-7?before:after);
-                float dy=(chosen-7)*36.;
-                float score=dist*dist+dy*dy;
-                if(score<cost){cost=score;best=float2(x,desired.y+dy);}
-                if(score==0.)break;
-            }
+            bool up=ends.x>=-safe.y, down=ends.y<=safe.y;
+            if(!up && !down)continue;
+            // Pins stay below their diamond when possible. Side arrows
+            // can slide a few pixels to clear a pin without crossing it.
+            bool below=down && (!up || pin || ends.y-centre.y<=centre.y-ends.x);
+            centre=float2(x,below?ends.y:ends.x);
+            break;
         }
-        WORKSPACE[8+item].xy=asuint(best);
+        WORKSPACE[8+i].xy=asuint(centre);
     }
-
     return n;
 }
 #undef WORKSPACE
