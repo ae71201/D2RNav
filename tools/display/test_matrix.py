@@ -127,7 +127,9 @@ class DisplayMatrix(unittest.TestCase):
         self.assertEqual(report["psSha256"], nav.digest(code))
         self.assertEqual(report["csSha256"], baseline["csSha256"])
         self.assertEqual(report["fileCount"], 129)
-        # The quest and named-boss palette now applies to all three modes.
+        if name == "default":
+            self.assertEqual(report, baseline)
+            return
         self.assertEqual(report["changedFiles"], [nav.PS])
         self.assertNotEqual(report["psSha256"], baseline["psSha256"])
         print(mode, name, len(code), report["zipSha256"], flush=True)

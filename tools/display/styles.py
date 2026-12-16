@@ -132,13 +132,13 @@ def defaults(mode):
     edge = mode == "edge"
     common = dict(schema=SCHEMA, mode=mode, **TINTS, colors={}, labels={}, hidden=[], showText=True, autoWidth=False,
                   showMarker=True, hideTown=not edge, hideArrived=False,
-                  backgroundAlpha=100 if edge else 72, textAlpha=100, markerAlpha=100,
+                  backgroundAlpha=72, textAlpha=100, markerAlpha=100,
                   locale=DEFAULT_LOCALE, labelsByLocale={}, previousFont="", font="yahei",
-                  fontSize=16 if edge else 19, outline=False, shadow=False,
+                  fontSize=21, outline=False, shadow=False,
                   corners="cut", arrowShape="classic", markerShape="diamond", estimate="hollow",
-                  markerSize=100, arrowSize=100, stroke=38 if edge else 33)
+                  markerSize=100, arrowSize=100, stroke=33)
     if edge:
-        common.update(background="#060A0D", **EDGE_DEFAULTS)
+        common.update(**EDGE_DEFAULTS)
     else:
         common.update(x=500, y=347 if mode == "head" else 597, columns=2, gapX=4, gapY=4, scale=100)
     return common
@@ -147,7 +147,7 @@ def defaults(mode):
 def limits(mode):
     edge = mode == "edge"
     result = dict(backgroundAlpha=(0, 100), textAlpha=(0, 100), markerAlpha=(0, 100),
-                  fontSize=(13, 16) if edge else (16, 19), stroke=(20, 38 if edge else 33),
+                  fontSize=typeface.SIZES[mode], stroke=(20, 38 if edge else 33),
                   # M tips use 11 units plus an antialias fringe. At s=.8
                   # the outer 14-unit guard still has a full pixel at 103%.
                   arrowSize=(80, 103 if edge else 115), markerSize=(80, 110))

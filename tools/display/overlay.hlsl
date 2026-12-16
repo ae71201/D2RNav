@@ -47,9 +47,6 @@ bool onPaper(float2 p, float2 extent) {
 float4 caption(uint id, float2 p, float3 tint) {
 #if TEXT_ON
     float ink=textCoverage(id,p);
-#if NAV_STYLE == NAV_EDGE
-    ink=saturate(ink*1.25);
-#endif
     return overPaper(tint,ink*TEXT_ALPHA,textEffect(id,p)*TEXT_ALPHA);
 #else
     return overPaper(tint,0.,0.);
@@ -78,6 +75,13 @@ float marker(float2 q, float2 bearing, bool ground, bool approx) {
     float len2=dot(bearing,bearing);
     float2 dir=len2<.0001 ? float2(0,-1) : bearing*rsqrt(len2);
     float x=dot(q,dir)/ARROW_SIZE, y=abs(dot(q,float2(-dir.y, dir.x)))/ARROW_SIZE;
+#if ARROW == 0 && defined(ADAPTIVE_TEXT)
+    float sd=min(.51*(10.5-x)-y,x+2.1+y*.86);
+#if HOLLOW
+    if(approx)sd=min(sd,max(y-.51*(6.-x),-x-.75-y*.86));
+#endif
+    return saturate(.55+sd*ARROW_SIZE);
+#else
     float outer=(8.6-x)*.465-y;
 #if ARROW == 1
     float inside=x+4.9;
@@ -98,6 +102,7 @@ float marker(float2 q, float2 bearing, bool ground, bool approx) {
     }
 #endif
     return saturate(.55+sd*ARROW_SIZE);
+#endif
 #else
     return 0;
 #endif
@@ -161,7 +166,11 @@ float4 drawPanel(float2 p) {
 #endif
 }
 #else
+#if defined(ADAPTIVE_TEXT)
+#include "styled_edge.hlsli"
+#else
 #include "central.hlsli"
+#endif
 #endif
 
 float4 main(float4 pixel : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
@@ -182,7 +191,7 @@ float4 main(float4 pixel : SV_Position, float2 uv : TEXCOORD0) : SV_Target {
 #else
     [branch] if(hasView){
         float2 pixels=round(1./inv);
-        bool draw=all(pixels>=float2(640,480))&&all(local>=0)&&all(local<pixels);
+        bool draw=all(pixels>=float2(640,360))&&all(local>=0)&&all(local<pixels);
         [branch] if(draw)centralEdge(local,pixels,layer);
     }
 #endif

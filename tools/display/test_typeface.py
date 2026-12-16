@@ -18,7 +18,7 @@ from scripts.wayfinder.particle.typeface import atlas as shipped_atlas
 class TypefaceTests(unittest.TestCase):
     def test_original_bits(self):
         for mode in ("head", "feet"):
-            style = styles.defaults(mode)
+            style = dict(styles.defaults(mode), fontSize=19)
             expected = shipped_atlas(names=styles.NAMES)
             self.assertTrue(typeface.atlas(styles.NAMES, style, mode).startswith(expected))
 
@@ -28,7 +28,7 @@ class TypefaceTests(unittest.TestCase):
             words = [int(v) for v in re.findall(r"(\d+)u", table)]
             return struct.pack("<12456I", *words)
 
-        style = styles.defaults("edge")
+        style = dict(styles.defaults("edge"), fontSize=16)
         names = styles.NAMES.copy()
         result = packed(typeface.atlas(names, style, "edge"))
         self.assertTrue(result == packed(font_hlsl(names)))
@@ -52,7 +52,12 @@ class TypefaceTests(unittest.TestCase):
                         style = dict(styles.defaults(mode), font=font, fontSize=size,
                                      outline=True, shadow=True)
                         result = typeface.atlas(styles.NAMES, style, mode)
-                        self.assertEqual(result.count("uint4("), 173 * 18 if mode == "edge" else count * 15)
+                        if size > (16 if mode == "edge" else 19):
+                            self.assertIn("#define ADAPTIVE_TEXT 1", result)
+                            self.assertIn("#define TILE_X 22u", result)
+                            self.assertLess(result.count("uint4("), 4096 - 160)
+                        else:
+                            self.assertEqual(result.count("uint4("), 173 * 18 if mode == "edge" else count * 15)
                         self.assertIn("#define TEXT_OUTLINE 1", result)
                         self.assertIn("#define TEXT_SHADOW 1", result)
                         self.assertTrue(result.isascii())
@@ -113,7 +118,7 @@ class TypefaceTests(unittest.TestCase):
         names = styles.NAMES.copy()
         names[167] = "WP"
         for mode in ("edge", "head", "feet"):
-            opts = dict(styles.defaults(mode), outline=True, shadow=True)
+            opts = dict(styles.defaults(mode), fontSize=16 if mode=="edge" else 19, outline=True, shadow=True)
             full = typeface.atlas(names, opts, mode)
             small = typeface.atlas(names, opts, mode, active=live)
             self.assertLess(len(small), len(full))

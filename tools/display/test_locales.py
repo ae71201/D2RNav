@@ -133,7 +133,7 @@ class LocaleTests(unittest.TestCase):
                     full, digest, _ = studio.preview(dict(view, tier="full"))
                     package = exporter.package(mode, compiler.compile_style(profile))
                     report = exporter.verify(mode, package)
-                    self.assertEqual(report["changedFiles"], [nav.PS])
+                    self.assertEqual(report["changedFiles"], [] if lang == styles.DEFAULT_LOCALE else [nav.PS])
                     self.assertEqual(report["csSha256"], exporter.info(mode)["csSha256"])
                     self.assertEqual(report["psSha256"], digest)
                     with ZipFile(BytesIO(package)) as archive:

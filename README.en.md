@@ -4,17 +4,19 @@
 
 D2RNav shows directions to exits, quest locations and waypoints in **Diablo II: Resurrected** without requiring the automap. This release targets **Windows, game build 95039, HD graphics and Hell difficulty**.
 
-[GitHub release](https://github.com/gjy991229/D2RNav/releases/tag/v2.1.0) · [Gitee mirror](https://gitee.com/garyi7e/D2RNav/releases/tag/v2.1.0) · [SHA-256 checksums for all nine ZIPs](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/SHA256SUMS) · [Report an issue](https://github.com/gjy991229/D2RNav/issues)
+[GitHub release](https://github.com/gjy991229/D2RNav/releases/tag/v2.2.1) · [Gitee mirror](https://gitee.com/garyi7e/D2RNav/releases/tag/v2.2.1) · [SHA-256 checksums for all nine ZIPs](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/SHA256SUMS) · [Report an issue](https://github.com/gjy991229/D2RNav/issues)
 
-## Download 2.1.0
+## Download 2.2.1
+
+Version 2.2.1 fixes a jump in nearby Edge labels when several targets are close together.
 
 **Pick a layout and a label language, then download one ZIP.** Each ZIP is a complete mod. Players only need that ZIP and a compatible game installation.
 
 | Layout | English | 한국어 | 简体中文 · Songgang | Launch arguments |
 | --- | --- | --- | --- | --- |
-| **Screen edge** | [Edge-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavEdge-enUS.zip) | [Edge-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavEdge-koKR.zip) | [D2RNavEdge.zip](packages/D2RNavEdge.zip) | `-mod D2RNavEdge -txt` |
-| **Above the character** | [Head-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavHead-enUS.zip) | [Head-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavHead-koKR.zip) | [D2RNavHead.zip](packages/D2RNavHead.zip) | `-mod D2RNavHead -txt` |
-| **Below the character** | [Feet-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavFeet-enUS.zip) | [Feet-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.1.0/D2RNavFeet-koKR.zip) | [D2RNavFeet.zip](packages/D2RNavFeet.zip) | `-mod D2RNavFeet -txt` |
+| **Screen edge** | [Edge-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavEdge-enUS.zip) | [Edge-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavEdge-koKR.zip) | [D2RNavEdge.zip](packages/D2RNavEdge.zip) | `-mod D2RNavEdge -txt` |
+| **Above the character** | [Head-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavHead-enUS.zip) | [Head-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavHead-koKR.zip) | [D2RNavHead.zip](packages/D2RNavHead.zip) | `-mod D2RNavHead -txt` |
+| **Below the character** | [Feet-enUS](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavFeet-enUS.zip) | [Feet-koKR](https://github.com/gjy991229/D2RNav/releases/download/v2.2.1/D2RNavFeet-koKR.zip) | [D2RNavFeet.zip](packages/D2RNavFeet.zip) | `-mod D2RNavFeet -txt` |
 
 Files without a language suffix use the default Songgang Simplified Chinese names. The `-enUS` and `-koKR` suffixes identify downloads only. **Use the launch arguments exactly as shown** for all three languages. Labels are built into the mod and stay the same when you switch the game language.
 
@@ -29,7 +31,7 @@ Files without a language suffix use the default Songgang Simplified Chinese name
 
 ## What you’ll see
 
-- **Edge** shows arrows for distant targets and diamonds at nearby locations. Version 2.1.0 brings the distant arrows 20% closer to the center while keeping nearby markers in place.
+- **Edge** shows arrows for distant targets and diamonds at nearby locations. The 2.2.1 center projection spans 856 × 506 pixels at 1080p. All three layouts use 21px single-line labels on a black background at 72% opacity.
 - **Head** and **Feet** show a panel above or below your character. The panel hides in all five towns.
 - **Waypoints** appear in purple and turn green on arrival. In the Cold Plains, a hollow arrow points to the estimated room until a nearby waypoint signal supplies the precise location.
 

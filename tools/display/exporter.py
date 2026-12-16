@@ -1,4 +1,4 @@
-"""Build a display-only ZIP in memory from a verified local 2.1.0 release."""
+"""Build a display-only ZIP in memory from a verified local 2.2.1 release."""
 from io import BytesIO
 from functools import lru_cache
 import json
@@ -15,8 +15,8 @@ from scripts.wayfinder.core.shad import replace_permutation, u32
 
 # The developer tool must be reviewed against each new release. Do not trust
 # a replacement ZIP just because someone rewrote its adjacent manifest.
-VERSION = "2.1.0"
-MANIFEST_SHA256 = "3275a7cb8e1b8c7a686a85b58ae23ae34c7ba5c50a4663c20dff9d130d47d071"
+VERSION = "2.2.1"
+MANIFEST_SHA256 = "a41c40ccae5cd2ec6abca5f234b50fd5e2d72b34ae898466f17e2a3c0d867ac6"
 
 
 @lru_cache(maxsize=3)

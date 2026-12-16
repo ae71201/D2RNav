@@ -1,0 +1,165 @@
+{
+  "version": "2.2.1",
+  "builder": "6277a72ff21f9f86f9ea562dd0f15d9c58ea07001c37a6a7e3fda72a8033e7b5",
+  "checks": [
+    {
+      "case": "default",
+      "mode": "edge",
+      "files": 129,
+      "changed": [],
+      "native": "f19af849aa24700c6404f0a469f33ed8ef6ef80f8a984cde5f3bb4ae9b23e1f3",
+      "exe": "f19af849aa24700c6404f0a469f33ed8ef6ef80f8a984cde5f3bb4ae9b23e1f3",
+      "source": "f19af849aa24700c6404f0a469f33ed8ef6ef80f8a984cde5f3bb4ae9b23e1f3"
+    },
+    {
+      "case": "rename",
+      "mode": "edge",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "533d2dab6b9cbe641dbf58fd4794e507e0133bb6ffb732c4bd2be8a27523fa52",
+      "exe": "533d2dab6b9cbe641dbf58fd4794e507e0133bb6ffb732c4bd2be8a27523fa52",
+      "source": "533d2dab6b9cbe641dbf58fd4794e507e0133bb6ffb732c4bd2be8a27523fa52"
+    },
+    {
+      "case": "enUS",
+      "mode": "edge",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "4f68cf742019a4138dd471c0faa87faa59d1a4365acdaceaa1924b28c1eadfa4",
+      "exe": "4f68cf742019a4138dd471c0faa87faa59d1a4365acdaceaa1924b28c1eadfa4",
+      "source": "4f68cf742019a4138dd471c0faa87faa59d1a4365acdaceaa1924b28c1eadfa4"
+    },
+    {
+      "case": "koKR",
+      "mode": "edge",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "158e051809472cea27477b8ca46770eb34ef61c82b7693f414fba34f423e198d",
+      "exe": "158e051809472cea27477b8ca46770eb34ef61c82b7693f414fba34f423e198d",
+      "source": "158e051809472cea27477b8ca46770eb34ef61c82b7693f414fba34f423e198d"
+    },
+    {
+      "case": "custom",
+      "mode": "edge",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "11f7f45a5ac0c20a82110bf045b9d1f4c1dfcb83c8d00921c905f843ddb34690",
+      "exe": "11f7f45a5ac0c20a82110bf045b9d1f4c1dfcb83c8d00921c905f843ddb34690",
+      "source": "11f7f45a5ac0c20a82110bf045b9d1f4c1dfcb83c8d00921c905f843ddb34690"
+    },
+    {
+      "case": "default",
+      "mode": "head",
+      "files": 129,
+      "changed": [],
+      "native": "be680aa7ca9ae9b2fdf3d362397f1de9531c8e345b5e71e7bba8fba3f7e94ad2",
+      "exe": "be680aa7ca9ae9b2fdf3d362397f1de9531c8e345b5e71e7bba8fba3f7e94ad2",
+      "source": "be680aa7ca9ae9b2fdf3d362397f1de9531c8e345b5e71e7bba8fba3f7e94ad2"
+    },
+    {
+      "case": "rename",
+      "mode": "head",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "a9df3b2cd89e12c473c402d74f1b2fe783fa020a38ad0a6a0b992de851812811",
+      "exe": "a9df3b2cd89e12c473c402d74f1b2fe783fa020a38ad0a6a0b992de851812811",
+      "source": "a9df3b2cd89e12c473c402d74f1b2fe783fa020a38ad0a6a0b992de851812811"
+    },
+    {
+      "case": "enUS",
+      "mode": "head",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "1df172affdc9ce7f335c706cb94d441db35756ad87c109ee7a8f766ac979e95c",
+      "exe": "1df172affdc9ce7f335c706cb94d441db35756ad87c109ee7a8f766ac979e95c",
+      "source": "1df172affdc9ce7f335c706cb94d441db35756ad87c109ee7a8f766ac979e95c"
+    },
+    {
+      "case": "koKR",
+      "mode": "head",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "a58001e5af3b36b117cba71fd90e4bed1c44847e25bc45494ee11b122b571daf",
+      "exe": "a58001e5af3b36b117cba71fd90e4bed1c44847e25bc45494ee11b122b571daf",
+      "source": "a58001e5af3b36b117cba71fd90e4bed1c44847e25bc45494ee11b122b571daf"
+    },
+    {
+      "case": "custom",
+      "mode": "head",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "d602ce82754703417f3971990b8454d122fe39ffc34931cab0409d1dcde6cfdb",
+      "exe": "d602ce82754703417f3971990b8454d122fe39ffc34931cab0409d1dcde6cfdb",
+      "source": "d602ce82754703417f3971990b8454d122fe39ffc34931cab0409d1dcde6cfdb"
+    },
+    {
+      "case": "default",
+      "mode": "feet",
+      "files": 129,
+      "changed": [],
+      "native": "0f217acf0fb88e78d558afa8ea86695311504ff29ebe4ce4f493e74ec3bec43a",
+      "exe": "0f217acf0fb88e78d558afa8ea86695311504ff29ebe4ce4f493e74ec3bec43a",
+      "source": "0f217acf0fb88e78d558afa8ea86695311504ff29ebe4ce4f493e74ec3bec43a"
+    },
+    {
+      "case": "rename",
+      "mode": "feet",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "c7f2e1d8b714c1e94c666e16a93ad45da768085cff71a9a56544b5c3a66bb9c0",
+      "exe": "c7f2e1d8b714c1e94c666e16a93ad45da768085cff71a9a56544b5c3a66bb9c0",
+      "source": "c7f2e1d8b714c1e94c666e16a93ad45da768085cff71a9a56544b5c3a66bb9c0"
+    },
+    {
+      "case": "enUS",
+      "mode": "feet",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "561e5fbf7f462ad7df138cc0fa2ee18edaa7ae946478284dbcb6baa721e04a04",
+      "exe": "561e5fbf7f462ad7df138cc0fa2ee18edaa7ae946478284dbcb6baa721e04a04",
+      "source": "561e5fbf7f462ad7df138cc0fa2ee18edaa7ae946478284dbcb6baa721e04a04"
+    },
+    {
+      "case": "koKR",
+      "mode": "feet",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "d8cdb94bcbb5f14b02539ac4356d3145ba311dc8cb8a6092e15c78a08d22fc31",
+      "exe": "d8cdb94bcbb5f14b02539ac4356d3145ba311dc8cb8a6092e15c78a08d22fc31",
+      "source": "d8cdb94bcbb5f14b02539ac4356d3145ba311dc8cb8a6092e15c78a08d22fc31"
+    },
+    {
+      "case": "custom",
+      "mode": "feet",
+      "files": 129,
+      "changed": [
+        "data/hd/shaders/ps_transparent_resolve.bin"
+      ],
+      "native": "0bd25bf9417f61db8dc4b5d1a3fe8096fd73db717c4593a80663973b7a91c40f",
+      "exe": "0bd25bf9417f61db8dc4b5d1a3fe8096fd73db717c4593a80663973b7a91c40f",
+      "source": "0bd25bf9417f61db8dc4b5d1a3fe8096fd73db717c4593a80663973b7a91c40f"
+    }
+  ]
+}

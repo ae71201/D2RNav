@@ -23,7 +23,7 @@ def bounds(s, width, height):
     """Return centre and half sizes in actual pixels, plus the Edge handle padding."""
     if s["mode"] == "edge":
         x, y, rx, ry = edge_bounds.geometry(s, width, height)
-        scale = min(2.5, max(.8, height / 1080))
+        scale = height / 1080
         return x, y, rx, ry, 14*scale
     visible = [i for i, x, y in render.SHOWCASE if i not in s["hidden"]
                and not (s["hideArrived"] and x*x+y*y <= 16)]

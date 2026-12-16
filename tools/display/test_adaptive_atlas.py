@@ -69,7 +69,7 @@ class AdaptiveAtlasTests(unittest.TestCase):
                 for x, y, c in letters:
                     tile = Image.frombytes("L", (w,h), glyphs[c].ink)
                     expected.paste(tile, (4+x, 26*i + (26-h)//2 + y))
-            expected = expected.point([round(255*(i/3)**(2 if mode=="edge" else 1))
+            expected = expected.point([round(255*(i/3))
                                        for i in range(4)] + [0]*252)
             difference = ImageChops.difference(expected, actual.getchannel("R"))
             self.assertIsNone(difference.getbbox(), mode)

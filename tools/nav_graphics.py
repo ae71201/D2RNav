@@ -35,7 +35,7 @@ def compile_graphics(mode: str, out: Path, cache: Path, locale=None) -> bytes:
     # proportional caption atlas and its SM5 sampler with the style builder.
     names = labels(locale)
     korean = re.search("[가-힣ㄱ-ㅎㅏ-ㅣ]", "".join(names))
-    style = {"font": "malgun" if korean else "yahei", "fontSize": 21 if mode == "edge" else 19}
+    style = {"font": "malgun" if korean else "yahei", "fontSize": 21}
     atlas = adaptive.atlas(names, style, mode)
     out.mkdir(parents=True, exist_ok=True)
     if mode == "edge":

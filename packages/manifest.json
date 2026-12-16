@@ -1,5 +1,5 @@
 {
-  "version": "2.1.0",
+  "version": "2.2.1",
   "game_build": "95039",
   "common": {
     "data/global/dataversionbuild.txt": "417bbe389b2179f576fcd76a691dfc1936b1f72c5b5ed725d76643c980af827c",
@@ -131,26 +131,26 @@
   },
   "modes": {
     "D2RNavEdge": {
-      "sha256": "06f8f9743706b330bae9b7db74c0439cae0da9dc439c7daf47c5075acddd5d14",
+      "sha256": "f19af849aa24700c6404f0a469f33ed8ef6ef80f8a984cde5f3bb4ae9b23e1f3",
       "files": {
-        "data/hd/shaders/cs_light_bin_c.bin": "5b1b70ccba97011210aba6ffbcf31a57f4d34edc1531a59fe6d4bb99c68d1d0c",
-        "data/hd/shaders/ps_transparent_resolve.bin": "5ee82265954831658fc6abf7b0acd814f29262caf292c44375bb218e738eb4b7",
+        "data/hd/shaders/cs_light_bin_c.bin": "4785fdab500bb7e12b9bb78b9803fd27ccb02d54664a1cb17e019c42a2c9c91c",
+        "data/hd/shaders/ps_transparent_resolve.bin": "9fc8105888ddeff88a21948121cfed5247adef94e6b55edc795f9163270fdd18",
         "modinfo.json": "616eeaf4035ee7a68b695e59549b4d5ce432418ced8dcb61c8e04ca5a5ad325f"
       }
     },
     "D2RNavHead": {
-      "sha256": "15fb2d52b47487c18b4f9e6616858852acb53f63769b9458d1861a20e57e390f",
+      "sha256": "be680aa7ca9ae9b2fdf3d362397f1de9531c8e345b5e71e7bba8fba3f7e94ad2",
       "files": {
         "data/hd/shaders/cs_light_bin_c.bin": "a47e6940525fd8516eb8211b8623e349627aaad1dbadcd425134d55821fdeaeb",
-        "data/hd/shaders/ps_transparent_resolve.bin": "de9669906f30fb4410dc1322b716995fcb1f5ff06c92be8ef365dae18dcd66ff",
+        "data/hd/shaders/ps_transparent_resolve.bin": "bcc56d0553d39ecc0252d0e4f68f5bc8da9cf29f33ab1e548c2a96057fdc3615",
         "modinfo.json": "8a84d255dd9214799de0871df864b3968e48c1d86a49bb87244536509b335172"
       }
     },
     "D2RNavFeet": {
-      "sha256": "c31062db33374d0a1ffabf7559b4dae7035203c143a594596113bc6e8e3045f1",
+      "sha256": "0f217acf0fb88e78d558afa8ea86695311504ff29ebe4ce4f493e74ec3bec43a",
       "files": {
         "data/hd/shaders/cs_light_bin_c.bin": "a47e6940525fd8516eb8211b8623e349627aaad1dbadcd425134d55821fdeaeb",
-        "data/hd/shaders/ps_transparent_resolve.bin": "7f839dc402c0435f8f3b17b52cb0112f826d233bc35c638187d0fb0599f9d3d8",
+        "data/hd/shaders/ps_transparent_resolve.bin": "d0389876943b61eb176ceede7475bfd25ce2f15d9ddd93c134ebbd31881ca264",
         "modinfo.json": "6d212155ff66b2dac1cbbc46b5012b151b1d9729046bb3b6802ad4a2e326f572"
       }
     }

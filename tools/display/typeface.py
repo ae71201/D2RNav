@@ -24,7 +24,7 @@ BUILTINS = {
     "kai": ("simkai.ttf", "楷体"),
     "fang": ("simfang.ttf", "仿宋"),
 }
-SIZES = {"edge": (13, 21), "head": (16, 19), "feet": (16, 19)}
+SIZES = {"edge": (13, 21), "head": (16, 21), "feet": (16, 21)}
 LABEL_COUNT = 173
 # SM5 allows 4,096 uint4s. Edge uses 173 * 18 rows. At 228 glyphs the
 # panel uses 228 * 15 rows, plus at most 346 rows for indices and widths.
@@ -35,7 +35,7 @@ MAX_CHARS = 40
 
 def adaptive_text(names, style):
     """Keep native short-caption bitmaps unless the profile calls for reflow."""
-    return (style.get("mode") == "edge" and style.get("fontSize", 0) > 16
+    return (style.get("fontSize", 0) > (16 if style.get("mode") == "edge" else 19)
             or style.get("autoWidth", False) or any(len(name) > 4 for name in names)
             or len(set("".join(names))) > LEGACY_GLYPHS)
 

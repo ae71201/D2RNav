@@ -7,6 +7,14 @@ float4 drawPanel(float2 p) {
     if (!loadGuide(g)) return 0;
     uint lv = g.area;
     if (lv == 1 || lv == 40 || lv == 75 || lv == 103 || lv == 109) return 0;
+#if defined(NAV_BUILDER) && HIDE_TARGETS
+    uint todo=g.valid;
+    [loop]while(todo){
+        uint i=firstbitlow(todo);todo&=todo-1;
+        if(targetHidden(guideLabel(i)))g.valid&=~(1u<<i);
+    }
+    if(!g.valid)return 0;
+#endif
     uint n = countbits(g.valid);
     uint rows = (n + 1) / 2;
     float y0 = rows <= 1 ? 0 : -17. - 34. * (rows - 2);

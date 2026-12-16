@@ -3,7 +3,7 @@ from math import floor
 
 RANGE = (70, 160)
 GUARD = 14 + 24  # Marker and AA reach, then a clear gutter in design pixels.
-# View coordinates divided by clamp(height/1080, .8, 2.5). The extremes
+# Conservative drag bounds in reference pixels. The extremes
 # cover every supported output including 640x480 and 3440x1440.
 #  min, max, M fraction, cap, centre bias
 _AXES = ((800, 2580, .24, 428, 2), (600, 1080, .255, 253, -8))
@@ -41,7 +41,7 @@ def offset_limits(style):
 
 def geometry(style, width, height):
     """Return the effective centre and radii in physical output pixels."""
-    scale = min(2.5, max(.8, height / 1080))
+    scale = height / 1080
     centres, radii = [], []
     for i, (suffix, pixels) in enumerate(zip("XY", (width, height))):
         size = pixels / scale

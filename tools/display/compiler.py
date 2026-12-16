@@ -4,6 +4,7 @@ from pathlib import Path
 import re
 import sys
 
+import adaptive
 import d3dcompile
 import styles
 import typeface
@@ -17,8 +18,11 @@ RENDER = WF / "render"
 FXC = Path("C:/Program Files (x86)/Windows Kits/10/bin/10.0.26100.0/x64/fxc.exe")
 SHADER_FILES = {name: folder / name for folder, names in (
     (HERE, ("overlay.hlsl", "text.hlsli", "adaptive.hlsli", "central.hlsli",
-            "adaptive_edge.hlsli", "adaptive_panel.hlsli")),
-    (RENDER, ("target.hlsli", "offset.hlsli", "projection.hlsli")),
+            "adaptive_edge.hlsli", "adaptive_panel.hlsli", "styled_edge.hlsli")),
+    (RENDER, ("target.hlsli", "offset.hlsli", "projection.hlsli", "panel.hlsli",
+              "resolve.hlsl", "drawing.hlsli", "font.hlsli")),
+    (RENDER / "edge", ("cache.hlsli", "geometry.hlsli", "placement.hlsli", "edge.hlsli",
+                       "resolve_cache.hlsli")),
     (WF, ("receiver.hlsli", "display.hlsli")),
     (SOURCE, ("contract.hlsli",)),
 ) for name in names}
@@ -53,11 +57,11 @@ def settings(s):
     if mode == "edge":
         macros.update(EDGE_RANGE=f"float2({s['rangeX']/100},{s['rangeY']/100})",
                       EDGE_OFFSET=f"float2({s['offsetX']/1000},{s['offsetY']/1000})")
-        # Preserve exact M reference coefficients in the default palette.
-        for name, rgb in {"normal":".52,.87,1.", "quest":"1.,.77,.25",
-                          "waypoint":".65,.58,1.", "arrived":".09,.83,.46", "background":".023,.038,.052"}.items():
-            if s[name].upper() == styles.defaults(mode)[name]:
-                macros["PAPER" if name == "background" else name.upper()] = f"float3({rgb})"
+    # Preserve exact release coefficients in the default palette.
+    for name, rgb in {"normal":".52,.87,1.", "quest":"1.,.77,.25",
+                          "waypoint":".65,.58,1.", "arrived":".09,.83,.46", "background":"0.,0.,0."}.items():
+        if s[name].upper() == styles.defaults(mode)[name]:
+            macros["PAPER" if name == "background" else name.upper()] = f"float3({rgb})"
     lines = [f"#define {name} {val}" for name, val in macros.items()]
     if s["hidden"]:
         # guideLabel is a byte. Cover the entire domain even before readTarget
@@ -84,15 +88,7 @@ def settings(s):
     return "\n".join(lines) + "\n"
 
 
-def compile_style(style, *, active=None):
-    names = styles.validate(style)
-    atlas = typeface.atlas(names, style, style["mode"], active=active)
-    return _compile(style["mode"], settings(style), atlas)
-
-
-def _source(mode, header, atlas):
-    generated = {"settings.hlsli": header, "atlas.hlsli": atlas}
-
+def _expand(entry, generated):
     def expand(name, stack):
         if name in stack or name not in SHADER_FILES and name not in generated:
             raise ValueError(f"未知或循环引用的显示资源 {name}")
@@ -102,9 +98,48 @@ def _source(mode, header, atlas):
             source = SHADER_FILES[name].read_text(encoding="utf-8-sig")
         return _INCLUDE.sub(lambda m: expand(m[1], stack + (name,)), source)
 
-    return "#define NAV_STYLE " + ("2" if mode == "edge" else "1") + "\n" + expand("overlay.hlsl", ())
+    return expand(entry, ())
+
+
+def _source(mode, header, atlas):
+    generated = {"settings.hlsli": header, "atlas.hlsli": atlas, "widths.hlsli": ""}
+    return "#define NAV_STYLE " + ("2" if mode == "edge" else "1") + "\n" + _expand("overlay.hlsl", generated)
+
+
+def profile_source(style, *, active=None):
+    """Use the shipping renderer for standard layouts, including edited names."""
+    names = styles.validate(style)
+    mode = style["mode"]
+    defaults = styles.defaults(mode)
+    custom = any(style[k] != v for k, v in defaults.items()
+                 if k not in ("locale", "labels", "labelsByLocale", "previousFont", "font", "hidden"))
+    font = "malgun" if style["locale"] == styles.KOREAN else "yahei"
+    if not custom and style["font"] == font:
+        header = "#define NAV_STYLE " + ("2" if mode == "edge" else "1") + "\n"
+        if mode == "feet":
+            header += "#define NAV_PANEL_FEET 1\n"
+        atlas = adaptive.atlas(names, style, mode, active=active)
+        generated = {"atlas.hlsli": f"static const uint WAYPOINT_ID={styles.WAYPOINT};\n" + atlas,
+                     "widths.hlsli": ""}
+        if style["hidden"]:
+            header += "#define NAV_BUILDER 1\n" + settings(style)
+            generated["atlas.hlsli"] = atlas
+        if mode == "edge":
+            generated["widths.hlsli"] = adaptive.edge_sizes(names, style)
+            if style["hidden"] or names != styles.LOCALIZED[styles.DEFAULT_LOCALE]:
+                header += "#define NAV_CUSTOM_WIDTHS 1\n"
+        return header + _expand("resolve.hlsl", generated)
+    atlas = typeface.atlas(names, style, mode, active=active)
+    header = settings(style)
+    if mode == "edge" and typeface.adaptive_text(names, style):
+        header += adaptive.edge_sizes(names, style)
+    return _source(mode, header, atlas)
+
+
+def compile_style(style, *, active=None):
+    return _compile(profile_source(style, active=active))
 
 
 @lru_cache(maxsize=24)
-def _compile(mode, header, atlas):
-    return d3dcompile.compile_resolve(_source(mode, header, atlas))
+def _compile(source):
+    return d3dcompile.compile_resolve(source)

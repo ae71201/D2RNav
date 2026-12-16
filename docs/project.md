@@ -6,7 +6,7 @@
 
 | 使用场景 | 入口 | 结果 |
 | --- | --- | --- |
-| 玩家直接安装 | [发行页](https://github.com/gjy991229/D2RNav/releases/tag/v2.1.0) 的一个 ZIP | 选择国服松岗、英文或韩文。无需 EXE、Python 或开发配置 |
+| 玩家直接安装 | [发行页](https://github.com/gjy991229/D2RNav/releases/tag/v2.2.1) 的一个 ZIP | 选择国服松岗、英文或韩文。无需 EXE、Python 或开发配置 |
 | MOD 作者制作样式 | [developer/D2RNavBuilder.exe](../developer/D2RNavBuilder.exe) | 离线预览并导出完整的自定义 ZIP。作者保留 `.display.json`，给玩家只发 ZIP |
 | 维护区域目标、顺序或计算逻辑 | [config/](../config/README.md) 与 [tools/build.py](../tools/build.py) | 从源码构建，候选包写入 `artifacts/build/` |
 | 维护生成器本身 | [tools/display/](../tools/display/README.md) 与 [build_exe.py](../tools/display/build_exe.py) | 单独更新 `developer/` 下的 EXE、声明和校验值 |
@@ -18,11 +18,11 @@
 | 对照项 | 仓库成品 | 生成器导出的自定义包 |
 | --- | --- | --- |
 | 名称 | 国服松岗，另有英文和韩文发行包 | 生成时选择一套名称，支持国服松岗、长标签、自定义翻译及手动改名 |
-| 边缘版默认范围 | 远处箭头向中心收进 20%，近处菱形保留原投影 | 屏幕中央矩形，1920 × 1080 下默认 856 × 506 像素，可调整位置和范围 |
+| 边缘版默认范围 | 中央投影，1920 × 1080 下为 856 × 506 像素 | 屏幕中央矩形，1920 × 1080 下默认 856 × 506 像素，可调整位置和范围 |
 | 显示着色器 | [正式构建入口](../scripts/wayfinder/render/resolve.hlsl) | [样式构建入口](../tools/display/overlay.hlsl)，导出仅替换 `ps_transparent_resolve.bin` |
 | 校验依据 | 仓库[默认三包校验值](../packages/SHA256SUMS)或发行附件中的九包校验值 | 为每个导出的 ZIP 单独计算 SHA-256 |
 
-两者都不依赖小地图开关，游戏内均不读取样式配置或跟随游戏语言切换。生成器的“恢复默认”只还原生成器预设。恢复仓库成品需重新安装对应的成品 ZIP。
+两者都不依赖小地图开关，游戏内均不读取样式配置或跟随游戏语言切换。在相同构建环境下，生成器恢复默认后导出的 ZIP 与对应的正式包逐字节一致。运行 `python -B -X utf8 tools/display/verify_exe.py` 可复核默认和修改配置。
 
 ### 分开维护与分发
 
@@ -74,7 +74,7 @@ python -B tools/test.py all
 - `release.py` 从源码重建三包，校验后统一替换本地正式文件，失败时回滚。加 `--gpu` 会在替换前逐卡创建 D3D12 管线并执行固定区域和跨幕回放。该命令不安装、不打 Git 标签、不上传。发布前更新 VERSION 和版本记录，检查差异后将源码、三包和清单一起提交。
 - 默认外部缓存是相邻的 `D2rHub/artifacts`，也可通过 `WF_CACHE` 指定。需要 `WayfinderHD13/` 中的 `manifest.json`、`native.ll`、`combined.dxil`、`shader_tool.exe`、`ps_transparent_resolve.bin` 和 `mods/WayfinderHD13/WayfinderHD13.mpq/data/hd/shaders/cs_light_bin_c.bin`。GPU 检查另需 `WayfinderHD13/vs_transparent_resolve.bin`、MSVC x64 与 Windows SDK。这些开发输入不随仓库提供。
 
-## 2.1.0 成品的目标、文字与小站
+## 历史记录 · 2.1.0 成品的目标、文字与小站
 
 详见[自定义导航](../config/README.md)。默认全量构建和正式包使用[基础目标表](../config/targets.json)和[国服松岗](../config/locales/sgCN.json)。[生成器](../scripts/wayfinder/core/navigation.py)保留同名入口和空槽。固定坐标生成逐区域分支，随机目标按 ID 匹配槽位。自定义构建通过 `--targets` 选择可见目标，字 229 的低字节继续存位置余量，第二字节保存隐藏槽掩码。物理出口仍参与过门检测。通过 `--locale` 局部替换标签时，三套绘制着色器按同一份译名生成字形。
 
