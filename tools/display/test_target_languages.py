@@ -81,6 +81,40 @@ class TargetLanguages(unittest.TestCase):
                 w.commit()
                 w.on_apply.assert_called_once_with(self.style | {"hidden": bosses})
 
+    def test_portal_targets_preserve_normal_boss_and_monster_settings(self):
+        for lang, game in (("zh", "zhCN"), ("en", "enUS"), ("ko", "koKR")):
+            with self.subTest(lang=lang):
+                profile = desktop.nw.editor_defaults(game, "Map")
+                profile["renames"] = {"143": "A1"}
+                profile["monsterLabels"] = {game: {"4": "A"}}
+                editor = SimpleNamespace(s=profile, replace=Mock())
+                self.style = desktop.Editor.target_style(editor)
+                focus = Mock()
+                w = self.window(lang, focus)
+                for i in (170, 171, 172):
+                    w.query.set(str(i))
+                    self.root.update()
+                    self.assertEqual(w.shown, [i])
+                    self.assertEqual(w.model.category(i), "quest")
+                    self.assertEqual(w.hint["text"], ui.tr(targets.TARGET_HINTS[i]))
+                    self.assertTrue(w.hint.winfo_ismapped())
+                    if i == 170:
+                        w.name.set("Lilith 1")
+                    elif i == 171:
+                        w._toggle_one()
+                    else:
+                        w.hex.set("#12AB34")
+                w.commit()
+                focus.assert_called_once_with(172)
+                desktop.Editor.accept_targets(editor, w.on_apply.call_args.args[0])
+                updated = editor.replace.call_args.args[0]
+                self.assertEqual(updated["renames"], {"143": "A1", "170": "Lilith 1"})
+                self.assertEqual(updated["targetColors"], {"172": "#12AB34"})
+                self.assertEqual(updated["monsterLabels"], profile["monsterLabels"])
+                self.assertEqual(desktop.nw.effective(updated)["hidden"], [141, 142, 143, 145, 166, 171])
+                without_quests = desktop.nw.effective(updated | {"questTargets": False})
+                self.assertTrue({170, 171, 172}.issubset(without_quests["hidden"]))
+
     def test_preview_selection_is_transient_and_skips_hidden_or_duplicate_samples(self):
         for target, hidden, expected in ((20, False, 20), (20, True, None), (94, False, None)):
             with self.subTest(target=target, hidden=hidden):

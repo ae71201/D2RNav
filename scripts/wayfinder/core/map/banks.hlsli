@@ -78,8 +78,10 @@ void loadRoomRows(){
  lookup[1055]=uint4(0x5a590101u,0x5e5d5c5bu,0x202605fu,0x202u);
  // pieceData (97 words)
  lookup[1056]=uint4(0x0u,0x3u,0x1u,0x2u);
- lookup[1057]=uint4(0x4u,0x6u,0x9c000009u,0x9c000011u);
- lookup[1058]=uint4(0x9c000019u,0x5u,0xc9000021u,0xc9000029u);
+ // Matron's Den presets 151..154 replace object 397 with Lilith (target 170).
+ // The Act I crypt uses warpXY, and the tomb chests have separate entries.
+ lookup[1057]=uint4(0x4u,0x6u,0xaa000009u,0xaa000011u);
+ lookup[1058]=uint4(0xaa000019u,0x5u,0xc9000021u,0xc9000029u);
  lookup[1059]=uint4(0xc9000031u,0xc900003au,0xc8000041u,0xc8000049u);
  lookup[1060]=uint4(0xc8000051u,0x9d000059u,0x9d000061u,0x9d000069u);
  lookup[1061]=uint4(0x9d000071u,0x407au,0x448au,0x4c92u);

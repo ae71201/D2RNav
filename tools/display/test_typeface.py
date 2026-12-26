@@ -35,7 +35,7 @@ class TypefaceTests(unittest.TestCase):
         # The original D2RNavM Compose permutations all have this identical
         # 49,824-byte table. Remove only captions added since that baseline.
         self.assertEqual(names[167:169], ["小站", "迪亚波罗"])
-        added = [163, 167, 168, 169]
+        added = [163, 167, 168, 169, 170, 171, 172]
         for i in added:
             names[i] = ""
         original = packed(typeface.atlas(names, style, "edge"))
@@ -121,7 +121,7 @@ class TypefaceTests(unittest.TestCase):
             table = source.split(f"uint4 {key}[")[1].split("};")[0]
             return re.findall(r"uint4\([^)]+\)", table)
 
-        live = {20, 79, 81, 92, 94, 95, 163, 167, 168, 169}
+        live = {20, 79, 81, 92, 94, 95, 163, 167, 168, 169, 170, 171, 172}
         names = styles.NAMES.copy()
         # Only 站 is unique to 小站. A second new letter would exceed
         # the legacy budget and switch to a different table format.

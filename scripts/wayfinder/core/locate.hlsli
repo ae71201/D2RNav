@@ -134,13 +134,11 @@ void locateAndPublish(){
     bool door=connected(last,area);
     bool home=!townArea(last)&&!transfer&&townArea(area);
     witnessed=returning||home||(!transfer&&(same||door));
-    // When the source survived, check the physical door before building
-    // the destination. After a gap only the resolved arrival can prove it.
     if(transfer){
-     // The camp red portal has no fixed departure or reverse stair.
-     // A load clears published geometry but preserves the checked last
-     // departure. Only accept the resolved Act I farm from that camp.
-     if(last==1u&&area==39u)witnessed=true;
+     // Loading clears the old exits but keeps the verified departure.
+     // Town red portals only need that departure and the resolved bounds.
+     // Ordinary doors still require evidence at one end of the crossing.
+     if(townRedPortal(last,area))witnessed=true;
      else if(door&&validLast)witnessed=witnessed||atExit(last,area,flags,unpack(prev)-unpack(o));
      needExit=!witnessed&&(same||(door&&!validLast));
     }

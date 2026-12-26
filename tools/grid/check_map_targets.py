@@ -126,6 +126,108 @@ def check_map_targets(packets):
     return dict(counts)
 
 
+# Reported Hell seed. Stairs and waypoint come from d2-map, not the shader.
+HALLS = dict(seed=0x73A47C5B, targets={
+    "121-122": (10057, 13210),
+    "122-121": (10193, 13995), "122-123": (10068, 14148),
+    "123-122": (10193, 14895), "123-124": (10258, 15083),
+}, waypoints={"123": (10344, 14834)}, gates={})
+
+
+# World subtiles. The two chest positions are independent d2-map records.
+# Duriel has a known room origin only for the third and fourth objects.
+UBER_ANCHORS = {
+    0x73A47C5B: ((20171, 7800), None,          (20174, 14594)),
+    0x00000000: ((20091, 7600), (20160, 8660), (20140, 14879)),
+    0x56147DA3: ((20261, 7551), (20160, 8660), (20140, 14879)),
+    0xFFFFFFFF: ((20221, 7551), (20160, 8660), (20185, 14640)),
+    0x80000000: ((20091, 7520), None,          (20415, 14589)),
+}
+
+
+def _harrogath(seed):
+    data = room_replay.tables()
+    raw = town(dict(act=5, anchor=(10196, 10046, 228.625),
+                    primary=room_replay.room_tiles(7, seed, "P", data["7P"][1][0]),
+                    guard=room_replay.room_tiles(7, seed, "G", data["7G"][1][0])))
+    return 109, "start", seed, struct.pack("<I", 1) + raw[4:], 1, .016, ()
+
+
+def bin_harrogath_portals():
+    """Use bin_map_targets framing, with no waypoint signal until the last hall."""
+    seed = HALLS["seed"]
+    start = _harrogath(seed)
+
+    def visit(area, phase, point, step=1, dt=.016, sites=()):
+        x, y = point
+        lights = [(2*x+3, 2*y-2, 25)] + [(2*x, 2*y, 304.625+a) for a in sites]
+        return area, phase, seed, frame(2*x+1, 2*y+1, lights), step, dt, ()
+
+    stairs = HALLS["targets"]
+    waypoint = visit(123, "waypoint", HALLS["waypoints"]["123"], 30, .15, (5,))
+    for step, dt in ((1, .016), (2, .016), (30, 0.), (1, 1.1), (750, 4.5)):
+        yield start
+        yield visit(121, "temple", (10058, 13276), step, dt)
+        yield visit(121, "down", stairs["121-122"])
+        yield visit(122, "entry", stairs["122-121"], 30, .15)
+        yield visit(122, "down", stairs["122-123"])
+        yield visit(123, "entry", stairs["123-122"], 30, .15)
+        yield waypoint
+        yield visit(123, "up", stairs["123-122"])
+        yield visit(122, "return", stairs["122-123"], 30, .15)
+        yield visit(122, "up", stairs["122-121"])
+        yield visit(121, "return", stairs["121-122"], 30, .15)
+
+    # No direct links to deeper halls. Conflicting acts must still block a
+    # landing at the coordinates shared by Tristram and Uber Tristram.
+    yield start
+    yield visit(0, "conflict", (25131, 5191), 2, sites=(2, 5))
+    yield visit(0, "outside", (10111, 13276), 2)
+    yield visit(0, "skip", stairs["122-121"], 2)
+    yield visit(0, "skip", stairs["123-122"], 2)
+    yield waypoint
+    yield visit(0, "wrong source", (10058, 13276), 2)
+    # Area 134 reuses a desert waypoint.
+    yield visit(134, "desert beacon", (20178, 8678), 2, sites=(2,))
+
+    # Start in town, enter without any actor or waypoint and keep the same
+    # session across all four portals. Revisit the maze to exercise its cache.
+    for seed in UBER_ANCHORS:
+        start = _harrogath(seed)
+        home = 109, "home", seed, bytes(4) + start[3][4:], 30, .15, ()
+        for step in (1, 2, 750):
+            yield start
+            for area, point in ((133, (20136, 7680)), (134, (20193, 8693)),
+                                (135, (20100, 14550)), (136, (25131, 5191))):
+                yield visit(area, "event", point, step)
+                yield visit(area, "hold", (point[0]+2, point[1]+1))
+                yield home
+            yield visit(133, "revisit", (20136, 7680), step)
+
+
+def check_harrogath_portals(packets):
+    counts = Counter()
+    for (area, phase, seed, _, step, dt, _), n in zip(bin_harrogath_portals(), packets, strict=True):
+        where = area, phase, step, dt
+        assert tuple(n[:3]) == (0x57465331, seed, seed ^ 0xffffffff), where
+        assert n[7] == 0x53454f4b and n[23] == area, (where, n[23])
+        point = UBER_ANCHORS[seed][area-133] if 133 <= area <= 135 else None
+        if point:
+            target = {133: 170, 134: 171, 135: 172}[area]
+            assert n[20] == 0x57460103 and (n[9] & 0xffff00) == 256, where
+            assert tuple(n[36:38]) == (target, 0) and not any(n[29:36]), where
+            assert n[24]+n[28] == point[0] + (point[1] << 16), where
+        elif not area or area >= 133:
+            assert n[20] == (0x57460102 if area else 0x57460101), where
+            assert not (n[9] & 0xff00) and not any(n[28:38]), where
+        elif area == 109:
+            assert n[20] == 0x57460103, where
+        else:
+            _check(HALLS, area, phase, n)
+        counts[phase] += 1
+    return dict(counts)
+
+
 # d2-map seed 4159978806, Tower Cellar 1. Both doors pass the 12-subtile
 # admission check. A tie must still prefer Nightmare without discarding Normal.
 TOWER_ROUTES = (

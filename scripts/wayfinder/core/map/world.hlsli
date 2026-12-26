@@ -800,8 +800,14 @@ uint roomVariant(uint id,uint skip,uint count){
  return roll(r)%count;
 }
 void otherActs(bool observedSite){
- if(!area||area==73||area==108||area>=131)return;
  uint a=area;
+ if(a==134){
+  // The entry room has four counted braziers. Duriel replaces object
+  // 3 + seed % 3 at its room origin. The fifth depends on room activation.
+  if(game%3u!=2u)pin(171,160,160);
+  return;
+ }
+ if(!a||a==73||a==108||a==131||a==132||a==136)return;
  if(a==50||a==51||a==61||a==93||a==102||a==120||a==121)return;
  if(a==74){
   uint k=roomVariant(a,62,4);
@@ -860,11 +866,12 @@ void otherActs(bool observedSite){
   mark(155,k==0?int2(394,205):k==1?int2(205,20):k==2?int2(206,391):int2(20,205));
   return;
  }
- if(a>=125&&a<=127){
+ if((a>=125&&a<=127)||a==135){
+  // The Furnace uses the same four layouts, with Uber Izual at the chest.
   uint2 r=levelRng(a);
   uint2 child=newRoom(r);
   uint k=roll(child)&3;
-  mark(156,k==0?int2(140,459):k==1?int2(174,174):k==2?int2(185,220):int2(415,169));
+  mark(a==135?172:156,k==0?int2(140,459):k==1?int2(174,174):k==2?int2(185,220):int2(415,169));
   return;
  }
  if(a==40){gate(41);return;}

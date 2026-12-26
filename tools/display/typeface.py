@@ -30,9 +30,9 @@ LATIN_FONTS = {
 }
 SIZES = {"edge": (13, 21), "head": (16, 21), "feet": (16, 21)}
 LABEL_COUNT = 173
-# SM5 allows 4,096 uint4s. Edge uses 173 * 18 rows. At 228 glyphs the
-# panel uses 228 * 15 rows, plus at most 346 rows for indices and widths.
-LEGACY_GLYPHS = 228
+# SM5 allows 4,096 uint4s. Edge uses 173 * 18 rows. Keep the three new
+# compact glyphs in the fixed panel atlas (231 * 15 rows plus tables).
+LEGACY_GLYPHS = 231
 MAX_GLYPHS = 320
 MAX_CHARS = 40
 

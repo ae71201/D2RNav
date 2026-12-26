@@ -54,6 +54,8 @@ class TargetEditorTests(unittest.TestCase):
         self.assertEqual(draft.category(168), "quest")
         self.assertEqual(draft.category(163), "quest")
         self.assertEqual(draft.category(169), "quest")
+        for target in (170, 171, 172):
+            self.assertEqual(draft.category(target), "quest")
         self.assertEqual(draft.color(166), editor.s["bossNavColor"])
         Editor.accept_targets(editor, draft.style)
         self.assertEqual(editor.replace.call_args.args[0]["font"], "malgun")
@@ -88,7 +90,10 @@ class TargetEditorTests(unittest.TestCase):
         d = self.draft
         self.assertEqual(d.filter("", 0)[:len(ui.SAMPLES)], list(ui.SAMPLES))
         self.assertEqual(d.filter("", 1), list(ui.SAMPLES))
-        self.assertEqual(len(d.filter("", 0)), 162)
+        self.assertEqual(len(d.filter("", 0)), 165)
+        self.assertEqual(d.filter("莉莉丝", 0), [170])
+        self.assertEqual(d.filter("Uber Duriel", 0), [171])
+        self.assertEqual(d.filter("우버 이주알", 0), [172])
         self.assertEqual(d.filter("荒廢的神殿", 0), [94])
         self.assertEqual(d.filter("forgotten tower", 0), [20])
         self.assertEqual(d.filter("020", 0), [20])

@@ -48,7 +48,7 @@ class LocalTests(unittest.TestCase):
         self.assertIn("Ruined Temple", meta["translationKeys"]["94"])
         self.assertEqual(meta["glyphLimit"], 320)
         self.assertEqual(meta["nameLimit"], 40)
-        self.assertEqual(meta["fixedGlyphLimit"], 228)
+        self.assertEqual(meta["fixedGlyphLimit"], 231)
         self.assertEqual([meta["categories"][i] for i in meta["samples"]],
                          ["boss", "quest", "quest", "waypoint", "normal", "normal"])
         self.assertEqual(meta["frames"]["1920x1080"], [962, 532, 428, 253])

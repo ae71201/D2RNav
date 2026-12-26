@@ -18,9 +18,9 @@ from tools.pixel.release import (
 REFERENCE = {
     "vs_ui_v.bin": "52c46f29d600246738d86ed073f056fbca1750657a83ad27a69361655c331612",
     "ps_global_attenuation_p.bin": "2ac864b8d197d83955dced772bd32528385d55fedc9c53561da21ce034e24a67",
-    "cs_light_bin_c.bin": "950be5c7f3552099a688048619a889969ccb9aa7c3f3df42c0f665c2a277c8e1",
+    "cs_light_bin_c.bin": "06704ab0911111f512ac6adc00dc1f6924505184f2da75fe962411f8f2698573",
     "cs_light_grid_c.bin": "c7953cc2072f7be19ae78ce50b8a6e58c1c4b2fb75d4ce0ad57d195540f03659",
-    "ps_ui_p.bin": "1530c1ca168623b0529d7dba7dd6f60b8e03d30a7f2b807d7268f5e22291e40c",
+    "ps_ui_p.bin": "3a45d25d3a55634e382e06ea0bf4bbfa4dfc00f4c16ee14b4e9148c2e65215f6",
 }
 
 

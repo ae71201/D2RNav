@@ -69,6 +69,12 @@ MESSAGES = {
         "Files {files} · Matches {matches} · Review {review}",
         "파일 {files}개 · 일치 {matches}개 · 확인 필요 {review}개"),
     "仅用于展示首领样式。": ("Preview only. Shows the boss style.", "우두머리 스타일을 보여 주는 예시입니다."),
+    "指向首领出生点，近身怪物名称单独设置。": (
+        "Points to the spawn location. Set nearby monster names separately.",
+        "우두머리의 출현 위치를 안내합니다. 주변 괴물 이름은 따로 설정하세요."),
+    "仅在能确定首领出生于入口房间时指路。": (
+        "Shown only when the boss is certain to spawn in the entrance room.",
+        "입구 방에서 우두머리가 출현하는 것이 확실할 때만 안내합니다."),
     "预览中已抵达，可单独指定颜色。": (
         "Shown as reached in the preview. You can override its color.",
         "미리보기에서 도착한 목표입니다. 색상을 따로 지정할 수 있습니다."),

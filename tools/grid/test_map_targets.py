@@ -19,6 +19,47 @@ def packet(seed, area, *points):
 
 
 class MapTargetTests(unittest.TestCase):
+    def test_harrogath_needs_no_beacon_until_the_waypoint(self):
+        packets = []
+        event = {}
+        for area, phase, seed, raw, step, dt, _ in maps.bin_harrogath_portals():
+            if phase in ("temple", "down", "entry", "event"):
+                # A waypoint marker would hide the very bug this trip tests.
+                self.assertEqual([r for x, y, r in struct.iter_unpack("<3f", raw[20:])], [25])
+            if phase == "temple" and step == 2:
+                interrupted = len(packets)
+                self.assertEqual(dt, .016)
+            points = [(int(k.split("-")[1]), x, y) for k, (x, y) in maps.HALLS["targets"].items()
+                      if k.startswith(f"{area}-")]
+            if area == 123:
+                points.append((167, *maps.HALLS["waypoints"]["123"]))
+            if 133 <= area <= 135:
+                anchor = maps.UBER_ANCHORS[seed][area-133]
+                if anchor:
+                    points.append((170 + area-133, *anchor))
+                if phase == "event":
+                    event[seed, area] = len(packets)
+            n = packet(seed, area, *points)
+            n[7] = 0x53454f4b
+            if not area or (area >= 133 and not points):
+                n[20] = 0x57460102 if area else 0x57460101
+            packets.append(n)
+        counts = maps.check_harrogath_portals(packets)
+        self.assertEqual((counts["temple"], counts["event"], counts["revisit"]), (5, 60, 15))
+        # An old chest ID, a stale arrow on an ambiguous seed or even a
+        # one-subtile error must fail independently of scene recognition.
+        for key, word, value in (((0, 133), 36, 156), ((0, 135), 28, 1),
+                                 ((0x80000000, 134), 36, 171), ((0, 134), 20, 0x57460102)):
+            n = packets[event[key]]
+            previous, n[word] = n[word], value
+            with self.assertRaises(AssertionError):
+                maps.check_harrogath_portals(packets)
+            n[word] = previous
+        # A valid seed without a scene must fail even if the waypoint recovers.
+        packets[interrupted] = next(n for n in packets if not n[23])
+        with self.assertRaises(AssertionError):
+            maps.check_harrogath_portals(packets)
+
     def test_tower_requires_both_ends_to_override_hell(self):
         packets = []
         for _, phase, seed, raw, *_ in maps.bin_tower_transitions():

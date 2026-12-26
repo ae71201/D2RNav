@@ -53,7 +53,10 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual(wire.LABELS[59][:2], bytes([0, 55]))
         self.assertEqual(wire.LABELS[105][:3], bytes([104, 106, 163]))
         self.assertEqual(wire.LABELS[94][:2], bytes([80, 169]))
-        self.assertTrue({163, 169}.isdisjoint(NAMED_BOSSES))
+        for area, target in ((133, 170), (134, 171), (135, 172)):
+            self.assertEqual(wire.LABELS[area], bytes([target]) + bytes(7))
+        self.assertEqual(wire.LABELS[136], bytes(8))
+        self.assertTrue({163, 169, 170, 171, 172}.isdisjoint(NAMED_BOSSES))
 
     def test_filter_preserves_physical_doors(self):
         row = cfg.read_table(cfg.CONFIG / "targets.json")[40]
@@ -66,8 +69,9 @@ class NavigationTests(unittest.TestCase):
     def test_locale_is_partial(self):
         base = cfg.labels()
         self.assertEqual((base[1], base[6], base[94], base[167]), ("萝格营地", "黑色荒地", "残破神殿", "传送点"))
-        self.assertEqual(sum(bool(t) for t in base), 162)
+        self.assertEqual(sum(bool(t) for t in base), 165)
         self.assertEqual((base[163], base[169]), ("衣卒尔", "蓝·依森之书"))
+        self.assertEqual(base[170:173], ["莉莉丝", "超级督瑞尔", "超级衣卒尔"])
         self.assertGreater(len(set("".join(base))), 256)
         self.assertEqual(cfg.labels(self.override({20: "Forgotten Tower"}))[20], "Forgotten Tower")
         translated = cfg.labels(self.override({167: "WP"}))

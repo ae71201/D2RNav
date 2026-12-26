@@ -3,6 +3,11 @@
 bool townArea(uint id){
  return id==1||id==40||id==75||id==103||id==109;
 }
+// These town departures have no fixed stair on either side. Keep the
+// exception directional even though the physical connection is two-way.
+bool townRedPortal(uint from,uint to){
+ return (from==1&&to==39)||(from==109&&(to==121||(to>=133&&to<=136)));
+}
 bool stationArea(uint id){
  uint u=id>>5;
  uint bits=u==0?0x2800007au:u==1?0x2115d09u:u==2?0xbfc00u:u==3?0x86baca0u:2u;
@@ -11,7 +16,7 @@ bool stationArea(uint id){
 bool connected(uint from,uint to){
  uint a=min(from,to),b=max(from,to);
  if(a<40){
-  if(a==1)return b==2||b==39;
+  if(a==1)return b==2||townRedPortal(a,b);
   if(a<=7)return (a<7&&a!=4&&b==a+1)||b==a+(a<=4?6:5)||(a==3&&b==17)||(a==4&&b==38)||
      (a==6&&b==20)||(a==7&&b==26);
   if(a>=9&&a<=12)return b==a+4;
@@ -36,7 +41,7 @@ bool connected(uint from,uint to){
   return (a==87&&b==90)||(a==89&&b==91);
  }
  if(a<=108)return a<108&&b==a+1;
- if(a==109)return b==110||b==121||(b>=133&&b<=136);
+ if(a==109)return b==110||townRedPortal(a,b);
  if(a==111||a==112||a==117)return b==a+1||b==(a==117?127:a+14);
  if(a==113||a==115||a==118)return b==a+1||b==a+2;
  if(a==120)return b==128;
@@ -45,7 +50,6 @@ bool connected(uint from,uint to){
 
 bool atExit(uint from,uint to,uint flags,int2 local){
  if(from==46&&to>=66&&to<=72)return all(abs(local-tombDoor(to))<=12);
- if(from==109&&(to==121||to>=133))return true;
  uint exact=(flags>>8)&~(flags>>16)&255;
  LOOP while(exact){
   uint i=firstbitlow(exact);exact&=exact-1;

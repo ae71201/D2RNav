@@ -68,6 +68,11 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual({str(i) for row in parsed["rows"] for i in row["ids"]}, mapping.keys())
         self.assertFalse(any(row["conflict"] for row in parsed["rows"]))
 
+    def test_portal_names_preserve_the_uber_prefix(self):
+        data = read(*[{"Key": key, "enUS": key} for key in ("Lilith", "Duriel", "izual")])
+        self.assertEqual([row["ids"] for row in data["rows"]], [[170], [163]])
+        self.assertEqual(styles.LOCALIZED["enUS"][171:173], ["Uber Duriel", "Uber Izual"])
+
     def test_duplicate_values_merge_and_conflict(self):
         entry = {"Key": "Waypoint", "enUS": "WP", "zhCN": "  "}
         second = {"Key": "Waypoint", "zhCN": "小站"}

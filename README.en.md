@@ -6,9 +6,9 @@ Navigation and monster markers for Diablo II: Resurrected on Windows, HD graphic
 
 Normal, Nightmare and Hell share one solver. When several layouts fit the landing, the solver favors Hell. In the Tower it also checks which stair you left on the previous floor. Until the difficulty is clear, Normal and Nightmare may show the wrong exit or use Hell immunity colors for regular monsters. [Offline route checks](docs/destinations.md)
 
-## [Version 4.3.0](VERSION) · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
+## [Version 4.3.1](VERSION) · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
 
-New directions lead to Izual’s spawn point, Lam Esen’s Tome, two red portals in Act V and the stairs back from the Throne of Destruction. This release improves new game detection, Tower stair selection and Act III jungle routes. The editor now offers Chinese, English and Korean menus and 13 preview resolutions.
+Entering Nihlathak’s Temple through the red portal in Harrogath could leave you without directions until you reached the Halls of Pain waypoint. This release fixes that issue and adds spawn markers for the three bosses behind the first set of Pandemonium Event portals.
 
 All 12 packages and the editor use camera positioning and recover map seeds in all five acts. They preserve the original player definitions and select a monster source according to the active lighting path. The game UI draws both navigation and monster markers. Immunities can change during combat.
 
@@ -18,10 +18,10 @@ Choose **one ZIP** by navigation mode and language. Each includes monster marker
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| Full | [zhCN · Full](packages/D2RNav-4.3.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.3.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.3.0-koKR-Full.zip) |
-| Map | [zhCN · Map](packages/D2RNav-4.3.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.3.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.3.0-koKR-Map.zip) |
-| Head | [zhCN · Head](packages/D2RNav-4.3.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.3.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.3.0-koKR-Head.zip) |
-| Feet | [zhCN · Feet](packages/D2RNav-4.3.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.3.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.3.0-koKR-Feet.zip) |
+| Full | [zhCN · Full](packages/D2RNav-4.3.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.3.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.3.1-koKR-Full.zip) |
+| Map | [zhCN · Map](packages/D2RNav-4.3.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.3.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.3.1-koKR-Map.zip) |
+| Head | [zhCN · Head](packages/D2RNav-4.3.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.3.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.3.1-koKR-Head.zip) |
+| Feet | [zhCN · Feet](packages/D2RNav-4.3.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.3.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.3.1-koKR-Feet.zip) |
 
 ## Installation
 
@@ -39,7 +39,9 @@ Re-export custom packages with the new builder. Only **Map** includes the origin
 
 The editor and all four standard modes use 80% scale for navigation labels, arrows and monster markers. Monster positions retain the original map projection.
 
-Standard packages show directions to the Summoner, Nihlathak, Radament, Izual and Lam Esen’s Tome. Izual and the Summoner are marked at their spawn points. They hide navigation arrows and labels only for Blood Raven, the Countess, Andariel, the Cow King and Mephisto. Area entrances and live monster markers remain visible. The editor uses the same settings on first launch and reset. You can enable named boss directions manually. The six Uber bosses have no preset navigation targets.
+Standard packages show directions to the Summoner, Nihlathak, Radament, Izual and Lam Esen’s Tome. Izual and the Summoner are marked at their spawn points. They hide navigation arrows and labels only for Blood Raven, the Countess, Andariel, the Cow King and Mephisto. Area entrances and live monster markers remain visible. The editor uses the same settings on first launch and reset. You can enable named boss directions manually.
+
+Navigation points to the spawn locations of Lilith and Uber Izual. A marker for Uber Duriel appears only when the map seed confirms he spawns in the entrance room. Nearby monster markers still track live positions. In the editor, open **Targets** and select **Quest** to rename, recolor or hide each of these directions independently.
 
 Pixel1024 uses the original automap icons. The standard preset shows a red dot only for errors. Monster markers follow automap visibility. Arrows show direction and cannot route around walls. Navigation may take time to acquire a position after loading.
 

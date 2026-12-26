@@ -9,6 +9,7 @@ import unittest
 from unittest.mock import patch
 from zipfile import ZipFile
 
+from scripts.wayfinder.core.captions import labels
 from tools.pixel import link, profiles, release
 
 
@@ -181,6 +182,37 @@ class PixelRelease(unittest.TestCase):
                             op[j+1] = 1
                 self.assertEqual(body, original)
 
+    def test_portal_captions(self):
+        expected = {
+            "zhCN": ["莉莉丝", "超级督瑞尔", "超级衣卒尔"],
+            "enUS": ["Lilith", "Uber Duriel", "Uber Izual"],
+            "koKR": ["릴리트", "우버 두리엘", "우버 이주알"],
+        }
+        for lang, titles in expected.items():
+            with self.subTest(lang=lang):
+                locale = release.ROOT / "tools/display/locales" / (lang + ".json")
+                names = labels(None if lang == "zhCN" else locale)
+                self.assertEqual(names[170:173], titles)
+                folder = profiles.ASSETS / lang
+                table = json.loads(profiles.read(folder / "layout.json"))["tableBytes"]
+                font = (folder / "labels.bin").read_bytes()
+                hd = (folder / "double.bin").read_bytes()
+                runs = [int(n) for n in re.findall(r"(\d+)u", profiles.read(
+                    folder / "labels.hlsli").split("labelRuns[")[1])]
+                widths = [int(n) for n in re.findall(r"(\d+)u", profiles.read(
+                    folder / "widths.hlsli").split("};")[0])]
+                # The atlas assigns glyphs in order of first visible use.
+                alphabet = list(dict.fromkeys("".join(names).replace(" ", "")))
+                for i in range(170, 173):
+                    self.assertEqual(widths[i], (15 << 8) | (6 + ((runs[i] >> 15) + 1) // 2))
+                    pos, count = (runs[i] & 2047) * 16, (runs[i] >> 11 & 15) * 4
+                    letters = [v & 511 for v in struct.unpack_from(f"<{count}I", font[:table], pos)
+                               if v != 0xffffffff]
+                    self.assertEqual("".join(alphabet[v] for v in letters), names[i].replace(" ", ""))
+                    for v in letters:
+                        self.assertTrue(any(font[table+v*132:table+(v+1)*132]))
+                        self.assertTrue(any(hd[v*528:(v+1)*528]))
+
     def test_ko_map_lossless(self):
         folder = profiles.ASSETS / "koKR"
         table = json.loads(profiles.read(folder / "layout.json"))["tableBytes"]
@@ -189,7 +221,7 @@ class PixelRelease(unittest.TestCase):
         letters = [a & 511 for a, in struct.iter_unpack("<I", starts) if a != 0xffffffff]
         count = max(letters) + 1
         packed, width, height = profiles.compact_ink(blob[table:], count, 22, 24)
-        self.assertEqual((count, width, height), (214, 19, 20))
+        self.assertEqual((count, width, height), (216, 19, 20))
         new = unpack(packed)
         restored = bytearray(len(blob[table:]) * 4)
         for tile in range(count):

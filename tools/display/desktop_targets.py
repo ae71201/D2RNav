@@ -16,7 +16,14 @@ from tools.display import advanced
 from tools.display.editor_i18n import error_text, tr
 
 SAMPLES = (81, 167, 166, 92, 94)
-ARRIVED = {94}
+SPAWN_HINT = "指向首领出生点，近身怪物名称单独设置。"
+TARGET_HINTS = {
+    94: "预览中已抵达，可单独指定颜色。",
+    styles.DEMO_BOSS: "仅用于展示首领样式。",
+    170: SPAWN_HINT,
+    171: "仅在能确定首领出生于入口房间时指路。",
+    172: SPAWN_HINT,
+}
 IDS = tuple(dict.fromkeys((*SAMPLES, *(i for i, v in enumerate(styles.NAMES) if v))))
 KINDS = {"quest": "任务", "boss": "首领", "normal": "普通目标", "waypoint": "小站"}
 VIEWS = ("全部目标", "预览示例", "已隐藏", "已修改", "翻译匹配", "需手动核对")
@@ -591,9 +598,6 @@ class TargetWindow(tk.Toplevel):
             self.name.set(m.name(i))
             self._color(m.color(i))
             self.hidden.set(i in m.style["hidden"])
-            hint = ("仅用于展示首领样式。" if i == styles.DEMO_BOSS else
-                    "预览中已抵达，可单独指定颜色。" if i in ARRIVED else
-                    "名称留空后使用默认名称。")
             info = m.matches.get(i)
             if info:
                 self.hint.pack_forget()
@@ -607,6 +611,7 @@ class TargetWindow(tk.Toplevel):
                 self.source_box.pack(fill="x", pady=(8, 0))
             else:
                 self.source_box.pack_forget()
+                hint = TARGET_HINTS.get(i, "名称留空后使用默认名称。")
                 self.hint.configure(text=tr(hint))
                 self.hint.pack(fill="x", pady=7)
         finally:

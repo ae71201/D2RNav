@@ -103,7 +103,7 @@ class HiddenTests(unittest.TestCase):
                     self.assertIsNone(ImageChops.difference(expected, image).getbbox())
 
     def test_all_hidden_at_atlas_limit(self):
-        # 228 glyphs, every colour overridden, with outline and shadow. The
+        # Full compact atlas, every colour overridden, with outline and shadow. The
         # bitset must fit alongside the largest existing immediate buffer.
         for mode in styles.MODES:
             full = dict(profiles(mode))["full"]

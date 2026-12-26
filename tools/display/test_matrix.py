@@ -43,7 +43,7 @@ def profiles(mode):
     yield "visibility", dict(base, hideTown=not base["hideTown"], hideArrived=True, estimate="solid")
     # Simultaneous maximum atlas, all per-ID overrides, both text effects,
     # maximum stroke and scaling must still fit the FXC immediate buffer.
-    labels = caption_set(228)
+    labels = caption_set(typeface.LEGACY_GLYPHS)
     colors = {k: f"#{int(k)*123457 & 0xffffff:06X}" for k in labels}
     full = dict(maximum, labels=labels, colors=colors, hideArrived=True, hideTown=True,
                 corners="square", arrowShape="chevron", markerShape="circle",

@@ -37,7 +37,7 @@ class LocaleTests(unittest.TestCase):
         self.assertEqual(set(meta["locales"]), set(EXPECTED))
         self.assertEqual(meta["locales"], styles.LOCALIZED)
         targets = {str(i) for i, name in enumerate(styles.NAMES) if name}
-        self.assertEqual(len(targets), 162)
+        self.assertEqual(len(targets), 165)
         for lang, expected in EXPECTED.items():
             with self.subTest(lang=lang):
                 table = styles.strict_json(styles.LOCALE_FILES[lang].read_bytes())

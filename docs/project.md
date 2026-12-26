@@ -1,4 +1,4 @@
-# D2RNav 4.3.0 · 构建与验证
+# D2RNav 4.3.1 · 构建与验证
 
 [安装](../README.md) · [自定义工具](../developer/README.md) · [中文 Full 基线](../tools/bin_full/README.md) · [历史 Grid 回放](../tools/grid/README.md)
 
@@ -18,12 +18,12 @@ python -B -m unittest tools.display.test_editor_workflow tools.display.test_targ
 python -B -m unittest tools.display.test_monster_labels tools.display.test_advanced tools.display.test_file_plan tools.display.test_settings_canvas tools.display.test_desktop_targets tools.display.test_adaptive_atlas
 & (uv python find 3.12) -B -m tools.pixel.release --jobs 3
 & (uv python find 3.12) -B -m tools.pixel.verify
-python -B tools/display/build_exe.py --output artifacts/v4.3.0/developer
-python -B -m tools.grid.check_builder --exe artifacts/v4.3.0/developer/D2RNavBuilder.exe --packages artifacts/v4.3.0/pixel/packages --out artifacts/v4.3.0/developer/validation-4.3.0.json --seed 95039
+python -B tools/display/build_exe.py --output artifacts/v4.3.1/developer
+python -B -m tools.grid.check_builder --exe artifacts/v4.3.1/developer/D2RNavBuilder.exe --packages artifacts/v4.3.1/pixel/packages --out artifacts/v4.3.1/developer/validation-extended.json --seed 95039
 ```
 
 1. [bundle](../tools/grid/bundle.py) 从固定输入生成 `artifacts/grid/studio/render.zip`。保留整合和纯导航两套 BIN、Grid、全局衰减以及 UI 模板。直接重建时无需提取旧发行包。
-2. [Pixel1024](../tools/pixel/README.md) 独立生成三语言四模式 ZIP。`tools.pixel.verify` 核对每个文件、布局、计算和图形着色器，输出在 `artifacts/v4.3.0/pixel/packages`。编辑器只内置模板、资源和计算程序，导出时编译像素着色器。
+2. [Pixel1024](../tools/pixel/README.md) 独立生成三语言四模式 ZIP。`tools.pixel.verify` 核对每个文件、布局、计算和图形着色器，输出在 `artifacts/v4.3.1/pixel/packages`。编辑器只内置模板、资源和计算程序，导出时编译像素着色器。
 3. [check_builder](../tools/grid/check_builder.py) 在隔离目录运行 EXE。标准预设逐项对照独立 ZIP，自定义配置与相同 JSON 的源码导出逐项对照，覆盖三语言自定义怪物名称、颜色、边框和词缀缩放。目录哈希使用排序后的相对路径、零字节和逐文件 SHA-256 原始摘要，忽略 ZIP 压缩参数及时间戳。
 4. 正式发布时，校验通过后将候选目录下的 12 个 ZIP、manifest.json、SHA256SUMS 一起替换到 `packages`。将 EXE、它的独立 SHA256SUMS 和验证 JSON 放入 `developer`。同时将已验证的简中 Map 五个着色器指纹从 [verify.py](../tools/pixel/verify.py) 的 `REFERENCE` 同步至 [test_packages.py](../tools/bin_full/test_packages.py) 的 `COMMITTED_MAP`。调整 Map 内容时，同步核对该测试的文件清单、图集校验值及编辑器报告计数。运行 `python -B -m unittest tools.bin_full.test_packages` 复查仓库中的实际文件。此项只需要 Python 标准库。开发时单独更新候选基线，保持已发布包及其校验值不变。
 
@@ -33,7 +33,8 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.3.0/developer/D2RNavBui
 
 [Pixel1024](../tools/pixel/README.md) 通过原版玩家图标进行地图绘制。配套的顶点程序与像素程序必须同时使用。地图模式将字体压入着色器常量，其他模式使用 HUD 双密度字库。
 
-- 三语言四模式标准包和编辑器标准预设共用 [NAMED_BOSSES](../scripts/wayfinder/core/captions.py)。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航箭头与标签。召唤者（154）、尼拉塞克（155）、罗达门特（157）、衣卒尔（163）和蓝·依森之书（169）归入任务目标，默认指路。区域入口、小站和实时怪物标记独立控制。红门区域 133–136 的基础导航表为空。
+- 三语言四模式标准包和编辑器标准预设共用 [NAMED_BOSSES](../scripts/wayfinder/core/captions.py)。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航箭头与标签。召唤者（154）、尼拉塞克（155）、罗达门特（157）、衣卒尔（163）和蓝·依森之书（169）归入任务目标，默认指路。区域入口、小站和实时怪物标记独立控制。
+- [第五幕红门](destinations.md#第五幕红门首领)的莉莉丝（170）、超级督瑞尔（171）和超级衣卒尔（172）也归入任务目标。超级督瑞尔仅在能确定出生于入口房间时指路。136 区保持无目标。
 - 编辑器首次启动、重置和空 JSON 导出均使用简中 Full 标准预设。复现标准 ZIP 时，在对应语言和模式中加入 `"contentScale": 80, "statusDetails": false, "namedBosses": false`，等效的单项隐藏列表为 `[141, 142, 143, 145, 166]`。修改默认名单后须同步重建十二包和编辑器，复查标准预设的导出结果。
 
 - 导航由 BIN 计算。低、中、高 VFX 通常走 Grid 怪物表，极高通常走 BIN。导航段与怪物段独立传输，UI 使用 T44 或 T48 中相应的有效结果。
@@ -47,9 +48,11 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.3.0/developer/D2RNavBui
 
 ## 离线验证边界
 
-4.3.0 在 RTX 3070 和 UHD 770 上各通过 91 项 D3D12 管线创建检查，覆盖 12 个包的 84 个 UI 排列、三语言的 6 个 BIN/Grid 计算程序和 1 个全局衰减程序。复查时安装 VS 2022 Community 的 x64 C++ 工具，另备原版 `vs_fullscreen_v.bin`，运行 `python -B -m tools.pixel.verify --gpu`。这一步只创建管线。
+[4.3.1 编辑器报告](../developer/validation-4.3.1.json)包含 24 组已完成的比对。编辑器首次启动、重置和空 JSON 使用相同配置。从窗口保存的 12 个标准预设经 EXE 导出并按正式流程打包后，目录与 ZIP 的 SHA-256 均与对应标准包一致。另有 12 组随机配置，EXE 与源码按相同 JSON 导出的文件路径及逐文件 SHA-256 均一致。上方 `check_builder` 的 56 组扩展检查未全部跑完，单独保留复建命令。
 
-简中 Map 包的 BIN 另在两张卡上各回放 2,094 帧。[地图目标和楼梯](../tools/grid/check_map_targets.py)及共用入口共 424 帧，高塔首帧偏移和入口重合分别为 1,245 帧与 425 帧。重合检查复用前一组 57 个种子中的 17 个。两张卡的导航目标、坐标和难度掩码一致。三语言四模式共核对 1,887 个文件，包含键鼠与手柄 HUD 布局。Map 使用原生地图绘制，不含 HUD 布局。
+4.3.1 在 RTX 3070 和 UHD 770 上各通过 91 项 D3D12 管线创建检查，覆盖 12 个包的 84 个 UI 排列、三语言的 6 个 BIN/Grid 计算程序和 1 个全局衰减程序。复查时安装 VS 2022 Community 的 x64 C++ 工具，另备原版 `vs_fullscreen_v.bin`，运行 `python -B -m tools.pixel.verify --gpu`。这一步只创建管线。
+
+4.3.0 简中 Map 包的 BIN 另在两张卡上各回放 2,094 帧。[地图目标和楼梯](../tools/grid/check_map_targets.py)及共用入口共 424 帧，高塔首帧偏移和入口重合分别为 1,245 帧与 425 帧。重合检查复用前一组 57 个种子中的 17 个。两张卡的导航目标、坐标和难度掩码一致。三语言四模式共核对 1,887 个文件，包含键鼠与手柄 HUD 布局。Map 使用原生地图绘制，不含 HUD 布局。
 
 4.0.0 使用本地 D3D12 回放器加载简中成品 BIN，两张显卡各通过 788 帧。包括[读图与牛场往返、路线缓存](../tools/grid/check_seed_recovery.py) 560 和 72 帧，以及[小站落点、共用入口、缓存冲突](../tools/grid/check_destinations.py) 98、18 和 40 帧。校验内容是构造输入下的导航数据及缓存。另对照原版 HUD，12 个包均通过键鼠和手柄布局检查。
 

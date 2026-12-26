@@ -26,9 +26,9 @@ GRID = resources.SHADERS + "cs_light_grid_c.bin"
 COMMITTED_MAP = {
     "vs_ui_v.bin": "52c46f29d600246738d86ed073f056fbca1750657a83ad27a69361655c331612",
     "ps_global_attenuation_p.bin": "2ac864b8d197d83955dced772bd32528385d55fedc9c53561da21ce034e24a67",
-    "cs_light_bin_c.bin": "950be5c7f3552099a688048619a889969ccb9aa7c3f3df42c0f665c2a277c8e1",
+    "cs_light_bin_c.bin": "06704ab0911111f512ac6adc00dc1f6924505184f2da75fe962411f8f2698573",
     "cs_light_grid_c.bin": "c7953cc2072f7be19ae78ce50b8a6e58c1c4b2fb75d4ce0ad57d195540f03659",
-    "ps_ui_p.bin": "1530c1ca168623b0529d7dba7dd6f60b8e03d30a7f2b807d7268f5e22291e40c",
+    "ps_ui_p.bin": "3a45d25d3a55634e382e06ea0bf4bbfa4dfc00f4c16ee14b4e9148c2e65215f6",
 }
 COMMITTED_ICONS = {
     "data/hd/global/ui/automap/units.sprite": "ffd3c7fca44c8324ff7f6988fb015954a60cd1ad2b1bd81f69d2a3aed64866ad",
@@ -154,13 +154,56 @@ class PackageTests(unittest.TestCase):
                 first += count
 
 
+    def check_desktop_parity(self, report, digest):
+        # The 4.3.1 archive pairs a saved desktop preset and a randomized
+        # source export for each language and mode, including ZIP digests.
+        self.assertIs(report["initialResetAndEmptyEqual"], True)
+        self.assertIs(type(report["seed"]), int)
+        packages = {(p["language"], p["mode"]): p for p in self.entries}
+        expected = [f"{kind}-{lang}-{mode}" for lang, mode in packages for kind in ("default", "random")]
+        self.assertCountEqual([row["case"] for row in report["checks"]], expected)
+        for row in report["checks"]:
+            with self.subTest(case=row["case"]):
+                kind, lang, mode = row["case"].split("-")
+                item = packages[lang, mode]
+                profile = row["profile"]
+                self.assertEqual((profile["language"], profile["mode"]), (lang, mode))
+                self.assertEqual(row["builder"], digest)
+                self.assertTrue(profile["navigation"] and profile["questTargets"])
+                files = 155 if mode == "Map" else 158
+                if kind == "default":
+                    self.assertTrue(profile["monsters"])
+                    self.assertFalse(profile["namedBosses"] or profile["statusDetails"])
+                    self.assertEqual(profile["hidden"], [])
+                    self.assertEqual((profile["contentScale"], profile["mapScale"]), (80, 100))
+                    self.assertEqual(row["exeTree"], item["tree"])
+                    self.assertEqual(row["standardTree"], item["tree"])
+                    self.assertEqual(row["repackedZip"], item["sha256"])
+                    self.assertEqual(row["standardZip"], item["sha256"])
+                else:
+                    self.assertRegex(row["sourceTree"], r"^[0-9a-f]{64}$")
+                    self.assertEqual(row["exeTree"], row["sourceTree"])
+                    self.assertNotEqual(row["exeTree"], item["tree"])
+                    # One portal target each was hidden, renamed and recolored.
+                    portals = {170, 171, 172}
+                    edits = [portals.intersection(map(int, profile[k]))
+                             for k in ("hidden", "renames", "targetColors")]
+                    self.assertTrue(all(len(group) == 1 for group in edits))
+                    self.assertEqual(set().union(*edits), portals)
+                    if not profile["monsters"]:
+                        files = 133 if mode == "Map" else 136
+                self.assertEqual(row["files"], files)
+
     def test_editor_report(self):
         exe = EDITOR / "D2RNavBuilder.exe"
         digest = sha256(exe.read_bytes()).hexdigest()
         report = json.loads((EDITOR / f"validation-{VERSION}.json").read_bytes())
-        self.assertEqual(report["exe"], digest)
         self.assertEqual((EDITOR / "SHA256SUMS").read_text("ascii").strip(), digest + "  " + exe.name)
         checks = report["checks"]
+        if VERSION == "4.3.1" and isinstance(checks, list):
+            self.check_desktop_parity(report, digest)
+            return
+        self.assertEqual(report["exe"], digest)
         expected = {item["file"] for item in self.entries}
         expected.update(("Full", "custom-navigation", "filtered", "Pulse", "Crown", "legacy-map"))
         expected.update(("all-hidden", "only-positions", "positions-lightning", "only-bosses-map",

@@ -148,6 +148,20 @@ class DestinationTests(unittest.TestCase):
                 index = (warps[710+i//5] >> (6*(i % 5))) & 63
                 self.assertEqual(warps[672+index], 0, preset)
 
+    def test_lilith_presets_do_not_relabel_tomb_chests(self):
+        data = words("banks", "loadRoomRows")
+        by_target = {156: {}, 170: {}}
+        for preset in range(272*4):
+            piece = (data[988*4+preset//4] >> (8*(preset % 4))) & 255
+            desc = data[1056*4+piece]
+            tag = desc >> 24
+            if tag in by_target:
+                xy = data[1081*4+((desc >> 3) & 127)]
+                by_target[tag][preset] = (xy & 65535, xy >> 16)
+        self.assertEqual(by_target[170], {151: (21, 11), 152: (20, 11),
+                                          153: (11, 20), 154: (11, 20)})
+        self.assertEqual(set(by_target[156]), {472, 473, 474, 475})
+
     def test_variable_warps(self):
         # All targets with multiple files outside Act I. 336 is fixed
         # to file 0 by the sewer rule. Recheck buildMaze if this grows.

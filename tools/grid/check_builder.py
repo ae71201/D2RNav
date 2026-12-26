@@ -34,7 +34,7 @@ def hashes(root):
 
 
 def check_files(folder, settings, reference):
-    s = renderer.effective(renderer.settings(settings))
+    s = renderer.effective(renderer.editor_settings(settings))
     files = {p.relative_to(folder).as_posix() for p in folder.rglob("*") if p.is_file()}
     planned = renderer.planned_files(settings)
     assert files == planned, files ^ planned
@@ -157,14 +157,16 @@ def verify(seed=None, *, exe=EXE, packages=OUT, out=REPORT):
                                 eliteDots=True, dangerNames=False)
     for name in ("Pulse", "Crown"):
         profiles[name] = renderer.monster_profile({"mode": "Map"}, name)
-    for mode in renderer.MODES:
+    for index, mode in enumerate(renderer.MODES):
         custom = {k: rng.randint(*limits) for k, limits in renderer.RANGES.items()}
+        # Rotate the three portal targets through independent edits.
+        hidden, renamed, tinted = (170 + (index + offset) % 3 for offset in range(3))
         custom.update(
             mode=mode,
             language=rng.choice(list(renderer.LANGS)),
-            hidden=rng.sample(range(1, 80), 3),
-            targetColors={"81": f"#{rng.randrange(1 << 24):06x}"},
-            renames={"81": "Upper City"},
+            hidden=[*rng.sample(range(1, 80), 3), hidden],
+            targetColors={"81": f"#{rng.randrange(1 << 24):06x}", str(tinted): "#1289CC"},
+            renames={"81": "Upper City", str(renamed): "Portal"},
             labelsByLocale={"compact": {"81": "Upper"}},
             **{key: rng.randrange(1 << len(bits)) for key, bits in renderer.FILTERS.items()},
             **{
@@ -244,9 +246,10 @@ def verify(seed=None, *, exe=EXE, packages=OUT, out=REPORT):
             actual = renderer.digest(folder)
             # Standard profiles have an independently built, byte-verified Pixel ZIP.
             # Custom profiles use a fresh source export with the identical JSON.
-            if name.startswith("editor-standard-"):
+            standard = name == "Full" or name.startswith("editor-standard-")
+            if standard:
                 expected = next(item["tree"] for item in entries if item["language"] == "zhCN"
-                                and item["mode"] == settings["mode"])
+                                and item["mode"] == settings.get("mode", "Full"))
             elif name in trees:
                 expected = trees[name]
             else:
@@ -257,7 +260,7 @@ def verify(seed=None, *, exe=EXE, packages=OUT, out=REPORT):
                 _, canonical = renderer.export(baseline, dest / "baseline")
                 if expected != canonical:
                     raise RuntimeError(f"{name}: profile differs from canonical export")
-            if name.startswith("editor-standard-") and actual != expected:
+            if standard and actual != expected:
                 raise RuntimeError(f"{name}: editor preset differs from Pixel ZIP")
             if name in trees and actual != expected:
                 with zipfile.ZipFile(packages / name) as z:

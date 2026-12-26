@@ -8,9 +8,9 @@
 
 **交流反馈 QQ 群 1070676143** · [版本记录](docs/CHANGELOG.md) · [GitHub 发布页](https://github.com/gjy991229/D2RNav/releases) · [Gitee 国内下载](https://gitee.com/garyi7e/D2RNav/releases)
 
-## [4.3.0](VERSION) · 三语言四模式
+## [4.3.1](VERSION) · 三语言四模式
 
-新增衣卒尔出生点、蓝·依森之书、第五幕两处红门和王座返回楼梯的指路。改进换局识别、高塔下楼和第三幕丛林通路判断。编辑器支持中、英、韩界面和 13 档分辨率预览。
+修复从哈洛加斯红门进入尼拉塞克的神殿后，直到靠近苦痛大厅传送点才恢复导航的问题。第五幕红门新增莉莉丝和超级衣卒尔的出生点导航。超级督瑞尔仅在能确定出生于入口房间时指路。
 
 十二个标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。升级时请完整替换旧版模组目录，自定义包请用新版编辑器重新导出。
 
@@ -20,10 +20,10 @@
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| 全屏 | [zhCN · Full](packages/D2RNav-4.3.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.3.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.3.0-koKR-Full.zip) |
-| 小地图 | [zhCN · Map](packages/D2RNav-4.3.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.3.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.3.0-koKR-Map.zip) |
-| 头顶 | [zhCN · Head](packages/D2RNav-4.3.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.3.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.3.0-koKR-Head.zip) |
-| 脚下 | [zhCN · Feet](packages/D2RNav-4.3.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.3.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.3.0-koKR-Feet.zip) |
+| 全屏 | [zhCN · Full](packages/D2RNav-4.3.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.3.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.3.1-koKR-Full.zip) |
+| 小地图 | [zhCN · Map](packages/D2RNav-4.3.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.3.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.3.1-koKR-Map.zip) |
+| 头顶 | [zhCN · Head](packages/D2RNav-4.3.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.3.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.3.1-koKR-Head.zip) |
+| 脚下 | [zhCN · Feet](packages/D2RNav-4.3.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.3.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.3.1-koKR-Feet.zip) |
 
 ## 安装与切换
 
@@ -41,7 +41,8 @@
 - **小地图**跟随原生地图位置与范围。中央、左上、右上三种位置均对导航标签和标记做了防抖处理。关图时导航和怪物标记一起隐藏。
 - **头顶、脚下**将方向与名称集中到人物附近。箭头指向目标，遇到墙壁仍需自行绕行。
 - 四种标准包的导航标签、箭头和怪物标记均按编辑器原尺寸的 80% 绘制，怪物投影比例保持 100%。
-- 标准包为召唤者、尼拉塞克、罗达门特、衣卒尔和蓝·依森之书指路。衣卒尔和召唤者标记出生点，不跟踪移动和击杀。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航箭头与标签，保留区域入口与实时怪物标记。编辑器首次启动和重置时与标准包一致，可手动开启具名首领导航。红门六首领没有预设导航点。
+- 标准包为召唤者、尼拉塞克、罗达门特、衣卒尔和蓝·依森之书指路。衣卒尔和召唤者标记出生点，不跟踪移动和击杀。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航箭头与标签，保留区域入口与实时怪物标记。编辑器首次启动和重置时与标准包一致，可手动开启具名首领导航。
+- [第五幕红门首领](docs/destinations.md#第五幕红门首领)的导航指向出生点，靠近后由怪物标记显示实时位置。可在编辑器「目标管理 → 任务」中单独改名、改色或隐藏这三个导航目标。
 - 四种模式的小地图怪物标记随地图显示，包括位置、王冠、首领和词缀。绑定恶魔交给游戏原生显示。词缀和免疫均为空时不显示“无｜无”及其底板，保留皇冠和有效的光环名称。
 - 简中默认用单字标出 21 类特殊怪物。「冥」「鬼」「月」带红色缠绕框。[编辑器](developer/README.md)支持改名、调整显隐和配色，也可以关闭全部怪物显示，单独导出导航。
 - 牛场默认隐藏“牛”字。确认品质的牛王显示金角红标和有效词缀，普通随从显示圆点。步行或传送离开时，浅紫色空心圈标出普通牛最后出现的位置。离开地图显示范围后仍保留记录，折返后由实时观察刷新，读图或换区后清空。空心圈无法确认牛是否仍在原处或存活。
