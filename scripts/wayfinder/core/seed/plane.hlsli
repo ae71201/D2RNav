@@ -20,10 +20,16 @@ uint2 negateWide(uint2 a){return uint2(0u-a.x,~a.y+uint(a.x==0));}
 uint2 projected(uint2 slope,uint inputWord,uint fraction){
     uint2 p=fullProduct(slope.x,inputWord);
     uint2 q=uint2(p.y+uint(p.x+fraction<p.x),0);
+#ifdef WF_PIXEL_MAP
+    uint2 bias=fullProduct(slope.y,inputWord);
+    bias.y-=(slope.y>>31)*inputWord;
+    return wideAdd(q,bias);
+#else
     if(!slope.y)return q;
     if(slope.y==1)return wideAdd(q,uint2(inputWord,0));
     uint2 delta=negateWide(uint2(inputWord,0));
     return wideAdd(q,slope.y==0xffffffffu?delta:wideAdd(delta,delta));
+#endif
 }
 
 struct Plane {

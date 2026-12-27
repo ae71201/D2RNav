@@ -17,6 +17,7 @@ ASSETS = HERE / "about"
 NOTICES = (Path(sys._MEIPASS) / "renderer" if getattr(sys, "frozen", False)
            else HERE.parents[1] / "developer") / "NOTICE.txt"
 QQ_GROUP = "1070676143"
+AUTHOR_EMAIL = "gjyi7e@gmail.com"
 REPOSITORY = "https://github.com/gjy991229/D2RNav"
 LINKS = {
     "GitHub": REPOSITORY,
@@ -66,12 +67,11 @@ class AboutDialog(tk.Toplevel):
             button(links, tr(title) + "  ↗", lambda address=url: self.visit(address),
                    padx=6).grid(row=0, column=i, sticky="ew", padx=(0 if not i else 6, 0))
 
-        group = frame(body, BG)
-        group.pack(fill="x", pady=(14, 10))
-        label(group, "交流反馈 QQ 群", MUTE, 13).pack(side="left", padx=(14, 10), pady=16)
-        label(group, QQ_GROUP, FG, 16, True).pack(side="left")
-        self.copy_button = button(group, "复制", self.copy, pady=4)
-        self.copy_button.pack(side="right", padx=10)
+        contacts = frame(body, BG)
+        contacts.pack(fill="x", pady=(14, 10))
+        contacts.columnconfigure(1, weight=1)
+        self.copy_button = self._contact(contacts, 0, "交流反馈 QQ 群", QQ_GROUP)
+        self.email_button = self._contact(contacts, 1, "作者邮箱", AUTHOR_EMAIL)
         self.names = sponsor_names()
         actions = frame(body)
         actions.pack(fill="x")
@@ -102,10 +102,19 @@ class AboutDialog(tk.Toplevel):
         y = parent.winfo_rooty() + (parent.winfo_height() - h)//2
         self.geometry(f"{w}x{h}+{x}+{y}")
 
-    def copy(self):
-        self.clipboard_clear()
-        self.clipboard_append(QQ_GROUP)
-        self.copy_button.configure(text=tr("已复制"), fg="#87d6b6")
+    def _contact(self, parent, row, title, value):
+        def copy():
+            self.clipboard_clear()
+            self.clipboard_append(value)
+            for item in (self.copy_button, self.email_button):
+                item.configure(text=tr("复制"), fg=FG)
+            action.configure(text=tr("已复制"), fg="#87d6b6")
+
+        label(parent, title, MUTE).grid(row=row, column=0, sticky="w", padx=(14, 10))
+        label(parent, value, FG, 15, True).grid(row=row, column=1, sticky="w")
+        action = button(parent, "复制", copy, pady=4)
+        action.grid(row=row, column=2, padx=10, pady=6)
+        return action
 
     def visit(self, url):
         try:

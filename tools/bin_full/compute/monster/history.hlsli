@@ -18,6 +18,11 @@ uint viewSize(){
 uint priorWord(uint i){
  return MONSTER_PRIOR(i);
 }
+// Pixel stages a compact header. Indexed records remain demand-loaded.
+// The other producers use their original reader for both.
+#ifndef MONSTER_IDENTITY_CACHED
+#define MONSTER_PAYLOAD(i) priorWord(i)
+#endif
 // Only the producer uses the high 11 meta bits. The UI reads tag and
 // affixes from the low 21 bits. Use a separate key for unknown colours:
 // no invented class, no association between encoded tag 0 and a random hue.
@@ -70,16 +75,20 @@ void restoreAffixes(uint lane,uint n,float2 player){
   uint time=priorWord(6u);
   float now=asfloat(env[2].w),then=asfloat(time);
   uint prevFlags=priorWord(80u);
+#ifdef MONSTER_IDENTITY_CACHED
+  if(and(and(gap==1u,then>0.f),and(now>=then,and(now<131072.f,now-then<.125f)))&&
+#else
   if(gap==1u&&then>0.f&&now>=then&&now<131072.f&&now-then<.125f&&
+#endif
      priorWord(3u)==session()&&priorWord(111u)==M_PACKET_VERSION&&priorWord(104u)==viewSize()&&
      (prevFlags&~15u)==(sourceFlag?0x50334df0u:0x50334d60u)&&
      priorWord(81u)<=2048u&&priorWord(109u)<=1024u){
    uint ms=uint(round(now*1000.f))-uint(round(then*1000.f));
    uint2 hero=uint2(priorWord(4u),priorWord(5u));
-   uint uv=priorWord(16u+lane)&0x0fffffffu;
+   uint uv=MONSTER_PAYLOAD(16u+lane)&0x0fffffffu;
    name=(uv>>24u)&7u;
-   meta=priorWord(48u+lane);
-   uint record=(priorWord(88u+(lane>>1u))>>((lane&1u)*16u))&65535u;
+   meta=MONSTER_PAYLOAD(48u+lane);
+   uint record=(MONSTER_PAYLOAD(88u+(lane>>1u))>>((lane&1u)*16u))&65535u;
    uint flags=record&255u;
    // On a quantized/stalled clock the two channels must both be live.
    // A zero time step can never refresh a borrowed value.
@@ -89,7 +98,7 @@ void restoreAffixes(uint lane,uint n,float2 player){
    cells[160u+lane]=meta;
    cells[192u+lane]=asuint(last.x);
    cells[224u+lane]=asuint(last.y);
-   if((flags&127u)&&(priorWord(112u+lane)>>30u)==3u&&
+   if((flags&127u)&&(MONSTER_PAYLOAD(112u+lane)>>30u)==3u&&
       record==seal(uv,meta,flags,hero,frame,time)&&all(abs(asfloat(hero)-player)<=16.f)){
     uint colour=(meta>>21u)&1023u;
     target=uniqueRoot(last,(meta>>14u)&127u,n,colour!=0u);
@@ -145,8 +154,12 @@ void qualifyPair(uint j,uint k,float2 xy,float2 player){
  uint ordinary=raw&0x403fc000u;
  arena[j]=ordinary;
  if((raw>>28u&3u)!=3u||(raw&0x80000000u))return;
+#ifdef MONSTER_IDENTITY_CACHED
+ if(arena[2048u+j]&0x8000u)return;
+#else
  uint tag=(lightKind(lights[k+1u],k)&255u)-1u;
  if(tag>=ACTORS)return;
+#endif
  uint slot;InterlockedAdd(cells[511u],1u,slot);
  if(slot>=16u)return;
  uint name=(ACCESSORY(j>>3u)>>((j&7u)*4u))&7u;
@@ -160,12 +173,16 @@ void qualifyPair(uint j,uint k,float2 xy,float2 player){
    float then=asfloat(priorWord(6u)),now=asfloat(env[2].w);
    uint dt=uint(round(now*1000.f))-uint(round(then*1000.f));
    float2 hero=asfloat(uint2(priorWord(4u),priorWord(5u)));
+#ifdef MONSTER_IDENTITY_CACHED
+   if(and(and(then>0.f,now>then),and(dt-1u<124u,all(abs(hero-player)<=16.f)))){
+#else
    if(then>0.f&&now>then&&dt>0u&&dt<125u&&all(abs(hero-player)<=16.f)){
+#endif
      uint hits=0u,first=0u;
      [loop]for(uint t=0u;t<count;t++){
-       uint before=priorWord(857u+t*2u);
+       uint before=MONSTER_PAYLOAD(857u+t*2u);
        if(((signature^before)&0x011ff03fu)!=0u)continue;
-       uint pos=priorWord(856u+t*2u);
+       uint pos=MONSTER_PAYLOAD(856u+t*2u);
        float2 d=.25f*float2(pos&4095u,(pos>>12u)&4095u)-float2(448,256);
        float2 gap=hero+float2(d.y+.5f*d.x,d.y-.5f*d.x)/1.6f-worldXZ(lights[k].xyz);
        if(dot(gap,gap)>2.25f||!all(isfinite(gap)))continue;
@@ -197,3 +214,6 @@ void saveAffixes(uint slot,uint2 uv,float2 player){
  uint record=seal(pos,meta,flags,asuint(player),env[49].z,env[2].w);
  InterlockedOr(RESULT(232u+(slot>>1u)),record<<((slot&1u)*16u));
 }
+#ifndef MONSTER_IDENTITY_CACHED
+#undef MONSTER_PAYLOAD
+#endif

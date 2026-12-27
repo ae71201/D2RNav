@@ -20,8 +20,12 @@ float2 cowPosition(uint e){
 }
 // Only the cheap per-frame visibility masks fold. An alias can cause
 // an extra lookup but cannot move an entry or select the wrong bucket.
+#ifdef BIN_PRODUCER
+uint2 cowCoverage(float2 xy){
+#else
 uint2 cowCoverage(uint e,float2 player){
  float2 xy=screenDelta(cowPosition(e)-(player-cowBase));
+#endif
  float2 size=float2(896,512),q=xy+.5*size;
  // Match the original clamped border throughout the live caption margin.
  q-=sign(xy)*clamp(abs(xy)-.5*size,0.,float2(8,84));
@@ -79,7 +83,11 @@ uint cowCandidate(uint e,float2 before,float2 hero,uint n){
   p=before+float2(d.y+.5f*d.x,d.y-.5f*d.x)/1.6f;
  }
  uint2 q=uint2(round(p*16.f));
+#ifdef BIN_PRODUCER
+ if(or(any(p<0.f),any(q>=12800u)))return 0u;
+#else
  if(any(p<0.f)||any(q>=12800u))return 0u;
+#endif
  p=float2(q)/16.f;
  // Only observations that are still in the live marker window can
  // replace a record. A clipped lamp can linger after leaving the map.
@@ -93,8 +101,13 @@ uint cowCandidate(uint e,float2 before,float2 hero,uint n){
   }
   if(cowOverlap(p,n))return 0u;
   float2 lo=80.f*floor(p/80.f)-80.f,hi=lo+240.f;
+#ifdef BIN_PRODUCER
+  bool inside=and(all(hero>=lo),all(hero<hi));
+  bool crossing=and(inside,or(any(before<lo),any(before>=hi)));
+#else
   bool inside=all(hero>=lo)&&all(hero<hi);
   bool crossing=inside&&(any(before<lo)||any(before>=hi));
+#endif
   bool jump=any(abs(hero-before)>=32.f);
   // Do not use movement as permission to save. It only delays treating
   // an incomplete stream as a refreshed room immediately after a jump.
@@ -104,8 +117,12 @@ uint cowCandidate(uint e,float2 before,float2 hero,uint n){
   bool observed=(COW_OCC(cell>>5u)&(1u<<(cell&31u)))!=0u;
   if(observed)return 0u;
   if(!leaving){
+#ifdef BIN_PRODUCER
+   if(old?and(!jump,crossing):inside)return 0u;
+#else
    if(!old&&(inside||observed))return 0u;
    if(old&&!jump&&(crossing||observed))return 0u;
+#endif
   }
  }
  if(old){
@@ -129,7 +146,11 @@ void cowPrepare(uint lane,uint n,float2 player){
   // Validate the producer and the data itself. View size and local
   // light-list flags can change without changing the navigation area.
   if(cowHeader(header)&&count<=1024u&&count==priorWord(0u)&&
+#ifdef BIN_PRODUCER
+     priorWord(87u)==tick-1u&&
+#else
      (priorWord(0u)>368u||count<=368u)&&priorWord(87u)==tick-1u&&
+#endif
      priorWord(111u)==M_PACKET_VERSION&&priorWord(3u)==session()&&
      priorWord(1u)<=32u&&cowStorageFits(oldHero)&&priorWord(85u)==
      cowSeal(tick-1u,priorWord(6u),asuint(oldHero),first,count,priorWord(84u)^depart)){
@@ -158,7 +179,11 @@ void cowPrepare(uint lane,uint n,float2 player){
  GroupMemoryBarrierWithGroupSync();
  uint h=lane<8u?cowHash(COW_STAMP(lane&7u),1024u+lane):0u;
  [loop]for(uint i=lane;i<COW_PREVIOUS;i+=128u){
+#ifdef BIN_PRODUCER
+  uint e=payloadWord(i>=368u&&(priorWord(82u)&cowMapIndex)?896u+i-368u:376u+i);
+#else
   uint e=priorWord(i>=368u&&(priorWord(82u)&cowMapIndex)?896u+i-368u:376u+i);
+#endif
   h^=cowHash(e,i);
   arena[i<544u?3456u+i:512u+(i-544u)]=cowCandidate(e,oldHero-cowBase,player-cowBase,n);
  }
@@ -202,8 +227,12 @@ void cowAppend(uint lane,float2 player){
   if(slot>=room)continue;
   uint dest=nreg+slot;
   arena[dest<512u?4576u+dest:1024u+dest-512u]=e;
+#ifdef BIN_PRODUCER
+  uint2 v=cowCoverage(screenDelta(cowPosition(e)-(player-cowBase)));
+#else
   uint2 v=cowCoverage(e,player);
   coverDot(.25f*float2(v)-float2(448,256));
+#endif
   InterlockedAdd(TILE_HEAD((v.y>>7u)*28u+(v.x>>7u)),1u);
  }
  GroupMemoryBarrierWithGroupSync();
@@ -227,7 +256,11 @@ void cowCommit(float2 player){
   h^=cowHash(stamp,1024u+k);
  }
  RESULT(144+84)=h;
+#ifdef BIN_PRODUCER
+  RESULT(144+895)=COW_DEPART;
+#else
  if(!COW_HERE&&!COW_TOTAL)COW_DEPART=0u;
  RESULT(144+895)=COW_DEPART;
+#endif
  RESULT(144+85)=cowSeal(env[49].z,env[2].w,asuint(player),RESULT(144+83),count,h^COW_DEPART);
 }

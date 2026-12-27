@@ -3,7 +3,11 @@
 void snowWaypoint(bool observedSite){
  bool tall=span.y>span.x;
  if(any(span!=(tall?int2(320,800):int2(800,320))))return;
+#ifdef WF_PIXEL_MAP
+ bool sideGate=(area==112&&any(rect(111).zw!=span));
+#else
  bool sideGate=area==112&&any(rect(111).zw!=span);
+#endif
  uint walls=1u|(1u<<9);
  int2 portalCell=0;
  uint2 r=levelRng(area);
@@ -28,7 +32,7 @@ void snowWaypoint(bool observedSite){
    if(!pass){
     uint strip=1+(k>>1);
     // Leave one clear strip to either side and protect the side exit.
-    if((sideGate&&strip>=7)||(walls&(7u<<(strip-1))))continue;
+    if(WF_EITHER((WF_BOTH(sideGate,strip>=7)),(walls&(7u<<(strip-1)))))continue;
     walls|=1u<<strip;
     roll(r); // All eight wall variants have the same footprint.
     continue;
@@ -38,7 +42,7 @@ void snowWaypoint(bool observedSite){
    int2 p=1+int2(k%width,k/width);
    int2 q=tall?p:p.yx; // (across, along)
    int extra=pass==1?1:0;
-   if(q.x<2||q.x+extra>5)continue;
+   if(WF_EITHER(q.x<2,q.x+extra>5))continue;
    if(walls&((1u<<(q.y>>1))|(1u<<((q.y+extra)>>1))))continue;
    if(pass==1){
     portalCell=p;
@@ -50,7 +54,7 @@ void snowWaypoint(bool observedSite){
    markWaypoint(p*40+19);
    return;
   }
-  if(!pass&&tall){LOOP for(uint j=0;j<78;j+=stepOnce)roll(r);}
-  if(pass==1&&!portalCell.x)return;
+  if(WF_BOTH(!pass,tall)){LOOP for(uint j=0;j<78;j+=stepOnce)roll(r);}
+  if(WF_BOTH(pass==1,!portalCell.x))return;
  }
 }

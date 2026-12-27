@@ -297,7 +297,7 @@ class Editor:
         compass(title).pack(side="left", padx=(0, 10))
         label(title, "D2RNav", FG, 21, True).pack(side="left")
         label(title, f"  {VERSION.read_text('ascii').strip()}  ", GOLD, 11).pack(side="left", padx=8)
-        label(top, "界面语言", MUTE, 12).pack(side="left", padx=(4, 8))
+        label(top, "language", MUTE, 12).pack(side="left", padx=(4, 8))
         self.interface = ttk.Combobox(top, state="readonly", font=(FONT, -13),
                                       width=10, values=list(ui.LANGUAGES.values()))
         self.interface.current(list(ui.LANGUAGES).index(ui.language()))

@@ -14,7 +14,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from scripts.wayfinder.core import build as core
 from scripts.wayfinder.core.shad import replace_permutation
-from tools.bin_full.compute import lighting
+from tools.bin_full.compute import lighting, portable
 
 NATIVE = {
     "bin": "af43467c729c6e0bb7910c9fe5c8c3df204b75c999da63f1e9c69b270a64d23c",
@@ -81,6 +81,8 @@ def navigation():
     def expand(text):
         def include(match):
             name = match[1]
+            if name == "widths.hlsli":
+                return portable.caption_hlsl((nav / name).read_text(encoding="utf-8"))
             if name == "nav_targets.hlsli":
                 return core.targets()
             if name == "seed/tables.hlsli":
@@ -182,6 +184,7 @@ def compile_stage(stage, stock, native, sdk, assembler, work, *, nav_only=False)
     if stage == "grid":
         lighting.require(final.count("call void @dx.op.textureStore.f32(") == 4, "Grid store count")
     else:
+        lighting.validate_captions(final)
         lighting.require(not re.search(r"cbufferLoadLegacy.*i32 %", final), "Dynamic CB address")
     shared = shared_bytes(final)
     lighting.require(0 < shared <= 32768, f"Bad shared-memory footprint: {shared}")

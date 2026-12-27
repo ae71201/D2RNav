@@ -54,16 +54,35 @@ uint p3T44(uint sid,uint i){
  }
  return v;
 }
-// Fixed-coordinate reads run on full-screen paths. Keep them parallel.
+// Decode a word in six adjacent pairs. Keep the row and phase outside the loop.
 uint p3FastWord(uint sid,uint i){
+#if !MAP_MODE && !PANEL_MODE
+ // The full-screen HUD reads the width and target positions frequently.
+ // Keep navigation loads independent here to avoid serializing each pixel.
+ if(sid==2u){
+  uint start=9568u+i*32u/3u,skip=i*32u%3u;
+  uint v=p3Raw(start)>>skip;
+  [unroll]for(uint k=1u;k<11u;k++)v|=p3Raw(start+k)<<(3u*k-skip);
+  if(skip==2u)v|=p3Raw(start+11u)<<31u;
+  return v;
+ }
+#endif
  bool ext=sid==1u&&i>=896u;
  if(ext)i-=896u;
- uint start=(ext?12672u:(sid==1u?0u:9568u))+i*32u/3u;
- uint skip=i*32u%3u;
- uint v=p3Raw(start)>>skip;
- [unroll]for(uint k=1u;k<11u;k++)v|=p3Raw(start+k)<<(3u*k-skip);
- if(skip==2u)v|=p3Raw(start+11u)<<31u;
- return v;
+ // Each group of three words occupies exactly 32 three-bit symbols.
+ // Start at the preceding even column (0, 10 or 20). The 12-symbol
+ // window always fits in the same pair of rows, including word 2.
+ uint j=(ext?12672u:(sid==1u?0u:9568u))+2u*((i*16u)/3u);
+ uint shift=(i*32u)%6u;
+ uint2 xy=uint2(32u+(j&255u),14u+2u*(j>>8u));
+ uint value=0u;
+ [loop]for(uint k=0u;k<12u;k+=2u){
+  int3 at=int3(xy+uint2(k,0),0);
+  uint chunk=f32tof16(p3Field.Load(at,int2(0,0)).x)&7u;
+  chunk|=(f32tof16(p3Field.Load(at,int2(1,1)).x)&7u)<<3u;
+  value|=k==0u?chunk>>shift:chunk<<((3u*k-shift)&31u);
+ }
+ return value;
 }
 uint p3B(uint i){return p3FastWord(1u,i);}
 uint wordAt(uint n){return p3FastWord(2u,n-216u);}
@@ -220,6 +239,7 @@ bool p4GridOnly(){return env[85].w!=0u&&env[86].w!=0u;}
 // The validated navigation packet is the only scene authority. Both
 // routes already enforce the UI one-tick limit. Date the observation
 // against N's entry frame even if Grid and N straddle a presentation.
+static uint markerStamp;
 uint confirmedCowRun(out uint stamp){
  uint now=env[49].z;
  stamp=0u;
@@ -228,25 +248,30 @@ uint confirmedCowRun(out uint stamp){
  if(n.state!=0u||(n.mode&~1u)!=0x57460102u||p3FastWord(2u,23u)!=39u)return 0u;
  uint flags=p3FastWord(2u,9u);
  uint run=((flags>>25u)<<16u)|(p3FastWord(2u,13u)>>16u);
- stamp=gridWord(87u);
+ stamp=markerStamp;
  uint elapsed=stamp-(n.stamp-run);
  return elapsed<=0x800000u?elapsed:0u;
 }
 #endif
 
 #if DRAW_MONSTERS
-uint chooseMarkers(uint now,bool haveField,out P3Stream b,out P3Stream g){
+uint chooseMarkers(uint now,bool haveField,bool possibleBin,out P3Stream b,out P3Stream g){
  g=p3Volume(now);
  b=p3Empty();
- [branch]if(g.state==0u&&g.stamp!=now&&haveField&&!p4GridOnly()){
-    [branch]if(p3Raw(928u)==(now&7u))b=p3Packet(1u,now);
+ bool request=false;
+ [branch]if(haveField){
+    [branch]if(g.state==0u){
+      [branch]if(g.stamp!=now&&!p4GridOnly())request=p3Raw(928u)==(now&7u);
+    }else request=possibleBin;
  }
+ [branch]if(request)b=p3Packet(1u,now);
  uint route=p3Pick(b,g);
  p3UseGrid=(route==2u);
  return route;
 }
-bool possibleMarker(float2 px){
- bool hasBin=p3Header(0u)==1u && p3Visible(px);
+bool possibleMarker(float2 px,out bool possibleBin){
+ bool hasBin=p3Header(0u)==1u && (p3Raw(1184u)&6u)==2u && p3Visible(px);
+ possibleBin=hasBin;
  uint3 dim;volume.GetDimensions(dim.x,dim.y,dim.z);
  [branch]if(all(dim==uint3(32,8,32))){
     uint2 gc=coverageCell(px,(p3Piece(247u)&32u)!=0u);

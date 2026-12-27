@@ -11,10 +11,14 @@ uint2 routePoint(uint p){return uint2((p>>8)&4095u,p>>20);}
 bool recallRoute(uint key,bool observedSite){
  [unroll]for(uint k=0;k<8;k+=4){
   uint header=routeMemo[k],a=routeMemo[k+1],b=routeMemo[k+2];
+#ifdef WF_PIXEL_MAP
+  if(((header&255u)!=area||routeMemo[k+3]!=routeHash(key,header,a,b)))continue;
+#else
   if((header&255u)!=area||routeMemo[k+3]!=routeHash(key,header,a,b))continue;
+#endif
   // A landing with a real beacon can cache just the exits. On a later
   // approach by foot, require a prediction before accepting those exits.
-  if(!(header>>8)&&!observedSite&&stationArea(area))continue;
+  if(WF_BOTH(WF_BOTH(!(header>>8),!observedSite),stationArea(area)))continue;
   // A new landing can contradict an earlier inference. Check both
   // cached stairs and the predicted waypoint before replaying any pin.
   if(adaptiveInfo){
@@ -33,7 +37,7 @@ bool recallRoute(uint key,bool observedSite){
 }
 void rememberRoute(uint key,uint first){
  // Only complete encodings fit. Leave longer lists on the original path.
- if(pending-first>2u||waypointEstimate||(!waypoint&&pending==first))return;
+ if(WF_EITHER(WF_EITHER(pending-first>2u,waypointEstimate),(WF_BOTH(!waypoint,pending==first))))return;
  uint header=area;
  if(waypoint){
   uint2 wp=unpack(waypoint-1u);
@@ -45,7 +49,7 @@ void rememberRoute(uint key,uint first){
   if(first+i>=pending)break;
   uint k=(first+i)*3u;
   uint id=cells[k],x=cells[k+1],y=cells[k+2];
-  if(!id||id>255u||x>4095u||y>4095u)return;
+  if(WF_EITHER(WF_EITHER(!id,id>255u),WF_EITHER(x>4095u,y>4095u)))return;
   targets[i]=id|(x<<8)|(y<<20);
  }
  [unroll]for(uint j=0;j<4;j++)routeMemo[4+j]=routeMemo[j];

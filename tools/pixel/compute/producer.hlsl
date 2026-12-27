@@ -72,81 +72,11 @@ void prepareMasks(uint lane){
  }
  GroupMemoryBarrierWithGroupSync();
 }
-[numthreads(8,4,BIN_WORKERS/32)]
-void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
-    prepareMasks(lane);
-    nativePass();
-    // All accepted groups fence before reusing cells for solver scratch.
-    // Only the groups that read back their own tiles need a UAV fence.
-#ifdef NAV_ONLY
-    // Specialize the whole dispatch to N. Keep its tile ownership and packet
-    // layout unchanged, including the mirror read by global attenuation.
-    if (group.x!=1u || group.y!=0u || group.z!=0u) return;
-    const uint sid=2u;
-#else
-    if (group.x>=2u || group.y!=0u || group.z!=0u) return;
-    // No monster pulse or history traffic on the Grid-only path. Uniform
-    // across group 0, after the native pass. GA applies the same skip.
-    [branch]if(group.x==0u && env[85].w!=0u && env[86].w!=0u)return;
-    uint sid=group.x+1u;
-#endif
-    uint tick=env[49].z;
-    uint nc, nb, nd, stride, rows;
-    counts.GetDimensions(nc,stride);
-    bins.GetDimensions(nb,stride);
-    depthBounds.GetDimensions(nd,stride);
-    lights.GetDimensions(rows);
-    uint width=layout[0].x, height=layout[0].y, pitch=layout[1].y;
-    if (width<16u || height<2u || pitch<16u || height>65535u || width>65535u || pitch>65535u) return;
-    uint span=width*height;
-    if (span>min(nc,nb)/2u || pitch+16u>min(nd,span)) return;
-    // A route can remain valid in an unlit room. With no front actors
-    // there is no BIN monster work, but the N group still owns its cache.
-    uint ax=layout[2].x,af=layout[2].y,az=layout[2].z,ab=layout[3].x;
-    if(rows==0u || rows>65536u || ax>9362u || af>21845u || az>16384u || ab>16384u ||
-       pitch!=width || pitch+16u>span) return;
-    uint head=7u*ax, origin=head+3u*af+4u*az;
-    if(origin+4u*ab>rows)return;
-    bool world=sceneCamera();
-    if(!world&&(sid!=2u||env[52].w!=0u))return;
-#ifndef NAV_ONLY
-    if(sid==1u && af+ab==0u &&
-       !(monster::cowEnabled()&&monster::cowStorageFits(2.f*cameraPlayer(cam[12].xyz,cam[11].xyz))))return;
-#endif
-
-    AllMemoryBarrierWithGroupSync();
+// Both owners still reach the original release fences. Call with a
+// literal owner at each uniform group exit so that constants fold away.
+void publishTiles(uint sid,uint lane,uint span,uint pitch,uint tick){
     uint size=sid==1u?896u:289u,blocks=sid==1u?15u:5u;
     uint slots=blocks+uint(sid==2u),checkPos=sid==1u?249u:243u;
-    if(lane<slots)tileUsed[lane]=used(counts[slot(sid,lane,span,pitch)]);
-    // Piggyback on the tile availability barrier before reading N history.
-    if(!lane&&sid==2u)beginSession(pitch,tick,world);
-    if(!lane){priorOk=1u;extraOK=uint(sid==1u&&height>=4u&&mayUseFarmStorage());extraPrior=extraOK;}
-    GroupMemoryBarrierWithGroupSync();
-    [branch]if(sid==2u){
-        if(!world||skipHistory==SKIP_WORLD)return;
-        p3ReadN(lane,span,pitch,tick);
-        nav::solve(lane);
-    }else{
-        // Secondary tiles in the same 8 by 4 owner, rows 2 and 3.
-        if(height>=4u&&lane<11u&&mayUseFarmStorage()){
-           uint k=16u+lane;
-           uint t=slot(1u,k,span,pitch);
-           if(used(counts[t])>192u){InterlockedAnd(extraOK,0u);InterlockedAnd(extraPrior,0u);}
-           else if(bins[t].words[252]!=token(1u,k)||bins[t].words[253]!=tick-1u||
-              bins[t].words[254]!=pitch||used(bins[t].words[255])>192u)InterlockedAnd(extraPrior,0u);
-        }
-        // Guard all inputs used by history. Never read through an occupied tile.
-        if(lane<15u && !p3PriorTile(1u,min(lane,14u),span,pitch,tick))InterlockedAnd(priorOk,0u);
-        GroupMemoryBarrierWithGroupSync();
-        if(!lane && priorOk){
-            if(p3Prior(87u)!=tick-1u || p3Prior(111u)!=M_PACKET_VERSION ||
-                (p3Prior(80u)&0xfffffff0u)!=0x50334d60u)priorOk=0u;
-        }
-        GroupMemoryBarrierWithGroupSync();
-        // Keep the same 128 workers as Grid. Extra lanes must reach every
-        // barrier, but their start index is past even the largest light list.
-        monster::solve(lane<128u?lane:65536u);
-    }
     AllMemoryBarrierWithGroupSync();
     bool publishWide=sid==1u&&extraOK&&monster::arena[2560u]>368u&&(monster::arena[2642u]&65536u);
     if(publishWide){
@@ -247,4 +177,83 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
     if(publishWide&&lane<11u)bins[slot(1u,16u+lane,span,pitch)].words[252]=token(1u,16u+lane);
     if(lane<slots && tileUsed[min(lane,14u)]<=192u)
         bins[slot(sid,lane,span,pitch)].words[252]=token(sid,lane);
+}
+
+[numthreads(8,4,BIN_WORKERS/32)]
+void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
+    prepareMasks(lane);
+    nativePass();
+    // All accepted groups fence before reusing cells for solver scratch.
+    // Only the groups that read back their own tiles need a UAV fence.
+#ifdef NAV_ONLY
+    // Specialize the whole dispatch to N. Keep its tile ownership and packet
+    // layout unchanged, including the mirror read by global attenuation.
+    if (group.x!=1u || group.y!=0u || group.z!=0u) return;
+    const uint sid=2u;
+#else
+    if (group.x>=2u || group.y!=0u || group.z!=0u) return;
+    // No monster pulse or history traffic on the Grid-only path. Uniform
+    // across group 0, after the native pass. GA applies the same skip.
+    [branch]if(group.x==0u && env[85].w!=0u && env[86].w!=0u)return;
+    uint sid=group.x+1u;
+#endif
+    uint tick=env[49].z;
+    uint nc, nb, nd, stride, rows;
+    counts.GetDimensions(nc,stride);
+    bins.GetDimensions(nb,stride);
+    depthBounds.GetDimensions(nd,stride);
+    lights.GetDimensions(rows);
+    uint width=layout[0].x, height=layout[0].y, pitch=layout[1].y;
+    if (width<16u || height<2u || pitch<16u || height>65535u || width>65535u || pitch>65535u) return;
+    uint span=width*height;
+    if (span>min(nc,nb)/2u || pitch+16u>min(nd,span)) return;
+    // A route can remain valid in an unlit room. With no front actors
+    // there is no BIN monster work, but the N group still owns its cache.
+    uint ax=layout[2].x,af=layout[2].y,az=layout[2].z,ab=layout[3].x;
+    if(rows==0u || rows>65536u || ax>9362u || af>21845u || az>16384u || ab>16384u ||
+       pitch!=width || pitch+16u>span) return;
+    uint head=7u*ax, origin=head+3u*af+4u*az;
+    if(origin+4u*ab>rows)return;
+    bool world=sceneCamera();
+    if(!world&&(sid!=2u||env[52].w!=0u))return;
+#ifndef NAV_ONLY
+    if(sid==1u && af+ab==0u &&
+       !(monster::cowEnabled()&&monster::cowStorageFits(2.f*cameraPlayer(cam[12].xyz,cam[11].xyz))))return;
+#endif
+
+    AllMemoryBarrierWithGroupSync();
+    uint size=sid==1u?896u:289u,blocks=sid==1u?15u:5u;
+    uint slots=blocks+uint(sid==2u),checkPos=sid==1u?249u:243u;
+    if(lane<slots)tileUsed[lane]=used(counts[slot(sid,lane,span,pitch)]);
+    // Piggyback on the tile availability barrier before reading N history.
+    if(!lane&&sid==2u)beginSession(pitch,tick,world);
+    if(!lane){priorOk=1u;extraOK=uint(sid==1u&&height>=4u&&mayUseFarmStorage());extraPrior=extraOK;}
+    GroupMemoryBarrierWithGroupSync();
+    [branch]if(sid==2u){
+        if(!world||skipHistory==SKIP_WORLD)return;
+        p3ReadN(lane,span,pitch,tick);
+        nav::solve(lane);
+        publishTiles(2u,lane,span,pitch,tick);
+    }else{
+        // Secondary tiles in the same 8 by 4 owner, rows 2 and 3.
+        if(height>=4u&&lane<11u&&mayUseFarmStorage()){
+           uint k=16u+lane;
+           uint t=slot(1u,k,span,pitch);
+           if(used(counts[t])>192u){InterlockedAnd(extraOK,0u);InterlockedAnd(extraPrior,0u);}
+           else if(bins[t].words[252]!=token(1u,k)||bins[t].words[253]!=tick-1u||
+              bins[t].words[254]!=pitch||used(bins[t].words[255])>192u)InterlockedAnd(extraPrior,0u);
+        }
+        // Guard all inputs used by history. Never read through an occupied tile.
+        if(lane<15u && !p3PriorTile(1u,min(lane,14u),span,pitch,tick))InterlockedAnd(priorOk,0u);
+        GroupMemoryBarrierWithGroupSync();
+        if(!lane && priorOk){
+            if(p3Prior(87u)!=tick-1u || p3Prior(111u)!=M_PACKET_VERSION ||
+                (p3Prior(80u)&0xfffffff0u)!=0x50334d60u)priorOk=0u;
+        }
+        GroupMemoryBarrierWithGroupSync();
+        // Keep the same 128 workers as Grid. Extra lanes must reach every
+        // barrier, but their start index is past even the largest light list.
+        monster::solve(lane<128u?lane:65536u);
+        publishTiles(1u,lane,span,pitch,tick);
+    }
 }

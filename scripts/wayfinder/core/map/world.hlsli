@@ -3,7 +3,15 @@ static uint boss,staff,roomType;
 // Bits 25..31 index the variable-length sequence of room families.
 // The high byte of each piece descriptor is its destination rule.
 
+#ifdef WF_PIXEL_MAP
+uint pieceInfo(uint i){
+ uint row=fetch(3952u+i/24u),bit=1u<<(i%24u);
+ if(!(row&bit))return 0u;
+ return fetch(3998u+(row>>24)+countbits(row&(bit-1u)));
+}
+#else
 uint pieceInfo(uint i){return get_pieceData((get_pieceTable(i>>2)>>(8u*(i&3)))&255u);}
+#endif
 uint getOffset(uint i,uint j){return get_coordinates(((pieceInfo(i)&0xffffff)>>(3+7*(j&3)))&127);}
 
 void tombRoll(inout uint2 r){
@@ -14,7 +22,11 @@ uint getBest(uint side){
  int2 vec=stepDir(side);
  LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce)){
   int2 v=cell(i);int val=v.x*vec.x+v.y*vec.y;
+#ifdef WF_PIXEL_MAP
+  if(((val<=peak||((area!=28&&WORK_AT(64+i).y)))||(WORK_AT(64+i).x&maskFor(side))))continue;
+#else
   if(val<=peak||(area!=28&&WORK_AT(64+i).y)||(WORK_AT(64+i).x&maskFor(side)))continue;
+#endif
   roll(rng);
   if(!occupied(v+vec)){peak=val;anchorRoom=i;}
  }
@@ -38,15 +50,19 @@ void buildMaze(uint info,bool firstAct){
  nroom=1;WORK_AT(0)=uint4(0,0,newRoom(rng));WORK_AT(64)=0;
  uint turn=0,sewer=0,bridge=0;
  bool tomb=roomType==17,stone=roomType==34;
- if(!firstAct&&area==boss)want*=3;
- if(!firstAct&&area==staff)want*=2;
- bool crossShape=firstAct&&area>=34;
+ if(WF_BOTH(!firstAct,area==boss))want*=3;
+ if(WF_BOTH(!firstAct,area==staff))want*=2;
+ bool crossShape=WF_BOTH(firstAct,area>=34);
+#ifdef WF_PIXEL_MAP
+ bool circle=select(firstAct,area-28u<4u,and(and(!tomb,!stone),and(roomType!=28u,area!=133u)));
+#else
  bool circle=firstAct?(area>=28&&area<=31):(!tomb&&!stone&&roomType!=28&&area!=133);
+#endif
  uint axis=0,count=0,sideLength=area==92?4:1;
  if(crossShape){
   if(area!=34)axis=1-(roll(rng)&1);
   count=area==34?4:2;
- }else if(tomb||stone){
+ }else if(WF_EITHER(tomb,stone)){
   axis=roll(rng)&3;
   count=3;
  }else if(circle)count=4*sideLength-1;
@@ -65,21 +81,31 @@ void buildMaze(uint info,bool firstAct){
   }else{
    if(t==count){
     if(crossShape)WORK_AT(64).y=area==34?290:288+axis;
-    if(tomb||stone){
+    if(WF_EITHER(tomb,stone)){
      uint rem=(axis+3)&3;
+#ifdef WF_PIXEL_MAP
+     uint offsets=select(stone,0x2du,0x63u);
+     WORK_AT(64).y=select(stone,1074u,444u)+((offsets>>(2u*rem))&3u);
+     turn=rem^2u;
+#else
      WORK_AT(64).y=stone?(rem==0?1075:rem==1?1077:rem==2?1076:1074):(rem==0?447:rem==1?444:rem==2?446:445);
      turn=rem==0?2:rem==1?3:rem==2?0:1;
+#endif
     }
     if(circle)joinRooms(nroom-1,0,2);
     if(area==92){
      LOOP for(uint z=0;z<4;z+=stepOnce){
       uint m=z<2?5+z:7+z;
+#ifdef WF_PIXEL_MAP
+      LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(and(WORK_AT(64+i).x==m,!WORK_AT(64+i).y)){WORK_AT(64+i).y=735+z;break;}
+#else
       LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(WORK_AT(64+i).x==m&&!WORK_AT(64+i).y){WORK_AT(64+i).y=735+z;break;}
+#endif
      }
     }
    }
 #ifdef WF_BIN_PACKET
-   if(adaptive&&nroom==stopAt){
+   if(WF_BOTH(adaptive,nroom==stopAt)){
     uint group=sameLimit(nroom,want)&pendingRules;
     uint3 proposal=inspectStops(lowRoom,int(size));
     if(!proposal.x)return;
@@ -89,12 +115,12 @@ void buildMaze(uint info,bool firstAct){
      // if Hell is inadmissible. A valid Hell layout wins unless an exact
      // departure AND arrival independently corroborate the other layout.
      bool hell=(group&4u)!=0;
-     if(hell&&area>=21&&area<=23&&(matched==1u||matched==2u)){
+     if(WF_BOTH(WF_BOTH(hell,area>=21),WF_BOTH(area<=23,(WF_EITHER(matched==1u,matched==2u))))){
       int2 other=unpack(chosen.y-1);
       if(any(abs(other-unpack(proposal.y-1))>24))
        otherTowerStair=0x80000000u|pack(orig+other);
      }
-     if(distance<=bestDistance||(hell&&!(leftOtherStair&&bestDistance==0))){
+     if(WF_EITHER(distance<=bestDistance,(WF_BOTH(hell,!(leftOtherStair&&bestDistance==0))))){
       chosen=proposal;bestDistance=distance;
      }
      matched|=group;
@@ -121,18 +147,29 @@ void buildMaze(uint info,bool firstAct){
  if(nroom!=want)return;
  if(roomType==13)sewer=((roll(rng)&1)*2)+1;
  if(firstAct){if(area==28)turn=court;else turn=roll(rng)&3;}
- else if(!tomb&&roomType!=28)turn=roll(rng)&3;
+ else if(WF_BOTH(!tomb,roomType!=28))turn=roll(rng)&3;
  // Both ends of the sewers and the bridge use the same extremal search.
  uint extensions=area==28?1:area==47?7:area==107?4:0;
  LOOP for(uint j=0;j<extensions;j+=stepOnce){
+#ifdef WF_PIXEL_MAP
+  // Bit j records an extremal start, merged grow, or mandatory success.
+  uint heads=select(area==47u,9u,select(area==107u,3u,1u));
+  uint required=select(area==47u,63u,heads);
+  uint directions=select(area==28u,(court+2u)&3u,select(area==107u,0x57u,0x285u|(sewer*5u<<10)));
+  uint from=nroom-1,dir=(directions>>(2u*j))&3u;
+  if(heads&(1u<<j)){from=getBest(dir);if(from>=nroom)return;}
+  bool ok=grow(from,dir,and(area==47u,(27u&(1u<<j))!=0u));
+  if(and(!ok,(required&(1u<<j))!=0u))return;
+#else
   bool head=area==47?(j==0||j==3):area==107?j<2:true;
   uint dir=area==28?(court+2)&3:area==107?(j?1:3):j<2?1:j==2?0:j<5?2:sewer;
   uint from=nroom-1;
   if(head){from=getBest(dir);if(from>=nroom)return;}
   bool ok=grow(from,dir,area==47&&(j<2||j==3||j==4));
-  if(!ok&&(area==28||(area==47&&j!=6)||(area==107&&j<2)))return;
+  if(WF_BOTH(!ok,(WF_EITHER(WF_EITHER(area==28,(WF_BOTH(area==47,j!=6))),(WF_BOTH(area==107,j<2))))))return;
+#endif
   if(area==28)WORK_AT(64+nroom-1).y=167;
-  if(area==47&&(j==2||j==5))WORK_AT(64+nroom-1).y=j==2?333:336;
+  if(WF_BOTH(area==47,(WF_EITHER(j==2,j==5))))WORK_AT(64+nroom-1).y=j==2?333:336;
   if(area==107)WORK_AT(64+nroom-1).y=!j?852:j==1?855:856;
  }
  if(area==107){bridge=nroom-1;turn=roll(rng)&1;}
@@ -158,16 +195,20 @@ void buildMaze(uint info,bool firstAct){
    if(fam==2000)fam=area==boss?460:472;
    if(fam==2001)fam=area==staff?468:0;
    if(fam==2002)fam=turn?854:853;
-   if(area==64&&j==1)turn=3;
+   if(WF_BOTH(area==64,j==1))turn=3;
   }
   if(!fam)break;
   uint dir=(turn+3)&3;
   uint special=fam+(((fam>=1034?0x3120u:0x0213u)>>(turn*4))&15);
-  if(area==64&&j<2){special=fam;dir=j+1;}
+  if(WF_BOTH(area==64,j<2)){special=fam;dir=j+1;}
   if(area==107){special=fam;dir=turn?0:2;}
   uint mask=maskFor((dir+2)&3);
   int chosenRoom=-1;
+#ifdef WF_PIXEL_MAP
+  LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(and(!WORK_AT(64+i).y,WORK_AT(64+i).x==mask)){chosenRoom=i;break;}
+#else
   LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(!WORK_AT(64+i).y&&WORK_AT(64+i).x==mask){chosenRoom=i;break;}
+#endif
   if(chosenRoom<0){
    LOOP for(int k=int(nroom)-1;k>=0;k-=int(stepOnce)){
     if(WORK_AT(64+k).y)continue;
@@ -204,8 +245,12 @@ void buildMaze(uint info,bool firstAct){
  }
  // Only these families choose between different warp files. All other
  // offsets are fixed once the special room and its direction are known.
+#ifdef WF_PIXEL_MAP
+ bool variant=select(firstAct,or(area<=12u,area>=34u),or(or(tomb,stone),or(roomType==24u,area==107u)));
+#else
  bool variant=firstAct?(area<=12||area>=34):(tomb||roomType==24||area==107||stone);
- if(variant&&((firstAct&&area!=8)||tomb||roomType==24)) {
+#endif
+ if(WF_BOTH(variant,(WF_EITHER(WF_EITHER((WF_BOTH(firstAct,area!=8)),tomb),roomType==24)))) {
   uint slot=roll(rng)%15;
   LOOP for(uint i=0;i<15;i+=stepOnce)WORK_AT(128+i)=uint4(i,0,0,0);
   LOOP for(uint i=0;i<15;i+=stepOnce){
@@ -217,7 +262,11 @@ void buildMaze(uint info,bool firstAct){
    uint target=WORK_AT(128+slot).x;
    // A decoration prevents the extra draw for a new mask. Its actual
    // preset has no warp or waypoint, so only the occupied flag matters.
+#ifdef WF_PIXEL_MAP
+   LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(and(!WORK_AT(64+i).y,WORK_AT(64+i).x==target)){WORK_AT(64+i).y=1;need--;break;}
+#else
    LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce))if(!WORK_AT(64+i).y&&WORK_AT(64+i).x==target){WORK_AT(64+i).y=1;need--;break;}
+#endif
    slot=(slot+1)%15;
   }
  }
@@ -228,7 +277,7 @@ void buildMaze(uint info,bool firstAct){
   uint raw=0;
   if(variant){
    raw=roll(rng);
-   if(!d&&!(seenMask&(1u<<mask))){seenMask|=1u<<mask;roll(rng);}
+   if(WF_BOTH(!d,!(seenMask&(1u<<mask)))){seenMask|=1u<<mask;roll(rng);}
    if(i>firstSpecial)LOOP for(uint k=0;k<draws;k+=stepOnce)roll(rng);
   }
   // Special room presets include waypoints. Their offsets are independent
@@ -237,6 +286,18 @@ void buildMaze(uint info,bool firstAct){
    int2 offset=mazeWaypointOffset(d);
    if(offset.x>=0)markWaypoint((cell(i)-lo)*extent+offset);
    if(firstAct){
+#ifdef WF_PIXEL_MAP
+    uint def=d;
+    bool pairFile=or(def-83u<12u,def-291u<4u);
+    uint file=raw&select(pairFile,1u,select(def-288u<2u,3u,0u));
+    uint xy=warpXY(def*4u+file);
+    if(xy){
+     bool down=or(or(def-91u<4u,def-143u<4u),or(def-240u<8u,def-291u<4u));
+     uint cave=select(def-87u<4u,5u,select(down,area+4u,area-select(area<=10u,6u,5u)));
+     uint stairs=select(area<=19u,17u,select(area==28u,29u,select(down,area+1u,area-1u)));
+     mark(select(area<=12u,cave,stairs),(cell(i)-lo)*extent+int2(xy&255u,xy>>8));
+    }
+#else
     uint def=d;
     uint file=def>=83&&def<=94?raw&1:def==288||def==289?raw&3:def>=291&&def<=294?raw&1:0;
     uint xy=warpXY(def*4+file);
@@ -246,9 +307,36 @@ void buildMaze(uint info,bool firstAct){
                  area<=19?17:area==28?29:slot==1?area+1:area-1;
      mark(exitId,(cell(i)-lo)*extent+int2(xy&255,xy>>8));
     }
+#endif
    }else{
     uint desc=pieceInfo(d),id=desc>>24;
     if(id){
+#ifdef WF_PIXEL_MAP
+     uint file=select(and(area==47u,d<=336u),0u,raw%max(1u,desc&7u));
+     uint index=(desc>>(3u+7u*(file&3u)))&127u;
+     int2 base=(cell(i)-lo)*int(size),p=base+unpack(get_coordinates(index));
+     if(id==106)p=base+(file?int2(20,50):int2(40,30));
+     if(id==161)p=base+int2(d==853?61:41,55);
+     // Destination selectors 200..210 use the unmodified area number.
+     if(id>=200u&&id<=210u){
+      uint which=id;
+      if(which==200u)id=area+1u;
+      if(which==201u)id=select(area==47u,40u,select(area==65u,44u,area-1u));
+      if(which==202u){
+       uint k=area-55u;
+       uint bytes=select(k<4u,0x2d382a29u,0x2e2e3937u);
+       id=select(k<6u,(bytes>>(8u*(k&3u)))&255u,46u);
+      }
+      if(which==203u)id=select(area-55u<3u,(0x3d3c393bu>>(8u*((area-55u)&3u)))&255u,61u);
+      if(which==204u)id=select(area==62u,43u,area-1u);
+      if(which==205u)id=select(or(area==86u,area==88u),78u,area-1u);
+      if(which==206u)id=select(area==87u,90u,select(area==89u,91u,area+1u));
+      if(which==207u)id=select(area==100u,83u,100u);
+      if(which==208u)id=select(area==113u,112u,select(area==115u,113u,117u));
+      if(which==209u)id=select(area==113u,115u,select(area==115u,117u,120u));
+      if(which==210u)id=select(area==128u,120u,area-1u);
+     }
+#else
      uint file=area==47&&d<=336?0:raw%max(1u,desc&7);
      int2 base=(cell(i)-lo)*int(size),p=base+unpack(getOffset(d,file));
      if(id==106)p=base+(file?int2(20,50):int2(40,30));
@@ -264,6 +352,7 @@ void buildMaze(uint info,bool firstAct){
      if(id==208)id=area==113?112:area==115?113:117;
      if(id==209)id=area==113?115:area==115?117:120;
      if(id==210)id=area==128?120:area-1;
+#endif
      mark(id,p);
     }
    }
@@ -460,38 +549,60 @@ void layoutAct(uint act){
  }
 }
 bool desertContains(int2 xy,int2 base){
- int2 local=xy-base;return all(local>=59)&&all(local<=339);
+ int2 local=xy-base;return WF_BOTH(all(local>=59),all(local<=339));
 }
 void recoverDesert(int2 station){
- if(any(station<3000)||any(station>7000))return;
+ if(WF_EITHER(any(station<3000),any(station>7000)))return;
  int2 q=int2(round(float2(station-19)/40.))*40+19;
  if(any(abs(q-station)>6))return;
- bool history=desertA.x!=0&&any(desertA!=q);
+ bool history=WF_BOTH(desertA.x!=0,any(desertA!=q));
  bool fitsSeed=false,fitsA=!history,fitsB=!desertB.x||all(desertB==q);
  [loop]for(uint i=42;i<=44;i+=stepOnce){
   int4 box=rect(i);
+#ifdef WF_PIXEL_MAP
+  if((desertContains(q,box.xy)&&inside(person,box.xy,box.zw)))fitsSeed=true;
+#else
   if(desertContains(q,box.xy)&&inside(person,box.xy,box.zw))fitsSeed=true;
+#endif
   if(desertContains(desertA,box.xy))fitsA=true;
   if(desertContains(desertB,box.xy))fitsB=true;
  }
  // The three interiors in each atlas row are disjoint. Matching every
  // observation maximizes the history score, and the seed bonus (+12)
  // exceeds any difference in level preference and aligned origins (<=6).
- if(!fitsSeed||(history&&!(fitsA&&fitsB))){
+ if(WF_EITHER(!fitsSeed,(WF_BOTH(history,!(fitsA&&fitsB))))){
   int best=-1;uint bestRow=sandRow;
+#ifdef WF_PIXEL_MAP
+  uint previous=0xffffffffu;int keptScore=0;bool keptOk=false;
+#endif
   LOOP for(uint j=0;j<NSAND;j+=stepOnce){
+#ifdef WF_PIXEL_MAP
+   uint word=sandCoords(j),prefix=word&0x3ffffu;
+   bool same=previous==prefix;
+   previous=prefix;
+   int score=same?keptScore:0;bool ok=WF_BOTH(same,keptOk);
+   [loop]for(uint i=same?3u:1u;i<=3u;i+=stepOnce){
+    if(i==3u){keptScore=score;keptOk=ok;}
+    uint width=i+3u,mask=(1u<<width)-1u;
+    uint packed=word>>(i==1u?0u:i==2u?8u:18u);
+    int2 b=(115-10*int(i)+2*int2(packed&mask,(packed>>width)&mask))*40;
+    if((desertContains(q,b)&&inside(person,b,int2(400,400)))){score+=4-int(i);ok=true;}
+    if((history&&desertContains(desertA,b)))score+=32;
+    if((WF_BOTH(desertB.x,any(desertB!=q))&&desertContains(desertB,b)))score+=32;
+#else
    int score=0;bool ok=false;
    [loop]for(uint i=1;i<=3;i+=stepOnce){
     int2 b=desertOrigin(j,i);
     if(desertContains(q,b)&&inside(person,b,int2(400,400))){score+=4-int(i);ok=true;}
     if(history&&desertContains(desertA,b))score+=32;
-    if(desertB.x&&any(desertB!=q)&&desertContains(desertB,b))score+=32;
+    if(WF_BOTH(desertB.x,any(desertB!=q))&&desertContains(desertB,b))score+=32;
+#endif
     if(all(b==rect(i+41).xy))score++;
    }
    if(j==sandRow)score+=12;
-   if(ok&&score>best){best=score;bestRow=j;}
+   if(WF_BOTH(ok,score>best)){best=score;bestRow=j;}
   }
-  if(best>=0&&bestRow!=sandRow){sandLayout(bestRow);savedSand=bestRow+1;}
+  if(WF_BOTH(best>=0,bestRow!=sandRow)){sandLayout(bestRow);savedSand=bestRow+1;}
  }
  if(any(desertA!=q)){desertB=desertA;desertA=q;}
 }
@@ -504,10 +615,31 @@ void gate(uint id){
 }
 
 #define NB 136
+#ifdef WF_PIXEL_MAP
+uint exteriorRank(uint displacement,uint shift){
+ uint v=fetch(1728u+(((displacement*313u)>>6u)&31u));
+ return (v&4095u)==displacement?((v>>shift)&15u):0u;
+}
+uint exteriorIndex(uint key){
+ uint a=key>>24;
+ uint shape=a==41u?0x100c0800u:a==42u?0x10100810u:a==43u?0x10100850u:a==44u?0x14100490u:a==106u?0x1c1801b0u:0u;
+ uint i=exteriorRank(key&4095u,(shape>>16)&255u);
+ uint j=exteriorRank((key>>12)&4095u,shape>>24);
+ if(WF_EITHER(WF_EITHER(!shape,!i),!j))return NB;
+ uint pos=(shape&255u)+(i-1u)*((shape>>8)&255u)+j-1u;
+ return min(uint(NB),(fetch(1760u+(pos>>2))>>(8u*(pos&3u)))&255u);
+}
+#endif
 uint relkey(uint id){int2 d=(rect(id).xy-orig+1200)/40;return uint(d.x+64*d.y);}
+#ifdef WF_PIXEL_MAP
+void obstacle(int x,int y,int sx,int sy){
+ LOOP for(int j=0;j<sy;j+=int(stepOnce))LOOP for(int i=0;i<sx;i+=int(stepOnce))WORK_AT((y+j)*W+x+i).x=0x200;
+}
+#else
 void obstacle(int x,int y,int sx,int sy){
  LOOP for(int j=0;j<sy;j+=int(stepOnce))LOOP for(int i=0;i<sx;i+=int(stepOnce))WORK_AT((y+j)*10+x+i).x=0x200;
 }
+#endif
 int2 kurastPreset(uint levelId,bool emitPins);
 // Dry Hills goes straight to the waypoint shuffle. Far Oasis and Lost City
 // draw a starting preset and place two or four obstacles before that pass.
@@ -520,13 +652,20 @@ void desertWaypoint(int2 entrance){
  LOOP for(uint j=0;j<=n;j+=stepOnce){
   uint kind=(start+j)&3;
   int w=(area==44&&kind==3)?1:2,h=(area==44&&kind==2)?1:2;
+#ifdef WF_PIXEL_MAP
+  shuffleFixed(64);
+#else
   shuffleRooms(64);
+#endif
   LOOP for(uint k=0;k<64;k+=stepOnce){
    uint cellId=WORK_AT(121+k).x;int x=1+(cellId&7),y=1+(cellId>>3);
    if(!isFree(x,y))continue;
    if(j==n){markWaypoint(40*int2(x,y)+19);return;}
-   if((w==2&&!isFree(x+1,y))||(h==2&&!isFree(x,y+1))||
-      (w==2&&h==2&&!isFree(x+1,y+1)))continue;
+#ifdef WF_PIXEL_MAP
+   if(((((w==2&&!isFree(x+1,y)))||((h==2&&!isFree(x,y+1))))||((WF_BOTH(w==2,h==2)&&!isFree(x+1,y+1)))))continue;
+#else
+   if((w==2&&!isFree(x+1,y))||(h==2&&!isFree(x,y+1))||(WF_BOTH(w==2,h==2)&&!isFree(x+1,y+1)))continue;
+#endif
    obstacle(x,y,w,h);advanceRng();break;
   }
  }
@@ -534,26 +673,67 @@ void desertWaypoint(int2 entrance){
 void mesaWaypoint(int2 lava){
  markWaypoint(lava+((lava.x%40==17)?int2(12,-13):int2(22,17)));
 }
+#ifdef WF_PIXEL_MAP
+void beginIzual();
+void endIzual();
+static bool izualPending=false;
+#endif
+#ifdef WF_PIXEL_MAP
+void shuffleInterior(uint n){
+ // Multiplication by floor(2^32/48) needs only a single correction.
+ // The 64-entry case uses a mask. Keep x before y even on equal draws.
+ LOOP for(uint i=0;i<n;i+=4u){
+  UNROLL for(uint j=0;j<4u;j++)WORK_AT(121+i+j).x=i+j;
+ }
+ LOOP for(uint k=0;k<n;k+=stepOnce){
+  uint a=advanceRng(),b=advanceRng();
+  uint l=a-48u*hiProduct(a,0x5555555u),r=b-48u*hiProduct(b,0x5555555u);
+  uint x=121u+select(n==64u,a&63u,select(l<48u,l,l-48u));
+  uint y=121u+select(n==64u,b&63u,select(r<48u,r,r-48u));
+  uint tmp=WORK_AT(x).x;
+  WORK_AT(x).x=WORK_AT(y).x;
+  WORK_AT(y).x=tmp;
+ }
+}
+#endif
 void solveField(bool first,bool observedSite){
  initFields();
  fieldRng=levelRng(area);
+#ifdef WF_PIXEL_MAP
+ if(izualPending)beginIzual();
+ else if(first)setupField();
+#else
  if(first)setupField();
+#endif
  else {
   W=10;H=span.y/40;regionFlags=0;
 
   loadOutdoorRows();
   uint key=relkey(area-1)+(area==106?0:(relkey(area+1)<<12))+(area<<24);
+#ifdef WF_PIXEL_MAP
+  uint idx=exteriorIndex(key);
+#else
   uint idx=NB;
   LOOP for(uint k=0;k<NB;k+=stepOnce)if(get_bkey(k)==key){idx=get_bval(k);break;}
+#endif
   if(idx==NB)return;
   uint tag=get_layoutInfo(3*idx);regionFlags=(tag>>8)&255;
   LOOP for(uint k=0;k<(tag&255);k+=stepOnce)advanceRng();
   LOOP for(int y=0;y<H;y+=int(stepOnce)){
    uint row=(get_layoutInfo(3*idx+((y+2)>>2))>>(8*((y+2)&3)))&255;
+#ifdef WF_PIXEL_MAP
+   uint rowPairs=fetch(2160u+row);
+   UNROLL for(uint j=0;j<5u;j++){
+    uint pair=fetch(2132u+((rowPairs>>(5u*j))&31u));
+    WORK_AT(y*10+j*2u).x=(pair&4095u)|(((pair>>12)&15u)<<20);
+    WORK_AT(y*10+j*2u+1u).x=((pair>>16)&4095u)|((pair>>28)<<20);
+   }
+#else
    UNROLL for(int x=0;x<10;x++){
     uint v=(get_rows10(row*5+x/2)>>(16*(x&1)))&65535;
     WORK_AT(y*10+x).x=(v&4095)|((v>>12)<<20);
    }
+#endif
   }
   if(area==41){
    if(orig.y<5000)obstacle(0,9,7,1);else obstacle(9,0,1,7);
@@ -562,29 +742,128 @@ void solveField(bool first,bool observedSite){
    uint row=advanceRng()&7,seen=0;
    LOOP for(uint j=0;j<5;j+=stepOnce){
     uint w=get_desertRows(row*5+j),d=(w>>8)&15;
-    if(w>=4096 && !(seen&(1u<<d))){advanceRng();seen|=1u<<d;}
+    if(WF_BOTH(w>=4096,!(seen&(1u<<d)))){advanceRng();seen|=1u<<d;}
     obstacle((w&255)%10,(w&255)/10,d<=2||d==6?2:1,d>=3?2:1);
    }
   }
  }
  // The wilderness and the shuffled layouts use the same border solver.
  LOOP for(uint j=0;j<(first?4:3);j+=stepOnce){
+#ifdef WF_PIXEL_MAP
+  borderSubs(izualPending?j+1:first?j:j==2?3:area==106?j+1:2-j);
+#else
   borderSubs(first?j:j==2?3:area==106?j+1:2-j);
-  if(!first||area==39)continue;
-  if((j==0&&(regionFlags&12))||(j==2&&(regionFlags&16)))river(j==0?W-2:W/2-1);
+#endif
+  if(WF_EITHER(!first,area==39))continue;
+  if(WF_EITHER((WF_BOTH(j==0,(regionFlags&12))),(WF_BOTH(j==2,(regionFlags&16)))))river(j==0?W-2:W/2-1);
+#ifdef WF_PIXEL_MAP
+  bool finishEarly=false;
+#endif
   if(j==0){
    features();
    // Once the cave is stamped, the later substitutions cannot replace
    // it. Keep the middle river (flag 16) and all draws needed for the
    // stones, tower, cow portal or a still unobserved forest waypoint.
-   bool fixedExit=(regionFlags&64)&&!(regionFlags&16);
-   if(fixedExit&&(area<4||area==7||(area==5&&observedSite))){
+   bool fixedExit=WF_BOTH((regionFlags&64),!(regionFlags&16));
+#ifdef WF_PIXEL_MAP
+   finishEarly=fixedExit&&(area<4||area==7||(area==5&&observedSite));
+#else
+   if(WF_BOTH(fixedExit,(WF_EITHER(WF_EITHER(area<4,area==7),(WF_BOTH(area==5,observedSite)))))){
     transitions();break;
    }
+#endif
   }
+#ifdef WF_PIXEL_MAP
+  if(WF_EITHER(finishEarly,j==2))transitions();
+  if(finishEarly)break;
+#else
   if(j==2)transitions();
-  if(j==2&&(area<4||area>6||(area==5&&observedSite)))break;
+#endif
+  if(WF_BOTH(j==2,(WF_EITHER(WF_EITHER(area<4,area>6),(WF_BOTH(area==5,observedSite))))))break;
  }
+#ifdef WF_PIXEL_MAP
+ // All four placement streams consume a permutation before testing the
+ // first footprint. Share the shuffle, fit and obstacle write. No pass
+ // can move a draw over an earlier successful placement.
+ bool forest=or(or(area==4u,area==6u),and(area==5u,!observedSite));
+ if(forest)roads();
+ bool mesa=izualPending,desert=and(!first,!mesa);
+ uint size=select(mesa,48u,select(first,64u,uint(H-2)*8u));
+ uint start=0u,used=0u;
+ uint begin=select(and(first,!forest),3u,0u);
+ uint stop=select(first,select(forest,select(area==5u,1u,4u),select(area==39u,4u,0u)),select(mesa,8u,1u));
+ LOOP for(uint pass=begin;pass<stop;pass+=stepOnce){
+  if(and(first,pass==1u))advanceRng();
+  if(and(and(first,pass==2u),area!=4u))continue;
+  bool road=and(first,pass==2u);
+  bool cave=and(first,pass>=2u);
+  uint def=select(area==39u,50u,select(area==6u,163u,160u));
+  uint kind=select(mesa,(pass+1u)>>1,(start+pass-1u)&3u);
+  int w=1,h=1;
+  if(mesa){
+   w=select(kind==0u,3,select(kind<=2u,2,1));
+   h=select(kind==0u,3,select(or(kind==1u,kind==3u),2,1));
+  }
+  if(and(desert,and(pass!=0u,pass+1u<stop))){
+   w=2-int(and(area==44u,kind==3u));
+   h=2-int(and(area==44u,kind==2u));
+  }
+  if(and(cave,def==50u)){w=2;h=2;}
+  // 64 candidates on a 10x10 board. A 10x8 or 8x10 mesa has 48.
+  shuffleInterior(size);
+  uint placed=0u;
+  LOOP for(uint k=0;k<size;k+=stepOnce){
+   uint p=WORK_AT(121+k).x;
+   int x=1+int(select(mesa,p%6u,p&7u)),y=1+int(select(mesa,p/6u,p>>3));
+   if(road && !(readCell(x,y)&128u))continue;
+   bool found=false;
+   LOOP for(uint j=0;j<select(road,8u,1u);j+=stepOnce){
+    int ax=x,ay=y;
+    if(road){ax+=int(aroundX(j));ay+=int(aroundY(j));}
+    if(or(or(ax<0,ay<0),or(ax+w>W,ay+h>H)))continue;
+    if(WORK_AT(ay*W+ax).x&0x1b81u)continue;
+    if(w+h>2){
+     bool fits=true;
+     LOOP for(int v=0;v<h&&fits;v+=int(stepOnce))
+      LOOP for(int u=0;u<w;u+=int(stepOnce))
+       if(WORK_AT((ay+v)*W+ax+u).x&0x1b81u){fits=false;break;}
+     if(!fits)continue;
+    }
+    x=ax;y=ay;found=true;break;
+   }
+   if(!found)continue;
+   int2 pos=int2(x,y)*40;
+   if(first){
+    if(cave){placeExit(x,y,def);stop=pass+1u;break;}
+    if(!pass)markWaypoint(pos+19);
+    WORK_AT(10*y+x).x|=select(pass==0u,0x800u,0x1000u);
+    if(++placed==select(pass==0u,1u,5u))break;
+    continue;
+   }
+   if(!pass && desert){
+    uint f=(advanceRng()+1u)&3u;
+    int2 d=area==43?int2(18,22):area==44?int2(15,30):area==106?((f&1)?int2(17,22):int2(12,17)):f<2?int2(31,26):f==2?int2(26,32):int2(21,32);
+    mark(select(area==41u,55u,select(area==42u,56u,select(area==43u,62u,select(area==44u,65u,107u)))),pos+d);
+    if(area==106u)mesaWaypoint(pos+d);
+    if(or(observedSite,area-42u>=3u))return;
+    uint n=select(area==42u,0u,select(area==43u,2u,4u));
+    stop=n+2u;
+    if(n)start=advanceRng()&(n-1u);
+   }else if(pass+1u==stop){
+    if(mesa)mark(163u,pos+18);
+    else markWaypoint(pos+19);
+    return;
+   }else if(!and(mesa,(used&(1u<<kind))!=0u)){
+    used|=1u<<kind;advanceRng();
+   }
+   obstacle(x,y,w,h);break;
+  }
+ }
+ if(first)finishOutdoor(observedSite);
+#else
+#ifdef WF_PIXEL_MAP
+ if(izualPending){endIzual();return;}
+#endif
  if(first){finishOutdoor(observedSite);return;}
 
  uint count=(H-2)*8;
@@ -596,14 +875,26 @@ void solveField(bool first,bool observedSite){
   int2 d=area==43?int2(18,22):area==44?int2(15,30):area==106?((f&1)?int2(17,22):int2(12,17)):f<2?int2(31,26):f==2?int2(26,32):int2(21,32);
   mark(area==41?55:area==42?56:area==43?62:area==44?65:107,40*int2(x,y)+d);
   if(area==106)mesaWaypoint(40*int2(x,y)+d);
-  if(!observedSite&&area>=42&&area<=44)desertWaypoint(int2(x,y));
+  if(WF_BOTH(WF_BOTH(!observedSite,area>=42),area<=44))desertWaypoint(int2(x,y));
   break;
  }
+#endif
 }
 static int gw;
 static bool jungleReady;
+#ifdef WF_PIXEL_MAP
+int neighbor(int c,uint dir){
+ int step=select(dir<2u,gw,1);
+ return c+select(or(dir==0u,dir>=3u),-step,step);
+}
+#else
 int neighbor(int c,uint dir){return c+(dir==0?-gw:dir==1?gw:dir==2?1:-1);}
+#endif
+#ifdef WF_PIXEL_MAP
+bool pathAt(int k){return (lookup[k].w>0&&lookup[k].w<15);}
+#else
 bool pathAt(int k){return lookup[k].w>0&&lookup[k].w<15;}
+#endif
 int jungleIdx(uint part,int i){return WORK_AT(401+part).x+i%2+gw*(i/2);}
 void jungle(){
  jungleReady=false;
@@ -636,10 +927,14 @@ void jungle(){
     int number=(part+1)*100;
     LOOP for(int h=0;h<14&&row>=0;h+=int(stepOnce)){
      lookup[start+row*gw+side].y=number++;
-     if(steps>0&&row>0){uint a=roll(r);if(a%3==0){steps=0;side^=1;continue;}}
+     if(WF_BOTH(steps>0,row>0)){uint a=roll(r);if(a%3==0){steps=0;side^=1;continue;}}
      steps++;
      int beside=start+row*gw+1-side;
+#ifdef WF_PIXEL_MAP
+     if((steps>1&&beside/gw>1))if(!lookup[beside].z){branches++;lookup[beside].z=2;}
+#else
      if(steps>1&&beside/gw>1)if(!lookup[beside].z){branches++;lookup[beside].z=2;}
+#endif
      row--;
     }
    }
@@ -659,12 +954,16 @@ void jungle(){
     uint best=10000;
     LOOP for(uint j=0;j<4;j+=stepOnce){
      int u=neighbor(k,j);uint4 w=lookup[u];
-     if(w.y&&w.y<best&&v.x==w.x){dir=8u>>j;best=w.y;}
+     if(WF_BOTH(WF_BOTH(w.y,w.y<best),v.x==w.x)){dir=8u>>j;best=w.y;}
     }
     LOOP for(uint j=0;j<4;j+=stepOnce){
      int u=neighbor(k,j);
      if(dir&(8u>>j))lookup[u].w|=8u>>(j^1);
+#ifdef WF_PIXEL_MAP
+     if((lookup[u].z==1&&v.x!=lookup[u].x))dir|=8u>>j;
+#else
      if(lookup[u].z==1&&v.x!=lookup[u].x)dir|=8u>>j;
+#endif
     }
    }
    if(v.y)LOOP for(uint j=0;j<4;j+=stepOnce)if(abs(int(v.y)-int(lookup[neighbor(k,j)].y))==1)dir|=8u>>j;
@@ -677,18 +976,30 @@ void jungle(){
    uint own=lookup[k].x,v=lookup[k].w;bool empty=!v;
    LOOP for(uint j=0;j<4;j+=stepOnce){
     uint d=(j+start)&3;int u=neighbor(k,d);
+#ifdef WF_PIXEL_MAP
+    if((lookup[u].x==own&&pathAt(u))){v|=128u>>d;break;}
+#else
     if(lookup[u].x==own&&pathAt(u)){v|=128u>>d;break;}
+#endif
    }
    if(!v){done=false;break;}
    if(empty){
     bool none=true;
     LOOP for(uint j=0;j<4;j+=stepOnce){
      uint d=(j+start)&3;int u=neighbor(k,d);
+#ifdef WF_PIXEL_MAP
+     if((lookup[u].x!=own&&lookup[u].z==2)){v|=128u>>d;none=false;break;}
+#else
      if(lookup[u].x!=own&&lookup[u].z==2){v|=128u>>d;none=false;break;}
+#endif
     }
     uint chance=roll(r)&1,again=roll(r)&3;
-    if(none&&chance)LOOP for(uint j=0;j<4;j+=stepOnce){
+    if(WF_BOTH(none,chance))LOOP for(uint j=0;j<4;j+=stepOnce){
+#ifdef WF_PIXEL_MAP
+     uint d=(j+again)&3;if((pathAt(neighbor(k,d))&&!(v&(128u>>d)))){v|=128u>>d;break;}
+#else
      uint d=(j+again)&3;if(pathAt(neighbor(k,d))&&!(v&(128u>>d))){v|=128u>>d;break;}
+#endif
     }
    }
    LOOP for(uint j=0;j<4;j+=stepOnce)if(v&(128u>>j))lookup[neighbor(k,j)].w|=128u>>(j^1);
@@ -698,19 +1009,30 @@ void jungle(){
  if(!done)return;
  jungleReady=true;
  uint total=0;
- LOOP for(int j=0;j<12;j+=int(stepOnce)){uint v=lookup[jungleIdx(which,j)].w;if(v>15&&!(v&15))total++;}
+ LOOP for(int j=0;j<12;j+=int(stepOnce)){uint v=lookup[jungleIdx(which,j)].w;if(WF_BOTH(v>15,!(v&15)))total++;}
  uint2 random=levelRng(area);uint order=roll(random)%(total==3?6:2),idx=0;
  LOOP for(int j=0;j<12;j+=int(stepOnce)){
-  if((area==76&&j>=10)||(area==78&&j<2))continue;
-  uint v=lookup[jungleIdx(which,j)].w;if(v<=15||(v&15))continue;
-  uint code=(v>>4)&15;uint def=code<7?574+code:code<=10?573+code:584;if(!def||idx>=3)continue;
+  if(WF_EITHER((WF_BOTH(area==76,j>=10)),(WF_BOTH(area==78,j<2))))continue;
+  uint v=lookup[jungleIdx(which,j)].w;if(WF_EITHER(v<=15,(v&15)))continue;
+  uint code=(v>>4)&15;uint def=code<7?574+code:code<=10?573+code:584;if(WF_EITHER(!def,idx>=3))continue;
   uint permutation=order==0?36u:order==1?33u:order==2?24u:order==3?9u:order==4?18u:6u;uint f=(permutation>>(2*idx))&3;idx++;
   if(!f){
    int2 offset=jungleWaypointOffset(def+10*(area-76));
    if(offset.x>=0)markWaypoint(offset+160*int2(j%2,j/2));
   }
-  if(f==2||area==77)continue;
+  if(WF_EITHER(f==2,area==77))continue;
   int2 delta=0;uint item=(area==76?0:20)+(def-575)*2+f;
+#ifdef WF_PIXEL_MAP
+  uint pairIndex=item>>1;
+  uint pair=0u;
+  if((pairIndex>>2)==0u)pair=select(pairIndex<2u,select(pairIndex<1u,0x566e474bu,0x3332474bu),select(pairIndex<3u,0x3332474bu,0x1f37474bu));
+  if((pairIndex>>2)==1u)pair=select(pairIndex<6u,select(pairIndex<5u,0x566e334bu,0x1f37474bu),select(pairIndex<7u,0x566e474bu,0x566e4264u));
+  if((pairIndex>>2)==2u)pair=select(pairIndex<10u,select(pairIndex<9u,0x5b50474bu,0x566e4264u),select(pairIndex<11u,0x2c6a3c3cu,0x59383c3cu));
+  if((pairIndex>>2)==3u)pair=select(pairIndex<14u,select(pairIndex<13u,0x59383c3cu,0x36383241u),select(pairIndex<15u,0x2c6a3264u,0x36383c41u));
+  if((pairIndex>>2)==4u)pair=select(pairIndex<18u,select(pairIndex<17u,0x2c1a3c32u,0x6d294b5fu),select(pairIndex<19u,0x6d293c32u,0x366f4b5fu));
+  uint xy=pair>>(16u*(item&1u));
+  delta=int2(xy&255u,(xy>>8)&255u);
+#else
   if(item==0)delta=int2(75,71);
   if(item==1)delta=int2(110,86);
   if(item==2)delta=int2(75,71);
@@ -751,6 +1073,7 @@ void jungle(){
   if(item==37)delta=int2(41,109);
   if(item==38)delta=int2(95,75);
   if(item==39)delta=int2(111,54);
+#endif
   int2 targetPoint=delta+160*int2(j%2,j/2);
   mark(area==76?84+f:86+2*f,targetPoint);
  }
@@ -764,7 +1087,7 @@ int2 snapBase(int2 xy,int2 base,int pitch){
  return base+int2(round(float2(xy-base)/float(pitch)))*pitch;
 }
 bool plausibleCity(int2 b){
- return b.x>=4320&&b.x<=5600&&b.y>=1800&&b.y<=3400;
+ return WF_BOTH(WF_BOTH(b.x>=4320,b.x<=5600),WF_BOTH(b.y>=1800,b.y<=3400));
 }
 #include "act4.hlsli"
 #include "izual.hlsli"
@@ -778,7 +1101,7 @@ void locateOther(uint act){
  layoutAct(act);
  calibrate(act);
 
- if(act==3&&kurastBase.x!=0){
+ if(WF_BOTH(act==3,kurastBase.x!=0)){
    LOOP for(uint id=79;id<=83;id+=stepOnce){
     int4 b=rect(id);if(fits(person,b)){area=id;orig=b.xy;span=b.zw;return;}
    }
@@ -788,10 +1111,10 @@ void locateOther(uint act){
   int4 b=rect(i);
   // Before expansion all sides are at most 1200 subtiles. An invalid
   // rectangle must not shadow a later match or the river fallback.
-  if(any(b.zw<=0)||any(b.zw>1200))continue;
+  if(WF_EITHER(any(b.zw<=0),any(b.zw>1200)))continue;
   if(inside(person,b.xy,b.zw)){area=i;orig=b.xy;span=b.zw;break;}
  }
- if(!area&&act==4&&inside(person,int2(6000,5600),int2(3600,2100)))area=107;
+ if(WF_BOTH(WF_BOTH(!area,act==4),inside(person,int2(6000,5600),int2(3600,2100))))area=107;
 }
 // Only advance a room's own RNG. Keep side effects outside selection expressions.
 uint roomVariant(uint id,uint skip,uint count){
@@ -807,8 +1130,58 @@ void otherActs(bool observedSite){
   if(game%3u!=2u)pin(171,160,160);
   return;
  }
- if(!a||a==73||a==108||a==131||a==132||a==136)return;
- if(a==50||a==51||a==61||a==93||a==102||a==120||a==121)return;
+ if(WF_EITHER(WF_EITHER(WF_EITHER(!a,a==73),a==108),WF_EITHER(WF_EITHER(a==131,a==132),a==136)))return;
+ if(WF_EITHER(WF_EITHER(WF_EITHER(a==50,a==51),WF_EITHER(a==61,a==93)),WF_EITHER(WF_EITHER(a==102,a==120),a==121)))return;
+#ifdef WF_PIXEL_MAP
+ // Start word, number of variants, skipped draws and number of extra
+ // pins. This bank is loaded only on a terminal room with no gated exits.
+ uint recipe=0u;
+ if(a==74u)recipe=0x003e0400u;
+ if(a==90u)recipe=0x00000604u;
+ if(a==91u)recipe=0x0100060au;
+ if(a==94u)recipe=0x01000316u;
+ if(a==95u)recipe=0x0000021cu;
+ if(a==96u)recipe=0x0000021eu;
+ if(a==97u)recipe=0x00000220u;
+ if(a==98u)recipe=0x00000222u;
+ if(a==99u)recipe=0x00000224u;
+ if(a==114u)recipe=0x01020426u;
+ if(a==116u)recipe=0x0001062eu;
+ if(a==119u)recipe=0x00010634u;
+ if(a==122u)recipe=0x0004033au;
+ if(a==123u)recipe=0x0104033du;
+ if(a==124u)recipe=0x00000443u;
+ if(recipe){
+ lookup[0]=uint4(0x9ad99b8u,0x9a71c14u,0x9a051b8u,0x9a6e36bu);
+ lookup[1]=uint4(0x5702cadu,0x5728417u,0x5725ca3u,0x5714435u);
+ lookup[2]=uint4(0x5702cadu,0x57284adu,0x590e030u,0x970380eu);
+ lookup[3]=uint4(0x59270a8u,0x972cc0eu,0x592981cu,0x970380eu);
+ lookup[4]=uint4(0x5901812u,0x972ccb8u,0x591f894u,0x9718461u);
+ lookup[5]=uint4(0x591a86cu,0x972cc0eu,0x500e401u,0xa90f041u);
+ lookup[6]=uint4(0x5000439u,0xa911838u,0x5002c16u,0xa91a456u);
+ lookup[7]=uint4(0x5002c39u,0x5005439u,0x5103006u,0x5101839u);
+ lookup[8]=uint4(0x511803eu,0x510f801u,0x5201834u,0x520bc01u);
+ lookup[9]=uint4(0x5201843u,0x5200434u,0x7102c64u,0x9942c3fu);
+ lookup[10]=uint4(0x712580au,0x990e4abu,0x7144c05u,0x990e832u);
+ lookup[11]=uint4(0x7115922u,0x9910c35u,0x7300482u,0x7316c4bu);
+ lookup[12]=uint4(0x7305419u,0x732442du,0x7321c05u,0x7304019u);
+ lookup[13]=uint4(0x7600482u,0x7616c4bu,0x7605419u,0x762442du);
+ lookup[14]=uint4(0x7621c05u,0x7604019u,0x7b53444u,0x7b5c102u);
+ lookup[15]=uint4(0x7b034e4u,0xff45d17u,0x7c53444u,0xff1dd58u);
+ lookup[16]=uint4(0x7c5c102u,0xff1dc0eu,0x7c034e4u,0x9b3358au);
+ lookup[17]=uint4(0x9b050cdu,0x9b61cceu,0x9b33414u,0x0u);
+  uint n=1u+(recipe>>24);
+  uint choice=roomVariant(a,(recipe>>16)&255u,(recipe>>8)&255u);
+  uint begin=(recipe&255u)+choice*n;
+  LOOP for(uint j=0;j<n;j+=stepOnce){
+   uint code=fetch(begin+j);
+   int2 pos=int2(code&1023u,(code>>10)&1023u);
+   if((code>>20)==255u)markWaypoint(pos);
+   else mark(code>>20,pos);
+  }
+  return;
+ }
+#else
  if(a==74){
   uint k=roomVariant(a,62,4);
   // The Summoner spawns nine subtiles southeast of the journal.
@@ -834,7 +1207,7 @@ void otherActs(bool observedSite){
   mark(169,k==0?int2(65,60):k==1?int2(56,70):int2(86,105));
   return;
  }
- if(a>=95&&a<=99){
+ if(WF_BOTH(a>=95,a<=99)){
   uint k=roomVariant(a,0,2);
   if(a==95)pin(80,57,k?21:11);
   if(a==96)mark(81,k?int2(57,6):int2(6,12));
@@ -849,13 +1222,13 @@ void otherActs(bool observedSite){
   mark(153,k==0?int2(63,267):k==1?int2(171,57):k==2?int2(50,58):int2(53,67));
   return;
  }
- if(a==116||a==119){
+ if(WF_EITHER(a==116,a==119)){
   uint k=roomVariant(a,1,6);
   mark(a-1,k==0?int2(130,1):k==1?int2(75,91):k==2?int2(25,21):
            k==3?int2(45,145):k==4?int2(5,135):int2(25,16));
   return;
  }
- if(a==122||a==123){
+ if(WF_EITHER(a==122,a==123)){
   uint k=roomVariant(a,4,3);
   if(a==123)markWaypoint(k==0?int2(279,279):k==1?int2(344,119):int2(14,119));
   mark(a+1,k==0?int2(68,333):k==1?int2(258,368):int2(228,13));
@@ -866,7 +1239,8 @@ void otherActs(bool observedSite){
   mark(155,k==0?int2(394,205):k==1?int2(205,20):k==2?int2(206,391):int2(20,205));
   return;
  }
- if((a>=125&&a<=127)||a==135){
+#endif
+ if(WF_EITHER((WF_BOTH(a>=125,a<=127)),a==135)){
   // The Furnace uses the same four layouts, with Uber Izual at the chest.
   uint2 r=levelRng(a);
   uint2 child=newRoom(r);
@@ -875,47 +1249,65 @@ void otherActs(bool observedSite){
   return;
  }
  if(a==40){gate(41);return;}
- if(a>=41&&a<=45){gate(a-1);if(a<45)gate(a+1);return;}
+ if(WF_BOTH(a>=41,a<=45)){gate(a-1);if(a<45)gate(a+1);return;}
  if(a==46){mark(162,tombDoor(boss));return;}
- if(a>=52&&a<=54){
+ if(WF_BOTH(a>=52,a<=54)){
   uint2 r=levelRng(a);LOOP for(uint j=0;j<4;j+=stepOnce)roll(r);
   LOOP for(uint k=0;k<4;k+=stepOnce){
    uint f=roll(r)&1;
    if(k==0)pin(a-1,0,(a==52?155:152)-5*f);
    if(k==1){if(a==54)pin(74,73,73);else pin(a+1,12,15);}
    if(k==2)pin(a-1,(a==52?149:147)-10*f,0);
-   if(k==3&&a!=54){if(a==52)f=0;pin(a+1,132+10*f,135+10*f);}
+   if(WF_BOTH(k==3,a!=54)){if(a==52)f=0;pin(a+1,132+10*f,135+10*f);}
    LOOP for(uint t=0;t<4;t+=stepOnce)roll(r);
   }return;
  }
 
- if(a>=75&&a<=83){
+ if(WF_BOTH(a>=75,a<=83)){
   if(a==75)gate(76);
-  if(a>=76&&a<=78){if(a==76)gate(75);if(a==78)gate(79);LOOP for(uint i=76;i<=78;i+=stepOnce)if(a!=i)gate(i);}
+  if(WF_BOTH(a>=76,a<=78)){if(a==76)gate(75);if(a==78)gate(79);LOOP for(uint i=76;i<=78;i+=stepOnce)if(a!=i)gate(i);}
   if(a>=79){gate(a-1);if(a!=83)gate(a+1);}
-  if(a>=76&&a<=78)jungle();
-  if(a>=79&&a<=81){
+  if(WF_BOTH(a>=76,a<=78))jungle();
+  if(WF_BOTH(a>=79,a<=81)){
+#ifdef WF_PIXEL_MAP
+   if(WF_EITHER(!observedSite,a>=80)){
+    int2 wp=kurastPreset(area,observedSite);
+    if(!observedSite){
+     if(wp.x)markWaypoint(wp);
+     if(a>=80){
+      if(temples.x)mark(94+(a-80)*2,unpack(temples.x-1));
+      if(temples.y)mark(95+(a-80)*2,unpack(temples.y-1));
+     }
+    }
+#else
    if(!observedSite){
     int2 wp=kurastPreset(area,false);
     if(wp.x)markWaypoint(wp);
+#endif
    }
+#ifndef WF_PIXEL_MAP
    if(a>=80)kurastPreset(area,true);
+#endif
   }
   return;
  }
- if(a==106&&riverPin.x&&inside(riverPin,orig,span)){
+ if(WF_BOTH(WF_BOTH(a==106,riverPin.x),inside(riverPin,orig,span))){
    gate(105);
    mark(107,riverPin-orig);mesaWaypoint(riverPin-orig);return;
  }
- if(a>=103&&a<=106){
+ if(WF_BOTH(a>=103,a<=106)){
   if(a!=103)gate(a-1);
   if(a!=106)gate(a+1);
+#ifdef WF_PIXEL_MAP
+  if(a==105)izualPending=true;
+#else
   if(a==105)izual();
+#endif
   return;
  }
 
  if(a==111)markWaypoint(span.x==800?int2(779,269):int2(299,749));
- if(a>=109&&a<=112){if(a!=109)gate(a-1);if(a!=112)gate(a+1);else if(span.x==320)pin(113,171,47);else pin(113,47,146);return;}
+ if(WF_BOTH(a>=109,a<=112)){if(a!=109)gate(a-1);if(a!=112)gate(a+1);else if(span.x==320)pin(113,171,47);else pin(113,47,146);return;}
  if(a==117){if(span.x==800){pin(115,737,152);pin(118,52,146);}else{pin(115,152,742);pin(118,146,57);}return;}
  loadMazeInfo();mazeRequest=get_mInfo(area);
 }
@@ -926,7 +1318,7 @@ void spiderTargets(){
  LOOP for(uint k=0;k<4;k+=stepOnce){
   uint f=roll(r)%3;
   if(k==2)mark(76,int2(80,0)+unpack(getOffset(659,f)));
-  if(k==3&&a==85)mark(165,int2(80,80)+unpack(getOffset(663,f)));
+  if(WF_BOTH(k==3,a==85))mark(165,int2(80,80)+unpack(getOffset(663,f)));
   LOOP for(uint t=0;t<4;t+=stepOnce)roll(r);
  }
 }

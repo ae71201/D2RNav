@@ -30,7 +30,11 @@ bool kurastPrefix(uint root){
     }
     uint2 s=uint2(root,666);
     uint4 values=0;
+#ifdef WF_PIXEL_MAP
+    [loop]for(uint i=1;i<=12;i++){
+#else
     [unroll]for(uint i=1;i<=12;i++){
+#endif
         s=next64(s);
         values=uint4(values.yzw,s.x);
         if(i==4||i==5||i>=9){
@@ -40,6 +44,27 @@ bool kurastPrefix(uint root){
     return false;
 }
 // A whole schedule must match. Never choose a different model per tile.
+#ifdef WF_PIXEL_MAP
+bool matchesEdge(uint root,uint f,bool secondary,uint size){
+    uint3 range=edgeRange(2*f+uint(secondary));
+    [loop]for(uint j=0;j<range.y;j++){
+        uint selection=edgeSelections[range.x+j];
+        uint2 s=uint2(root,666);
+        uint tick=0;
+        bool valid=true;
+        [loop]for(uint i=0;i<size;i++){
+            uint tag=getroomWords(range.z+i);
+            uint v=observedTile(int(tag&1023)+gridDelta,f);
+            uint next=((tag>>10)&63u)+((selection>>((tag>>16)&31u))&31u);
+            if(!v)continue;
+            [loop]while(tick<next){s=next64(s);tick++;}
+            if((f<4?s.x%12+1:(tag>>21)-s.x%max(1u,tag>>21))!=v){valid=false;break;}
+        }
+        if(valid)return true;
+    }
+    return false;
+}
+#else
 bool matchesEdge(uint root,uint f,bool secondary,uint size){
     uint3 range=edgeRange(2*f+uint(secondary));
     [loop]for(uint j=0;j<range.y;j++){
@@ -60,6 +85,7 @@ bool matchesEdge(uint root,uint f,bool secondary,uint size){
     }
     return false;
 }
+#endif
 #endif
 
 uint pairKey(uint2 v){return v.x|(v.y<<16);}
@@ -108,7 +134,15 @@ bool confirmGame(uint g,uint f){
     // Both rooms must agree on the order, but can start at different ticks.
     [loop]for(uint pass=0;pass<=(f>=6?1u:0u);pass++){
         invertOrder=pass!=0;
+#ifdef WF_PIXEL_MAP
+        bool confirmed=true;
+        [loop]for(uint side=0u;side<2u;side++){
+            if(!verifyStarts(g,f,side!=0u)){confirmed=false;break;}
+        }
+        if(confirmed)return true;
+#else
         if(verifyStarts(g,f,false)&&verifyStarts(g,f,true))return true;
+#endif
     }
     return false;
 }
@@ -162,7 +196,14 @@ void invert(uint model,uint f,uint width,uint guess,uint share,uint task){
     uint size=fromGuard?guardSize(f):ruleAt(at+3),src=fromGuard?size*model:ruleAt(at+2);
     uint Q=off+n,R=Q+((n*n+1)>>1);
     float target[18],z[18],budget[18];
+#ifdef WF_PIXEL_MAP
+    int upper[18];
+    // On descent a.x already holds the integer pick of the parent.
+    // A rejected branch and the final row can resume from the scalar.
+    int lastPick=0;
+#else
     int coef[18],upper[18];
+#endif
     // Shift observations in from the high row down to row zero. A dynamic
     // private array here made RDNA reserve a scratch stack for every thread.
     // Preserve the ascending dot-product order and the final 0.5 component.
@@ -211,7 +252,11 @@ void invert(uint model,uint f,uint width,uint guess,uint share,uint task){
     float4 a=0,b=0,c=0,d=0;
     // Keep the parent and remaining budget live on descent. Only the
     // reverse step needs the saved state of a row with a candidate.
+#ifdef WF_PIXEL_MAP
+    uint paths[19];uint parent=0;
+#else
     uint paths[19],partial[18];uint parent=0;
+#endif
     paths[n]=((share<<8)-1)<<16;
     int row=int(n)-1;float available=float(n)*.25+.002;bool enter=true;
     // The six guard tags in Kurast produce much shorter vectors. Split
@@ -237,19 +282,36 @@ void invert(uint model,uint f,uint width,uint guess,uint share,uint task){
             float w=sqrt(max(0,available))/abs(diag)+.00003;
             pick=int(ceil(mid-w));end=int(floor(mid+w));
         }else{
+#ifdef WF_PIXEL_MAP
+            pick=lastPick+1;
+            available=budget[row];mid=z[row];end=upper[row];
+#else
             parent=partial[row];available=budget[row];
             mid=z[row];pick=coef[row]+1;end=upper[row];
+#endif
         }
         if(pick>end){
+#ifdef WF_PIXEL_MAP
+            // Undo exactly the parent contribution in modulo-2^32 arithmetic.
+            // At the top a.x is zero and off+n is the first valid Q word.
+            lastPick=int(a.x);
+            parent-=matrixAt(off+row+1)*uint(lastPick);
+#endif
             a=float4(a.yzw,b.x);b=float4(b.yzw,c.x);
             c=float4(c.yzw,d.x);d=float4(d.yzw,0);
             row++;enter=false;continue;
         }
         if(enter){
-            partial[row]=parent;budget[row]=available;
-            upper[row]=end;z[row]=mid;
+#ifndef WF_PIXEL_MAP
+            partial[row]=parent;
+#endif
+            budget[row]=available;upper[row]=end;z[row]=mid;
         }
+#ifdef WF_PIXEL_MAP
+        lastPick=pick;
+#else
         coef[row]=pick;
+#endif
         // Each model worker owns 256 integer slots. High nodes may span
         // several workers. Below the split, one midpoint owner walks the
         // entire subtree. A tiny or zero weight still has one integer slot.

@@ -26,9 +26,9 @@ GRID = resources.SHADERS + "cs_light_grid_c.bin"
 COMMITTED_MAP = {
     "vs_ui_v.bin": "52c46f29d600246738d86ed073f056fbca1750657a83ad27a69361655c331612",
     "ps_global_attenuation_p.bin": "2ac864b8d197d83955dced772bd32528385d55fedc9c53561da21ce034e24a67",
-    "cs_light_bin_c.bin": "06704ab0911111f512ac6adc00dc1f6924505184f2da75fe962411f8f2698573",
-    "cs_light_grid_c.bin": "c7953cc2072f7be19ae78ce50b8a6e58c1c4b2fb75d4ce0ad57d195540f03659",
-    "ps_ui_p.bin": "3a45d25d3a55634e382e06ea0bf4bbfa4dfc00f4c16ee14b4e9148c2e65215f6",
+    "cs_light_bin_c.bin": "80faaf3d8cd3df2e3a56e2d7fe99b30da3f9aac4f0b2962a0bbd176c31a74562",
+    "cs_light_grid_c.bin": "b03457d85a488131d8e87fd297aa6abd4a2916321577ac4fcf8a8f35f0fa4457",
+    "ps_ui_p.bin": "766ba91af08a4fd54b89f8a50f488551fe79039d1046477103b4a82ccb7f7c8d",
 }
 COMMITTED_ICONS = {
     "data/hd/global/ui/automap/units.sprite": "ffd3c7fca44c8324ff7f6988fb015954a60cd1ad2b1bd81f69d2a3aed64866ad",
@@ -155,7 +155,7 @@ class PackageTests(unittest.TestCase):
 
 
     def check_desktop_parity(self, report, digest):
-        # The 4.3.1 archive pairs a saved desktop preset and a randomized
+        # Desktop parity reports pair a saved preset and a randomized
         # source export for each language and mode, including ZIP digests.
         self.assertIs(report["initialResetAndEmptyEqual"], True)
         self.assertIs(type(report["seed"]), int)
@@ -200,7 +200,7 @@ class PackageTests(unittest.TestCase):
         report = json.loads((EDITOR / f"validation-{VERSION}.json").read_bytes())
         self.assertEqual((EDITOR / "SHA256SUMS").read_text("ascii").strip(), digest + "  " + exe.name)
         checks = report["checks"]
-        if VERSION == "4.3.1" and isinstance(checks, list):
+        if isinstance(checks, list):
             self.check_desktop_parity(report, digest)
             return
         self.assertEqual(report["exe"], digest)

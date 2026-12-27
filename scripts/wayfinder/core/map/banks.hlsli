@@ -1,11 +1,82 @@
 // Seed recovery is finished. Field data uses rows 0..424. The map
 // work area starts at 576 and uses offsets through 403. Keep the two
 // read-only banks outside those live spans. Each loader runs on one lane.
+#ifdef WF_PIXEL_MAP
+// Only exits and the two fixed spider rooms consume coordinates.
+uint get_coordinates(uint i){
+ uint xy=fetch(4324u+(i>>1u))>>(16u*(i&1u));
+ return (xy&255u)|((xy&0xff00u)<<8);
+}
+#else
 uint get_pieceTable(uint i){return lookup[988+(i>>2)][i&3];}
 uint get_pieceData(uint i){return lookup[1056+(i>>2)][i&3];}
 uint get_coordinates(uint i){return lookup[1081+(i>>2)][i&3];}
+#endif
 uint get_families(uint i){return lookup[1108+(i>>2)][i&3];}
+#ifdef WF_PIXEL_MAP
+uint get_mInfo(uint i){
+ uint row=fetch(4468u+i/24u),bit=1u<<(i%24u);
+ if(!(row&bit))return 0u;
+ return fetch(4474u+(row>>24)+countbits(row&(bit-1u)));
+}
+#else
 uint get_mInfo(uint i){return lookup[1117+(i>>2)][i&3];}
+#endif
+#ifdef WF_PIXEL_MAP
+void loadRoomRows(){
+ // The low 24 bits form an occupancy mask. The high byte counts
+ // descriptors in earlier groups. Retain spider presets 659 and 663.
+ lookup[988]=uint4(0x0u,0x0u,0x0u,0x0u);
+ lookup[989]=uint4(0x0u,0x0u,0x780u,0x4000000u);
+ lookup[990]=uint4(0x4000000u,0x4000000u,0x4000000u,0x4000000u);
+ lookup[991]=uint4(0x4000000u,0x4f00000u,0x80001ffu,0x11000000u);
+ lookup[992]=uint4(0x11000000u,0x11000000u,0x110ff000u,0x190f00ffu);
+ lookup[993]=uint4(0x25fe0000u,0x2c000021u,0x2e000000u,0x2e000000u);
+ lookup[994]=uint4(0x2e000000u,0x2e000000u,0x2e000000u,0x2e008800u);
+ lookup[995]=uint4(0x30800000u,0x3100007fu,0x387f8000u,0x40000000u);
+ lookup[996]=uint4(0x40ff0000u,0x48000000u,0x48000000u,0x48007000u);
+ lookup[997]=uint4(0x4b000000u,0x4b000000u,0x4b000000u,0x4b000000u);
+ lookup[998]=uint4(0x4b000000u,0x4b000000u,0x4b3ffc00u,0x57000000u);
+ lookup[999]=uint4(0x57fc0000u,0x5d000003u,0xaa000009u,0xaa000011u);
+ lookup[1000]=uint4(0xaa000019u,0xaa000019u,0xc9000021u,0xc9000021u);
+ lookup[1001]=uint4(0xc9000029u,0xc9000031u,0xc900003au,0xc8000041u);
+ lookup[1002]=uint4(0xc8000049u,0xc8000041u,0xc8000051u,0x9d000059u);
+ lookup[1003]=uint4(0x9d000061u,0x9d000069u,0x9d000071u,0xca005cb2u);
+ lookup[1004]=uint4(0xca0064c2u,0xca006cd2u,0xca0074e2u,0xcb007cf2u);
+ lookup[1005]=uint4(0xcb008502u,0xcb008d12u,0xcb009522u,0x9e000131u);
+ lookup[1006]=uint4(0x9e000131u,0x9e000131u,0x9e000139u,0x9f000141u);
+ lookup[1007]=uint4(0x9f000131u,0x9f000149u,0x9f000151u,0x9c000159u);
+ lookup[1008]=uint4(0x9c000159u,0x9c000161u,0x9c000161u,0xcc000169u);
+ lookup[1009]=uint4(0xcc000171u,0xcc000179u,0xcc000181u,0xc8000189u);
+ lookup[1010]=uint4(0xc8000191u,0xc8000199u,0xc80001a1u,0xa00001a9u);
+ lookup[1011]=uint4(0x70ddb3u,0x76e9cbu,0xcd7cf5e3u,0xcd7f01fbu);
+ lookup[1012]=uint4(0xcd7cf9fbu,0xcd830a0bu,0xce87121bu,0xce8f1a2bu);
+ lookup[1013]=uint4(0xce952643u,0xce97165bu,0x51000261u,0x51000269u);
+ lookup[1014]=uint4(0x50000261u,0x50000271u,0x5d000279u,0x5d000281u);
+ lookup[1015]=uint4(0x5d000289u,0x5d000279u,0xcf000291u,0xcf000299u);
+ lookup[1016]=uint4(0xcf0002a1u,0xcf0002a9u,0xc8000011u,0xc8000299u);
+ lookup[1017]=uint4(0xc80002a1u,0xc80002b1u,0x6a000002u,0xa1000001u);
+ lookup[1018]=uint4(0xa1000001u,0xd00002b9u,0xd00002c1u,0xd00002c9u);
+ lookup[1019]=uint4(0xd00002d1u,0xd10002d9u,0xd10002e1u,0xd10002e9u);
+ lookup[1020]=uint4(0xd10002f1u,0xc80002f9u,0xc8000301u,0xc8000309u);
+ lookup[1021]=uint4(0xc8000311u,0xd201931au,0xd2019b2au,0xd2012b3au);
+ lookup[1022]=uint4(0xd2019f42u,0xc801a74au,0xc801ab52u,0xc8019f3au);
+ lookup[1023]=uint4(0xc801af5au,0x0u,0x0u,0x0u);
+ lookup[1081]=uint4(0xb150000u,0x140b0b14u,0x12140814u,0x262d261eu);
+ lookup[1082]=uint4(0x190f0f19u,0x12251e0fu,0x819170au,0x48002608u);
+ lookup[1083]=uint4(0xf0c4300u,0x390043u,0x413e3734u,0x51b0525u);
+ lookup[1084]=uint4(0x32253c2au,0xf3e1e3eu,0x322a1e16u,0x2f2d4332u);
+ lookup[1085]=uint4(0x39052514u,0x1b141619u,0x2a23431eu,0x262b2b2bu);
+ lookup[1086]=uint4(0x2b261235u,0x172b3a12u,0x51a2b17u,0x14100515u);
+ lookup[1087]=uint4(0x141b1910u,0x1411191bu,0x1e0a1916u,0x3d362e13u);
+ lookup[1088]=uint4(0x341a0b31u,0x3f2d3a17u,0x292b0b2bu,0xb170b21u);
+ lookup[1089]=uint4(0x29172921u,0x312e1f2bu,0x3115132eu,0x1d151315u);
+ lookup[1090]=uint4(0x131a182eu,0x311f131fu,0x15151533u,0x1e1e3315u);
+ lookup[1091]=uint4(0x231e1e23u,0x1e0b061eu,0x230b0b1eu,0x6371e06u);
+ lookup[1092]=uint4(0x230a140au,0x4123190au,0x3b193bu,0x1c333728u);
+ lookup[1093]=uint4(0x17241715u,0xb132633u,0x3b0b1f40u,0x10131810u);
+ lookup[1094]=uint4(0x3b10061du,0x103b1310u,0x0u,0x0u);
+#else
 void loadRoomRows(){
  // pieceTable (272 words)
  lookup[988]=uint4(0x0u,0x1010101u,0x2020202u,0x2020202u);
@@ -132,6 +203,7 @@ void loadRoomRows(){
  lookup[1105]=uint4(0x170015u,0x170024u,0x260033u,0xb0013u);
  lookup[1106]=uint4(0x1f0040u,0x3b000bu,0x180010u,0x100013u);
  lookup[1107]=uint4(0x6001du,0x3b0010u,0x130010u,0x10003bu);
+#endif
  // families (34 words)
  lookup[1108]=uint4(0x1510000u,0x14c0000u,0x1510159u,0x14c0000u);
  lookup[1109]=uint4(0x155u,0x15d014cu,0x1c00000u,0x1c00000u);
@@ -143,6 +215,32 @@ void loadRoomRows(){
  lookup[1115]=uint4(0x3fa0000u,0x40203feu,0x40a0406u,0x4360000u);
  lookup[1116]=uint4(0x4360000u,0x43au,0x0u,0x0u);
 }
+#ifdef WF_PIXEL_MAP
+void loadMazeInfo(){
+ lookup[1117]=uint4(0xedff00u,0xe803cf3u,0x19fffffbu,0x303ff005u);
+ lookup[1118]=uint4(0x3cde0830u,0x4500b7ecu,0x780103u,0x780403u);
+ lookup[1119]=uint4(0x780603u,0x780403u,0x780403u,0x780103u);
+ lookup[1120]=uint4(0x780103u,0x780103u,0x780103u,0x282404u);
+ lookup[1121]=uint4(0x282404u,0x281804u,0x281404u,0x281004u);
+ lookup[1122]=uint4(0x280c04u,0x280604u,0x320a07u,0x3c0c08u);
+ lookup[1123]=uint4(0x3c0e08u,0x3c1008u,0x3c0c0au,0x3c0e0au);
+ lookup[1124]=uint4(0x3c100au,0x3c120au,0x23c060du,0x63c0c0du);
+ lookup[1125]=uint4(0xe3c0e0du,0x50040eu,0x50040fu,0x50040fu);
+ lookup[1126]=uint4(0x50040fu,0x1a500411u,0x1a500611u,0x1e500611u);
+ lookup[1127]=uint4(0x1a500c11u,0x24500411u,0x2c500611u,0x500611u);
+ lookup[1128]=uint4(0x30321212u,0x30320e12u,0x36320a12u,0x143c0a0du);
+ lookup[1129]=uint4(0x5c500611u,0x5c500611u,0x5c500611u,0x5c500611u);
+ lookup[1130]=uint4(0x5c500611u,0x5c500611u,0x5c500611u,0x3c3d13u);
+ lookup[1131]=uint4(0x500417u,0x500417u,0x62460418u,0x62460418u);
+ lookup[1132]=uint4(0x62460418u,0x62460418u,0x460418u,0x460418u);
+ lookup[1133]=uint4(0x3e3c2019u,0x3c0619u,0x443c1016u,0x4a3c3016u);
+ lookup[1134]=uint4(0x5278061cu,0x68500a21u,0x69400121u,0x72500a21u);
+ lookup[1135]=uint4(0x68a00121u,0x68500f21u,0x68a00121u,0xc80420u);
+ lookup[1136]=uint4(0xc80420u,0x780323u,0x780323u,0x780323u);
+ lookup[1137]=uint4(0x7e500922u,0x82500922u,0x7e500922u,0x7e500922u);
+ lookup[1138]=uint4(0x56282404u,0x780323u,0x0u,0x0u);
+}
+#else
 void loadMazeInfo(){
  // mInfo (137 words)
  lookup[1117]=uint4(0x0u,0x0u,0x0u,0x0u);
@@ -181,6 +279,7 @@ void loadMazeInfo(){
  lookup[1150]=uint4(0x7e500922u,0x56282404u,0x0u,0x780323u);
  lookup[1151]=uint4(0x0u,0x0u,0x0u,0x0u);
 }
+#endif
 
 uint get_bkey(uint i){return lookup[432+(i>>2)][i&3];}
 uint get_bval(uint i){return lookup[466+(i>>2)][i&3];}
@@ -188,6 +287,28 @@ uint get_layoutInfo(uint i){return lookup[500+(i>>2)][i&3];}
 uint get_rows10(uint i){return lookup[533+(i>>2)][i&3];}
 uint get_desertRows(uint i){return lookup[566+(i>>2)][i&3];}
 void loadOutdoorRows(){
+#ifdef WF_PIXEL_MAP
+ lookup[432]=uint4(0x10000000u,0x00000fffu,0x00000fffu,0x03000828u);
+ lookup[433]=uint4(0x00020524u,0x00050914u,0x00000fffu,0x00060928u);
+ lookup[434]=uint4(0x0400099eu,0x00010518u,0x00000fffu,0x00000fffu);
+ lookup[435]=uint4(0x00000fffu,0x0020079au,0x00000fffu,0x00000fffu);
+ lookup[436]=uint4(0x01000520u,0x003017a8u,0x00000fffu,0x00000fffu);
+ lookup[437]=uint4(0x00000fffu,0x02000696u,0x00000fffu,0x00000fffu);
+ lookup[438]=uint4(0x00080a24u,0x00030614u,0x00402a1eu,0x00040628u);
+ lookup[439]=uint4(0x0010069eu,0x00070a18u,0x00000fffu,0x00000fffu);
+ lookup[440]=uint4(0xff0d2a05u,0x250aff20u,0x24002910u,0xffff1f22u);
+ lookup[441]=uint4(0xffffffffu,0x031b0217u,0xff11ff0bu,0x07180e27u);
+ lookup[442]=uint4(0x21ff11ffu,0x1cff01ffu,0xff21ff08u,0x121e161au);
+ lookup[443]=uint4(0x1a132717u,0x19ff1dffu,0x16010e02u,0xff14ff1du);
+ lookup[444]=uint4(0x1e0c181bu,0x06ff14ffu,0x121c0703u,0xff06ff19u);
+ lookup[445]=uint4(0x08ff0bffu,0x031b0217u,0xff11ff0bu,0x07180e27u);
+ lookup[446]=uint4(0x21ff11ffu,0x1c0c0113u,0xff21ff08u,0x121e161au);
+ lookup[447]=uint4(0x1a132717u,0x19ff1dffu,0x16010e02u,0xff14ff1du);
+ lookup[448]=uint4(0x1e0c181bu,0x06ff14ffu,0x121c0703u,0xff06ff19u);
+ lookup[449]=uint4(0x1b0823ffu,0x1828110bu,0x0c21ff23u,0x1eff2108u);
+ lookup[450]=uint4(0x261a1317u,0x14160102u,0xff1e0c1bu,0x06121c03u);
+ lookup[451]=uint4(0x0f150409u,0x00000000u,0x00000000u,0x00000000u);
+#else
  // bkey (136 words)
  lookup[432]=uint4(0x29614a1eu,0x2a614928u,0x2b518928u,0x2c69ea24u);
  lookup[433]=uint4(0x6a000696u,0x295187a8u,0x2aa18a24u,0x2ba24524u);
@@ -258,6 +379,7 @@ void loadOutdoorRows(){
  lookup[497]=uint4(0x12u,0x8u,0x1cu,0x1u);
  lookup[498]=uint4(0x12u,0x27u,0x13u,0x17u);
  lookup[499]=uint4(0x21u,0x18u,0x1eu,0x19u);
+#endif
  // layoutInfo (129 words)
  lookup[500]=uint4(0x100000au,0x3030302u,0x4030303u,0x100000cu);
  lookup[501]=uint4(0x3030302u,0x7060503u,0x308000bu,0x3030303u);
@@ -292,6 +414,24 @@ void loadOutdoorRows(){
  lookup[530]=uint4(0x50e000bu,0x3030306u,0x7030303u,0x30e000au);
  lookup[531]=uint4(0x3030303u,0x4030303u,0xc19000au,0xc0c0c0cu);
  lookup[532]=uint4(0x7030306u,0x0u,0x0u,0x0u);
+#ifdef WF_PIXEL_MAP
+ // Each ten-cell strip has five pairs. Decode all five selectors
+ // from a single header, leaving the original room order untouched.
+ lookup[533]=uint4(0x62019201u,0x62016201u,0xa2016201u,0xd201u);
+ lookup[534]=uint4(0x0u,0x72010000u,0xc201u,0x5201u);
+ lookup[535]=uint4(0x15201u,0x10001u,0x4201f201u,0xb2014201u);
+ lookup[536]=uint4(0xe2010000u,0xf2010000u,0x42018201u,0x42014201u);
+ lookup[537]=uint4(0xd2019201u,0x6201e201u,0xc2014201u,0xb201f201u);
+ lookup[538]=uint4(0x5601u,0x10000u,0xc2018201u,0xd2016201u);
+ lookup[539]=uint4(0xa201e201u,0x66016201u,0x46014201u,0x76010000u);
+ lookup[540]=uint4(0x208420u,0x521083u,0x521086u,0x521087u);
+ lookup[541]=uint4(0xb52528u,0xc21087u,0xd21087u,0xb7bdeeu);
+ lookup[542]=uint4(0x208630u,0x1393deeu,0x521094u,0x108630u);
+ lookup[543]=uint4(0x1521087u,0x1393d56u,0x18b8420u,0x20e420u);
+ lookup[544]=uint4(0x108420u,0xb7bd56u,0x18b8630u,0x1521083u);
+ lookup[545]=uint4(0x1521086u,0xb7bf4eu,0x1b21087u,0xc21083u);
+ lookup[546]=uint4(0xd21086u,0x11b8420u,0x0u,0x0u);
+#else
  // rows10 (130 words)
  lookup[533]=uint4(0x62019201u,0x62016201u,0x62016201u,0x62016201u);
  lookup[534]=uint4(0xa2016201u,0xd201u,0x0u,0x0u);
@@ -326,6 +466,7 @@ void loadOutdoorRows(){
  lookup[563]=uint4(0xc201u,0x0u,0x0u,0x0u);
  lookup[564]=uint4(0xf2010000u,0x62019201u,0x62016201u,0x62016201u);
  lookup[565]=uint4(0xd2016201u,0x6201e201u,0x0u,0x0u);
+#endif
  // desertRows (40 words)
  lookup[566]=uint4(0x28u,0x122au,0x112cu,0x112eu);
  lookup[567]=uint4(0x30u,0x28u,0x112au,0x122cu);

@@ -5,12 +5,13 @@ uint3 voxel(uint k){return uint3(k%32,k/1024,(k/32)%32);}
 float piece(uint word,uint k){return -float(1u+((word>>(11u*(k%3u)))&2047u))/2048.f;}
 uint loadPart(uint k){
  float v=-grid[voxel(k)].w*2048.f;
- return v>=1.f&&v<=2048.f&&round(v)==v ? uint(v)-1u : 0u;
+ // The tests have no side effects. Avoid splitting a wave for each range check.
+ return and(and(v>=1.f,v<=2048.f),round(v)==v) ? uint(v)-1u : 0u;
 }
 uint readWord(uint k){return loadPart(k)|(loadPart(k+1u)<<11u)|(loadPart(k+2u)<<22u);}
 #define MONSTER_GRID 1
 #define CACHE_WIDE true
-#define MONSTER_PRIOR(i) readWord(3u*(i))
+#define MONSTER_PRIOR(i) gridHistory(i)
 namespace monster {
 #include "monster.hlsli"
 }

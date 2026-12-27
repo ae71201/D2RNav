@@ -1,12 +1,12 @@
 // Physical connections, independent of display labels and optional target slots.
 // Compare the lower area ID first. Stairs can be traversed in either direction.
 bool townArea(uint id){
- return id==1||id==40||id==75||id==103||id==109;
+ return WF_EITHER(WF_EITHER(WF_EITHER(id==1,id==40),id==75),WF_EITHER(id==103,id==109));
 }
 // These town departures have no fixed stair on either side. Keep the
 // exception directional even though the physical connection is two-way.
 bool townRedPortal(uint from,uint to){
- return (from==1&&to==39)||(from==109&&(to==121||(to>=133&&to<=136)));
+ return WF_EITHER((WF_BOTH(from==1,to==39)),(WF_BOTH(from==109,(WF_EITHER(to==121,(WF_BOTH(to>=133,to<=136)))))));
 }
 bool stationArea(uint id){
  uint u=id>>5;
@@ -14,6 +14,42 @@ bool stationArea(uint id){
  return (bits&(1u<<(id&31)))!=0;
 }
 bool connected(uint from,uint to){
+#ifdef WF_PIXEL_MAP
+ uint a=min(from,to),b=max(from,to),d=b-a;
+ uint bank=a>>5;
+ if(d==1u)return (((bank<3u?(bank<1u?4260495471u:(bank<2u?3242041119u:289929472u)):(bank<4u?241954736u:(bank<5u?15u:0u)))>>(a&31u))&1u)!=0u;
+ if(d>=32u)return WF_EITHER((WF_BOTH(a==1u,b==39u)),(WF_BOTH(a==4u,b==38u)));
+ // Sparse edge distances. The two offsets above 31 are handled above.
+ // Only test the contiguous range containing the lower level.
+ uint offsets=0u;
+ if(a<=17u){
+  if(WF_EITHER(a==0u,a-2u<3u))offsets=select(a==3u,0x4040u,0x40u);
+  if(a-5u<3u)offsets=select(a==5u,0x20u,select(a==6u,0x4020u,0x80020u));
+  if(a-9u<=3u)offsets=0x10u;
+  if(a==17u)offsets=4u;
+ }else if(a<=58u){
+  if(a==40u)offsets=0x480u;
+  if(a-41u<=1u)offsets=0x4000u;
+  if(a-43u<=3u)offsets=select(a<45u,select(a==43u,0x80000u,0x200000u),select(a==45u,0x2000u,0x17f00000u));
+  if(a==54u)offsets=0x100000u;
+  if(a==55u)offsets=0x10u;
+  if(a-57u<=1u)offsets=8u;
+ }else if(a<=89u){
+  if(a-66u<6u)offsets=1u<<((73u-a)&31u);
+  if(a==76u)offsets=0x304u;
+  if(a==78u)offsets=0x500u;
+  if(a-80u<4u)offsets=select(a<82u,select(a==80u,0xd000u,0x18800u),select(a==82u,0x30000u,0x20000u));
+  if(a==87u)offsets=8u;
+  if(a==89u)offsets=4u;
+ }else{
+  if(a==109u)offsets=0xf001000u;
+  if(a-111u<2u)offsets=0x4000u;
+  if(WF_EITHER(WF_EITHER(a==113u,a==115u),a==118u))offsets=4u;
+  if(a==117u)offsets=0x400u;
+  if(a==120u)offsets=0x100u;
+ }
+ return ((offsets>>(d&31u))&1u)!=0u;
+#else
  uint a=min(from,to),b=max(from,to);
  if(a<40){
   if(a==1)return b==2||townRedPortal(a,b);
@@ -46,15 +82,20 @@ bool connected(uint from,uint to){
  if(a==113||a==115||a==118)return b==a+1||b==a+2;
  if(a==120)return b==128;
  return (a==110||(a>=121&&a<124)||(a>=128&&a<132))&&b==a+1;
+#endif
 }
 
 bool atExit(uint from,uint to,uint flags,int2 local){
- if(from==46&&to>=66&&to<=72)return all(abs(local-tombDoor(to))<=12);
+ if(WF_BOTH(WF_BOTH(from==46,to>=66),to<=72))return all(abs(local-tombDoor(to))<=12);
  uint exact=(flags>>8)&~(flags>>16)&255;
  LOOP while(exact){
   uint i=firstbitlow(exact);exact&=exact-1;
   uint id=(WF_WORD(WF_IDS+(i>>2))>>(8*(i&3)))&255;
+#ifdef WF_PIXEL_MAP
+  if((id==to&&all(abs(local-unpack(WF_WORD(WF_POINTS+i)))<=12)))return true;
+#else
   if(id==to&&all(abs(local-unpack(WF_WORD(WF_POINTS+i)))<=12))return true;
+#endif
  }
  return false;
 }
@@ -63,12 +104,24 @@ bool atExit(uint from,uint to,uint flags,int2 local){
 // Validate a real exit on the newly resolved map, even after a pending frame
 // discarded the old public slots. A boss, chest or approximate gate won't do.
 bool atResolvedExit(uint to){
+#ifdef WF_PIXEL_MAP
+ uint2 order=resolvedOrder;
+#else
  uint2 order=uint2(routeIds(area),tailIds(area));
+#endif
  LOOP for(uint i=0;i<WF_CAPACITY;i++){
+#ifdef WF_PIXEL_MAP
+  uint id=(select(i<4u,order.x,order.y)>>(8*(i&3)))&255;
+#else
   uint id=(order[i>>2]>>(8*(i&3)))&255;
-  if(!id||id>136||(to&&id!=to)||(approximate&(1u<<i)))continue;
+#endif
+  if(WF_EITHER(WF_EITHER(!id,id>136),WF_EITHER((WF_BOTH(to,id!=to)),(approximate&(1u<<i)))))continue;
+#ifdef WF_PIXEL_MAP
+  uint p=cells[PIN_BASE+i];
+#else
   uint p=i<4?pins[i&3]:extraPins[i&3];
-  if(p&&all(abs(person-orig-unpack(p-1))<=12))return true;
+#endif
+  if(WF_BOTH(p,all(abs(person-orig-unpack(p-1))<=12)))return true;
  }
  return false;
 }

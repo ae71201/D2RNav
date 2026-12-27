@@ -195,6 +195,33 @@ def audit(binary, resources):
     print(f"Checked {len(resources)} resources and {len(modules)} modules.", flush=True)
 
 
+def version_resource(work):
+    """Use the editor's VERSION for both Explorer and the in-app version."""
+    from PyInstaller.utils.win32 import versioninfo as vi
+    from tools.nav import version
+
+    label = version()
+    numbers = (*map(int, label.removesuffix("pre").split(".")), 0)
+    fields = {
+        "FileDescription": NAME, "ProductName": "D2RNav",
+        "InternalName": NAME, "OriginalFilename": NAME + ".exe",
+        "FileVersion": label, "ProductVersion": label,
+    }
+    info = vi.VSVersionInfo(
+        ffi=vi.FixedFileInfo(filevers=numbers, prodvers=numbers,
+                             flags=2 if label.endswith("pre") else 0),
+        kids=[
+            vi.StringFileInfo([vi.StringTable("040904B0", [
+                vi.StringStruct(k, v) for k, v in fields.items()
+            ])]),
+            vi.VarFileInfo([vi.VarStruct("Translation", [0x409, 1200])]),
+        ],
+    )
+    path = work / "version.txt"
+    path.write_text(str(info), encoding="utf8")
+    return path
+
+
 def freeze(entry, files, work):
     args = [
         sys.executable,
@@ -210,6 +237,8 @@ def freeze(entry, files, work):
         "--noupx",
         "--name",
         NAME,
+        "--version-file",
+        str(version_resource(work)),
         "--icon",
         str(files["renderer/app.ico"]),
         "--specpath",

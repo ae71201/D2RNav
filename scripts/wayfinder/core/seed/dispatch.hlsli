@@ -418,6 +418,9 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
 #endif
    if(stage){
     loadTownRules(face);
+#ifdef WF_PIXEL_MAP
+    loadRetryTags(face);
+#endif
     // Only cold acquisition may borrow the geometry words.
     if(!known&&same&&WF_WORD(223)==SEED_BUSY&&
        WF_WORD(235)==(h^evidenceHash^WF_WORD(232)^WF_WORD(233)^WF_WORD(234))){
@@ -522,6 +525,46 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
     // A complete primary search always fits page zero. Later Kurast
     // pages with the same fingerprint carry the guard retry only.
     bool kurast=face==5&&countbits(fullViews)==1;
+#ifdef WF_PIXEL_MAP
+    uint selected=kurast&&resumeAt?0u:aligned&~useGuard;
+    [branch]if(selected){
+     loadTownQR(face,lane);
+     GroupMemoryBarrierWithGroupSync();
+    }
+    // At most three banks. Drain the current table before preparing the
+    // next. No loader is inside a view or order loop.
+    fromGuard=false;
+    LOOP for(uint bank=0;bank<3u;bank++){
+     LOOP for(uint views=selected;views;views&=views-1){
+#define EDGE_RETRY
+#include "search_view.hlsli"
+#undef EDGE_RETRY
+     }
+     // Only face 3 has a third bank. A pivot used a partial view, so
+     // it cannot lead to a full-view retry.
+     if(bank){
+      if(!edgePass)GroupMemoryBarrierWithGroupSync();
+      if(!edgePass||face!=3u||bank==2u)break;
+      loadCampRetry(lane);
+      GroupMemoryBarrierWithGroupSync();
+     }else{
+      uint pivots=aligned&useGuard;
+      if(!pivots){
+       bool retry=face>=2&&countbits(fullViews)==1&&(!found||(kurast&&resumeAt))&&!failed&&!moreWork;
+       GroupMemoryBarrierWithGroupSync();
+       if(retry&&kurast&&resumeAt<4u&&!lane)moreWork=1u;
+       if(!retry||(kurast&&!resumeAt))break;
+      }
+      selected=pivots?pivots:fullViews;
+      edgePass=!pivots;
+      fromGuard=pivots!=0u||face>=5;
+      if(fromGuard)loadGuardQR(face,lane);
+      if(edgePass&&face==5)loadKurastRetry(lane);
+      GroupMemoryBarrierWithGroupSync();
+      if(edgePass)GroupMemoryBarrierWithGroupSync();
+     }
+    }
+#else
     [branch]if((aligned&~useGuard)!=0u&&!(kurast&&resumeAt)){
      loadTownQR(face,lane);
      GroupMemoryBarrierWithGroupSync();
@@ -558,6 +601,7 @@ void main(uint3 group:SV_GroupID,uint lane:SV_GroupIndex){
 #undef EDGE_RETRY
      }
     }
+#endif
 #else
     LOOP for(uint views=aligned;views;views&=views-1){
 #include "search_view.hlsli"

@@ -57,8 +57,12 @@ float4 lineInk(uint glyph,uint n,uint x,uint y,float2 subpixel,float3 overrideHu
  int2 p=int2(floor(uv));
  float2 f=frac(uv);
  uint2 a=uint2(clamp(p,0,23)),b=uint2(clamp(p+1,0,23));
- float q=lerp(lerp(glyphCode(map.x+24*a.y+a.x),glyphCode(map.x+24*a.y+b.x),f.x),
-              lerp(glyphCode(map.x+24*b.y+a.x),glyphCode(map.x+24*b.y+b.x),f.x),f.y);
+ float4 taps=0.;
+ [loop]for(uint i=0u;i<4u;++i){
+   uint sub=map.x+24u*((i&2u)?b.y:a.y)+((i&1u)?b.x:a.x);
+   taps=float4(taps.yzw,glyphCode(sub));
+ }
+ float q=lerp(lerp(taps.x,taps.y,f.x),lerp(taps.z,taps.w,f.x),f.y);
  // Five levels per local pixel. The 0.075 bias keeps fine strokes visible.
  float dist=(q-7.5)*.2;
  float fill=saturate((dist+.075)*max(.5,scale)+.5);
@@ -228,12 +232,22 @@ float4 crown(float2 d){
  [branch]if(mapPixelsPerUnit.y>1.22){
   int2 p=int2(floor(d-.5));
   float2 f=smoothstep(.15,.85,frac(d-.5));
-  float4 a=prismSprite(14u,p),b=prismSprite(14u,p+int2(1,0));
-  float4 c=prismSprite(14u,p+int2(0,1)),e=prismSprite(14u,p+1);
-  a.rgb*=a.a;b.rgb*=b.a;c.rgb*=c.a;e.rgb*=e.a;
-  float4 ink=lerp(lerp(a,b,f.x),lerp(c,e,f.x),f.y);
+  float4 left=0,top=0,ink=0;
+  [loop]for(int k=0;k<4;k++){
+   float4 sampleInk=prismSprite(14u,p+int2(k&1,k>>1));
+   sampleInk.rgb*=sampleInk.a;
+   if(!(k&1))left=sampleInk;
+   else{
+    float4 pairInk=lerp(left,sampleInk,f.x);
+    if(k==1)top=pairInk;
+    else ink=lerp(top,pairInk,f.y);
+   }
+  }
   result=float4(ink.rgb/max(ink.a,.0001),ink.w);
- }else result=prismSprite(14u,int2(floor(d+.004f)));
+ }
+ #ifndef PACKAGED_UI
+ else result=prismSprite(14u,int2(floor(d+.004f)));
+ #endif
  return result;
  #else
  return prismSprite(14u,int2(floor(d+.004f)));
@@ -241,8 +255,7 @@ float4 crown(float2 d){
 }
 // Preserve the normal red boss core. Only the qualified Cow King has
 // the two outward gold horns. These fit the existing marker footprint.
-float4 cowKingIcon(float2 d){
- float4 core=prismSprite(16u,int2(floor(d+.004f)));
+float4 cowKingIcon(float2 d,float4 core){
  float2 p=float2(abs(d.x),-d.y);
  float2 v=p-float2(6.,2.5);
  float t=saturate(dot(v,float2(5.,2.))/29.);
@@ -256,22 +269,26 @@ float4 cowKingIcon(float2 d){
  float3 ink=lerp(float3(.02,.008,.003),gold,saturate(.58-edge));
  return float4(lerp(core.rgb,ink,saturate(1.25-edge)),max(core.a,saturate(1.25-edge)));
 }
-float4 body(float2 d,uint type,uint m,bool marked){
- float4 result=0;
- #ifdef CUSTOM_UI
+float4 body(float2 d,uint type,uint mask,bool marked){
+ bool crowned=type<4u&&marked;
  if(type>=4u)d/=BOSS_SCALE;
- [branch]if(type<4u&&marked)result=crown(d/1.0000);
+ float4 result=0;
+ #ifdef PACKAGED_UI
+ [branch]if(crowned&&mapPixelsPerUnit.y>1.22)result=crown(d);
  #else
- [branch]if(type<4u&&marked)result=crown(d/1.0000);
+ [branch]if(crowned)result=crown(d/1.0000);
  #endif
- else if(type==17u)result=cowKingIcon(d);
- else if(!type)result=circle(d,m);
  #if FIXED_MARKER
- else if(type<4u)result=circle(d,0u);
- else result=prismSprite(16u,int2(floor(d+.004f)));
+ else if(!crowned&&type<4u)result=circle(d,0u);
  #else
- else result=prismSprite(type>=4u?16u:liveTint(m)+7u,int2(floor(d+.004f)));
+ else if(!crowned&&!type)result=circle(d,mask);
  #endif
+ else{
+ uint id=crowned?14u:type>=4u?16u:liveTint(mask)+7u;
+ float4 core=prismSprite(id,int2(floor(d+.004f)));
+ result=core;
+ if(type==17u)result=cowKingIcon(d,core);
+ }
  return result;
 }
 float4 caption(float2 d,float x,uint title){return prismTitle(d+.004f,x,title);}
@@ -286,9 +303,9 @@ float4 lettering(float2 d,float x,uint info,uint flags){
 
 uint mapWord(uint i){return gridWord(112+i);}
 #define RECORD(i) gridWord((i)-144)
-uint head(uint j,uint limit){
+uint head(uint j,uint stop){
  uint v=(mapWord(j/3)>>((j%3)*10))&1023;
- [branch]if(limit==1024u){if(j>=gridWord(1552u))v=1024u;}
+ if(j>=stop)v=1024u;
  return v;
 }
 
@@ -304,7 +321,7 @@ uint baseImmunity(uint info){
   uint rules=7u^(p3NByte(18u,3u)>>5);
   [branch]if(rules>0u&&rules<4u){
    P3Stream n=p3Packet(2u,env[49].z);
-   [branch]if(n.state==0u&&(n.mode&~1u)==0x57460102u&&n.stamp==gridWord(87u)){
+   [branch]if(n.state==0u&&(n.mode&~1u)==0x57460102u&&n.stamp==markerStamp){
     result=63u;
     if(rules&1u)result&=info>>5;
     if(rules&2u)result&=info>>11;
@@ -385,11 +402,13 @@ float4 drawMap(float2 px,uint total,uint special){
  uint batches=0u;
  #endif
  [branch]if(total&&hot){
+  uint stop=0xffffffffu;
+  [branch]if(total==1024u)stop=gridWord(1552u);
   float reach=8.5;
   int2 a=max(0,int2(floor((lookupPx-reach)/32.f)));
   int2 b=min(int2(27,15),int2(floor((lookupPx+reach)/32.f)));
   [loop]for(int y=a.y;y<=b.y&&a.x<=b.x;y++){
-   uint j=head(uint(y*28+a.x),total),end=min(total,head(uint(y*28+b.x+1),total));
+   uint j=head(uint(y*28+a.x),stop),end=min(total,head(uint(y*28+b.x+1),stop));
    [loop]for(;j<end;j++){
     uint e;
     uint at=fixedFarm && j>=368u?896u+j-368u:376u+j;
@@ -400,7 +419,9 @@ float4 drawMap(float2 px,uint total,uint special){
      #if COW_CACHE
      // Only a history hit needs the camera. Decode it once per pixel.
      [branch]if(!haveCowHero){
-      cowHero=asfloat(uint2(gridWord(4u),gridWord(5u)))-float2(50000.,11480.);
+      uint2 hero=0u;
+      [loop]for(uint k=4u;k<=5u;++k)hero=uint2(hero.y,gridWord(k));
+      cowHero=asfloat(hero)-float2(50000.,11480.);
       haveCowHero=true;
      }
      float2 gap=float2(e&16383u,(e>>14u)&16383u)/16.-cowHero;

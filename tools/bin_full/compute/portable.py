@@ -2,6 +2,7 @@
 
 from hashlib import sha256
 import re
+import struct
 import subprocess
 
 from scripts.wayfinder.core.shad import replace_permutation, u32
@@ -9,27 +10,49 @@ from scripts.wayfinder.core.shad import replace_permutation, u32
 BIN = "data/hd/shaders/cs_light_bin_c.bin"
 GRID = "data/hd/shaders/cs_light_grid_c.bin"
 OPTIONS = b"__BIN_LAYOUT__"
-SIZES = b"__BIN_SIZES__"
+CAPTION_W = b"__BIN_CAPTION_W__"
+CAPTION_H = b"__BIN_CAPTION_H__"
 TITLES = b"__MONSTER_TITLES__"
 COW = b"__COW_CACHE__"
 DEFAULT_TITLES = (1,) * 16 + (0,) + (1,) * 4
 
 
 def caption_table(widths):
-    cells = re.findall(r"(\d+)u", widths.split("};")[0])
-    if len(cells) != 176:
-        raise ValueError("导航标签尺寸表应有 176 项")
-    return ", ".join("i32 " + v for v in cells).encode()
+    """Read the UI metrics once. BIN stores 176 width bytes then 176 height bytes."""
+    cells = [int(v) for v in re.findall(r"(\d+)u", widths.split("};")[0])]
+    if len(cells) != 176 or any(v > 0xffff for v in cells):
+        raise ValueError("导航标签尺寸表应有 176 项，每项宽高各占一个字节")
+    return bytes(v & 255 for v in cells) + bytes(v >> 8 for v in cells)
+
+
+def caption_hlsl(widths):
+    """Keep the UI's uint4 input format out of the compute shader."""
+    sizes = caption_table(widths)
+    tables = []
+    for name, offset in (("captionW", 0), ("captionH", 176)):
+        words = struct.unpack_from("<44I", sizes, offset)
+        values = ",".join(f"{word}u" for word in words)
+        tables.append(f"static const uint {name}[44]={{{values}}};\n")
+    return "".join(tables)
+
+
+def caption_literals(sizes):
+    if len(sizes) != 352:
+        raise ValueError("BIN 标签表与编辑器版本不匹配")
+    # DXC prints i32 literals in signed decimal, including packed widths >= 128.
+    return tuple(b", ".join(f"i32 {n}".encode() for n in struct.unpack_from("<44i", sizes, offset))
+                 for offset in (0, 176))
 
 
 def specialize(template, options, sizes):
     x, y, bottom = options
     if not (10 <= x <= 100 and 10 <= y <= 100 and 0 <= bottom <= 440):
         raise ValueError("导航布局超出范围")
-    if template.count(OPTIONS) != 1 or template.count(SIZES) != 1:
+    if any(template.count(key) != 1 for key in (OPTIONS, CAPTION_W, CAPTION_H)):
         raise ValueError("BIN 导航模板与编辑器版本不匹配")
     packed = str(x | (y << 8) | (bottom << 16)).encode()
-    return template.replace(OPTIONS, packed).replace(SIZES, sizes)
+    w, h = caption_literals(sizes)
+    return template.replace(OPTIONS, packed).replace(CAPTION_W, w).replace(CAPTION_H, h)
 
 
 def monster_layout(template, cells, cow):

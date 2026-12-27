@@ -92,8 +92,10 @@ float4 renderPins(float2 px,float2 origin,float2 limit,float2 units,float scale,
         float2 mark,lab,d;
 
         uint pos=base+25+7*idx;
-        mark=origin+asfloat(uint2(wordAt(pos+1),wordAt(pos+2)));
-        lab=origin+asfloat(uint2(wordAt(pos+3),wordAt(pos+4)));
+        uint4 coords=0;
+        [loop]for(uint n=1u;n<=4u;++n)coords=uint4(coords.yzw,wordAt(pos+n));
+        mark=origin+asfloat(coords.xy);
+        lab=origin+asfloat(coords.zw);
         #if MAP_MODE
         precise float2 q=(px-mark)/inkRatio;
         lab+=clamp(lab-mark,-captionGap,captionGap)*max(0.,inkRatio-1.);
@@ -114,7 +116,9 @@ float4 renderPins(float2 px,float2 origin,float2 limit,float2 units,float scale,
         precise float2 r=ART_LOCAL(px-lab);
         #endif
         [branch]if(all(abs(q)<=reach)){
-            d=asfloat(uint2(wordAt(pos+5),wordAt(pos+6)));
+            uint2 dir=0;
+            [loop]for(uint h=5u;h<=6u;++h)dir=uint2(dir.y,wordAt(pos+h));
+            d=asfloat(dir);
             float4 ink=paintEdge(scene,1000.,q,d,pin,t,scale);
             if(ink.a>0.){layer=ink;mask=0u;}
         }

@@ -4,6 +4,7 @@ import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
+from unittest.mock import patch
 
 import nav
 from scripts.wayfinder.core import navigation as cfg
@@ -12,6 +13,17 @@ from scripts.wayfinder.dual import wire
 
 
 class NavigationTests(unittest.TestCase):
+    def test_release_number(self):
+        with TemporaryDirectory() as tmp, patch.object(nav, "ROOT", Path(tmp)):
+            path = Path(tmp) / "VERSION"
+            for version in ("4.3.1", "4.4.0pre"):
+                path.write_text(version + "\n", encoding="ascii")
+                self.assertEqual(nav.version(), version)
+            for version in ("04.4.0pre", "4.4pre", "4.4.0preview", "4.4.0pre/"):
+                path.write_text(version, encoding="ascii")
+                with self.assertRaises(ValueError):
+                    nav.version()
+
     def setUp(self):
         tmp = TemporaryDirectory()
         self.addCleanup(tmp.cleanup)

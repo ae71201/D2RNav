@@ -1,9 +1,17 @@
+#ifdef WF_PIXEL_MAP
+// Two words per substitution. Desc, check offset and anchor ordinal
+// share the first. Free rectangle and first row share the second.
+uint subChecks(uint i){return (fetch(104u+(i>>1u))>>(15u*(i&1u)))&32767u;}
+uint subFirst(uint i){return (0x8183c0u>>(6u*i))&63u;}
+uint subCount(uint i){return (0xa212fu>>(5u*i))&31u;}
+#else
 uint subGroups(uint i){return fetch(0u+i);}
 uint subChecks(uint i){return ((fetch(156u+i/2u)>>(15u*(i%2u)))&32767u);}
 uint subTiles(uint i){return fetch(279u+((fetch(586u+i/3u)>>(9u*(i%3u)))&511u));}
 uint subFirst(uint i){return ((fetch(937u+i/5u)>>(6u*(i%5u)))&63u);}
 uint subCount(uint i){return ((fetch(938u+i/6u)>>(5u*(i%6u)))&31u);}
 uint freeRect(uint i){return ((fetch(939u+i/2u)>>(15u*(i%2u)))&32767u);}
+#endif
 uint presetInfo(uint i){return fetch(965u+((fetch(984u+i/6u)>>(5u*(i%6u)))&31u));}
 uint riverPair(uint i){return fetch(1012u+i);}
 uint bInfo(uint i){return fetch(1028u+i);}
@@ -17,6 +25,164 @@ uint idealDir(uint i){return ((fetch(1689u+i/10u)>>(3u*(i%10u)))&7u);}
 uint aroundX(uint i){return fetch(1692u+((fetch(1695u+i/16u)>>(2u*(i%16u)))&3u));}
 uint aroundY(uint i){return fetch(1696u+((fetch(1699u+i/16u)>>(2u*(i%16u)))&3u));}
 void initFields(){
+#ifdef WF_PIXEL_MAP
+ // A dictionary row holds up to six five-bit cell codes, padded with
+ // clears. The 856 row selectors follow the 168 dictionary entries.
+ lookup[0]=uint4(0x40090555u,0x440au,0x990555u,0x19440bu);
+ lookup[1]=uint4(0x1290755u,0x32440bu,0x1b90555u,0x55440bu);
+ lookup[2]=uint4(0x42490555u,0x6e4401u,0x32d70344u,0x87330au);
+ lookup[3]=uint4(0x3470344u,0x93330bu,0x3b70344u,0x9f330bu);
+ lookup[4]=uint4(0x4270344u,0xab330bu,0x34970344u,0xb73301u);
+ lookup[5]=uint4(0x25050133u,0xc3220au,0x5550133u,0xc6220bu);
+ lookup[6]=uint4(0x5a50133u,0xc9220bu,0x5f50133u,0xcc220bu);
+ lookup[7]=uint4(0x26450133u,0xcf2201u,0x6900a66u,0xd26600u);
+ lookup[8]=uint4(0x6900c66u,0x10e6600u,0x6900565u,0x1566500u);
+ lookup[9]=uint4(0x6900665u,0x1746500u,0x6900556u,0x1985600u);
+ lookup[10]=uint4(0x6900656u,0x1b15600u,0x6900154u,0x1cf5400u);
+ lookup[11]=uint4(0x6900145u,0x1d44500u,0x6900144u,0x1d84400u);
+ lookup[12]=uint4(0x26970244u,0x1dc3301u,0x47070244u,0x1e43300u);
+ lookup[13]=uint4(0x27770244u,0x1ec330au,0x7e70244u,0x1f4330bu);
+ lookup[14]=uint4(0x28550133u,0x1fc2201u,0x48a50133u,0x1ff2200u);
+ lookup[15]=uint4(0x28f50133u,0x202220au,0x9450133u,0x205220bu);
+ lookup[16]=uint4(0x9950a55u,0x2084500u,0x9e50a55u,0x23a5400u);
+ lookup[17]=uint4(0xa350a55u,0x26c450au,0xa850a55u,0x29e5401u);
+ lookup[18]=uint4(0xad50545u,0x2d03500u,0xb250554u,0x2e45300u);
+ lookup[19]=uint4(0xb750545u,0x2fd350au,0xbc50554u,0x3115301u);
+ lookup[20]=uint4(0xc140144u,0x32a3400u,0xc540144u,0x32e4300u);
+ lookup[21]=uint4(0xc940144u,0x332340au,0xcd40144u,0x3364301u);
+ lookup[22]=uint4(0xd150135u,0x33a2500u,0xd650153u,0x33d5200u);
+ lookup[23]=uint4(0xdb50135u,0x342250au,0xe050153u,0x3455201u);
+ lookup[24]=uint4(0xe540134u,0x34a2400u,0xe940143u,0x34d4200u);
+ lookup[25]=uint4(0xed40134u,0x351240au,0xf140143u,0x3544201u);
+ lookup[26]=uint4(0x898013u,0x1898213u,0xa048418u,0x1a04a409u);
+ lookup[27]=uint4(0xb4444u,0x1040108u,0x8090308u,0x18092012u);
+ lookup[28]=uint4(0x2224012u,0x898015u,0x1898213u,0x8090413u);
+ lookup[29]=uint4(0x18092012u,0xbc012u,0x1098113u,0x2098313u);
+ lookup[30]=uint4(0x10039007u,0x20223007u,0x8090012u,0x18092012u);
+ lookup[31]=uint4(0x20834014u,0x21834206u,0x9c444u,0x1098113u);
+ lookup[32]=uint4(0x9848318u,0x19a22309u,0x840016u,0x8090208u);
+ lookup[33]=uint4(0x18092012u,0xa8344u,0x1098113u,0x8090313u);
+ lookup[34]=uint4(0x18092012u,0x898017u,0x1898213u,0x10039007u);
+ lookup[35]=uint4(0x93044u,0x10091012u,0x18833014u,0x19a23206u);
+ lookup[36]=uint4(0x898013u,0x9048218u,0xb2209u,0x1040108u);
+ lookup[37]=uint4(0x10091012u,0x898015u,0x8090213u,0xba012u);
+ lookup[38]=uint4(0x1098113u,0x10039007u,0x80a0012u,0x10832014u);
+ lookup[39]=uint4(0x803a206u,0x18052007u,0x19033106u,0x19a20044u);
+ lookup[40]=uint4(0x11849309u,0x19033106u,0x1a2330du,0x843044u);
+ lookup[41]=uint4(0x1860208u,0x11849309u,0x19a20044u,0x84000bu);
+ lookup[42]=uint4(0x8038208u,0x1a22007u,0x3b044u,0x10051007u);
+ lookup[43]=uint4(0x11032106u,0x9048209u,0x10832006u,0x4220du);
+ lookup[44]=uint4(0x1060108u,0x11049209u,0x84000bu,0x8038208u);
+ lookup[45]=uint4(0x20832007u,0x21834206u,0x22224044u,0x12049409u);
+ lookup[46]=uint4(0x2223409u,0x844444u,0x1840208u,0x2220044u);
+ lookup[47]=uint4(0x10039007u,0x223007u,0x18834044u,0x19833206u);
+ lookup[48]=uint4(0x1a223044u,0x11849309u,0x1a23309u,0x844344u);
+ lookup[49]=uint4(0x1840208u,0x2220044u,0x10039007u,0x223007u);
+ lookup[50]=uint4(0x18834044u,0x18223206u,0x984b344u,0x1a22309u);
+ lookup[51]=uint4(0x843344u,0x220208u,0x8038344u,0x222007u);
+ lookup[52]=uint4(0x10833044u,0x11832206u,0x12222044u,0x11049209u);
+ lookup[53]=uint4(0x1223209u,0x844244u,0x1840208u,0x2220044u);
+ lookup[54]=uint4(0x10039007u,0x223007u,0x10834044u,0x10222206u);
+ lookup[55]=uint4(0x904a344u,0x1222209u,0x843244u,0x220208u);
+ lookup[56]=uint4(0x8038344u,0x222007u,0x3044u,0x0u);
+ lookup[57]=uint4(0x2006273u,0x2c44021u,0x2908421u,0x3f08421u);
+ lookup[58]=uint4(0x2064021u,0x2c80421u,0x20c4e73u,0x2048421u);
+ lookup[59]=uint4(0x2000313u,0x2c42201u,0x2062201u,0x3f422c0u);
+ lookup[60]=uint4(0x2108640u,0x2108735u,0x2108432u,0x3f45800u);
+ lookup[61]=uint4(0x210e6a0u,0x210e675u,0x339cea0u,0x339d400u);
+ lookup[62]=uint4(0x33a8000u,0x21ccea0u,0x21cce75u,0x2108737u);
+ lookup[63]=uint4(0x2108427u,0x210843fu,0x210e677u,0x21cce77u);
+ lookup[64]=uint4(0x210b8d4u,0x3f32800u,0x21085d4u,0x210b940u);
+ lookup[65]=uint4(0x21084e0u,0x3f31940u,0x2100313u,0x2162201u);
+ lookup[66]=uint4(0x2148421u,0x21f8421u,0x2103201u,0x2164021u);
+ lookup[67]=uint4(0x2106273u,0x2102421u,0x21fa2c0u,0x21fd800u);
+ lookup[68]=uint4(0x219cea0u,0x219d400u,0x21fa800u,0x21f9940u);
+ lookup[69]=uint4(0x2108313u,0x210b201u,0x210a421u,0x210a2c0u);
+ lookup[70]=uint4(0x210cea0u,0x2109940u,0x2108421u,0x210ba21u);
+ lookup[71]=uint4(0x2109d21u,0x2e32921u,0x2f42201u,0x2e31a21u);
+ lookup[72]=uint4(0x2f42d21u,0x210be01u,0x2762201u,0x2748421u);
+ lookup[73]=uint4(0x2f80421u,0x2e88421u,0x2769a21u,0x2174421u);
+ lookup[74]=uint4(0x217c021u,0x2e8ba21u,0x2f83e01u,0x2e8be01u);
+ lookup[75]=uint4(0x2f83a21u,0x2e53621u,0x2f5b201u,0x2f81d21u);
+ lookup[76]=uint4(0x2e89d21u,0x274ba21u,0x274be01u,0x2749d21u);
+ lookup[77]=uint4(0x276a921u,0x2762d21u,0x2171a21u,0x2e53201u);
+ lookup[78]=uint4(0x2f5b621u,0x217a201u,0x2e34421u,0x2f44021u);
+ lookup[79]=uint4(0x2172921u,0x213b201u,0x213a421u,0x213b621u);
+ lookup[80]=uint4(0x217ad21u,0x210b8cau,0x21085cau,0x216c421u);
+ lookup[81]=uint4(0x21034dfu,0x2169a21u,0x21001bfu,0x210019fu);
+ lookup[82]=uint4(0x210311fu,0x21fa160u,0x21085ebu,0x21fac00u);
+ lookup[83]=uint4(0x210bd0bu,0x210b621u,0x21081a6u,0x2108188u);
+ lookup[84]=uint4(0x210a160u,0x3f501bfu,0x2138121u,0x3f329bfu);
+ lookup[85]=uint4(0x3f534dfu,0x2d88421u,0x2069a21u,0x2d31a21u);
+ lookup[86]=uint4(0x2d34421u,0x2003621u,0x2003201u,0x2d8ba21u);
+ lookup[87]=uint4(0x206a921u,0x2062d21u,0x2c83e01u,0x2c5b621u);
+ lookup[88]=uint4(0x297a201u,0x2971a21u,0x2d53201u,0x290ba21u);
+ lookup[89]=uint4(0x2d32921u,0x2c42d21u,0x290be01u,0x3f5819fu);
+ lookup[90]=uint4(0x3f5b11fu,0x3f42d9fu,0x21718cau,0x217a160u);
+ lookup[91]=uint4(0x2171940u,0x217a10bu,0x217ac00u,0x2172800u);
+ lookup[92]=uint4(0x213b160u,0x217c1ebu,0x21745cau,0x213b540u);
+ lookup[93]=uint4(0x217298bu,0x217a207u,0x2171a27u,0x217adaau);
+ lookup[94]=uint4(0x213b10bu,0x217c027u,0x2174427u,0x213b4cau);
+ lookup[95]=uint4(0x2100121u,0x2103621u,0x2162d21u,0x214be01u);
+ lookup[96]=uint4(0x214ba21u,0x216a921u,0x2109c00u,0x210bd60u);
+ lookup[97]=uint4(0x210ba27u,0x2109daau,0x2109d8bu,0x210be07u);
+ lookup[98]=uint4(0x21fa9bfu,0x21fad9fu,0x210fc21u,0x2108121u);
+ lookup[99]=uint4(0x2020100u,0x5040003u,0x7060302u,0x8030205u);
+ lookup[100]=uint4(0x3020209u,0x2050a08u,0xd0c0b03u,0x100f0e0eu);
+ lookup[101]=uint4(0xf0e0e0du,0xe0e0e11u,0xd0c0c0bu,0xc100f0eu);
+ lookup[102]=uint4(0xc120e0du,0x130e0e0du,0xe0e0d10u,0xe0e1113u);
+ lookup[103]=uint4(0xc0c120eu,0x10130e0du,0x140e0d0cu,0xe0e0d15u);
+ lookup[104]=uint4(0xe0e1614u,0x170c120eu,0x10131918u,0x13191817u);
+ lookup[105]=uint4(0x1918181au,0x18171514u,0x181b1419u,0xe0e1918u);
+ lookup[106]=uint4(0xe1d1c0eu,0x1d1f1e0eu,0x201e0e0eu,0x201e0e21u);
+ lookup[107]=uint4(0x1e0e1d1fu,0x22212020u,0x22252423u,0x28252726u);
+ lookup[108]=uint4(0x2a252729u,0x2b0e0d0cu,0x2b0e0d10u,0x2c0e0e11u);
+ lookup[109]=uint4(0x2d0e0d0cu,0x2d0e0d10u,0x2c0e0e11u,0x2d19170cu);
+ lookup[110]=uint4(0x2d191710u,0xe19181au,0xe2e1c0eu,0xe2e1f1eu);
+ lookup[111]=uint4(0x302f201eu,0xd333231u,0xe0d340eu,0xe181734u);
+ lookup[112]=uint4(0x3736351eu,0x363a3938u,0x383c3b36u,0x3b36363du);
+ lookup[113]=uint4(0x36403f3eu,0x423f4136u,0x4336363au,0x36464544u);
+ lookup[114]=uint4(0x48473736u,0x4536363du,0x36444346u,0x47484136u);
+ lookup[115]=uint4(0x43363640u,0x36444a49u,0x45464536u,0x45363646u);
+ lookup[116]=uint4(0x363a394bu,0x4c3c3b36u,0x3b363646u,0x36464d3eu);
+ lookup[117]=uint4(0x424e4536u,0x4536363au,0x363a504fu,0x393c3b36u);
+ lookup[118]=uint4(0x3b36363au,0x36464f51u,0x423e3b36u,0x4336363au);
+ lookup[119]=uint4(0x36465149u,0x54535236u,0x45363655u,0x36444a50u);
+ lookup[120]=uint4(0x53545636u,0x52363657u,0x36555255u,0x58383736u);
+ lookup[121]=uint4(0x52363655u,0x36445a59u,0x37444336u,0x3736363du);
+ lookup[122]=uint4(0x3644433du,0x5c5b4336u,0x3736363du,0x36445958u);
+ lookup[123]=uint4(0x5b595236u,0x52363655u,0x3655585cu,0x595b4336u);
+ lookup[124]=uint4(0x37363644u,0x363d5c58u,0x464f4536u,0x42413636u);
+ lookup[125]=uint4(0x3b36363au,0x36363d3cu,0x36404737u,0x3d484136u);
+ lookup[126]=uint4(0x53523636u,0x56363657u,0x36365554u,0x363a5045u);
+ lookup[127]=uint4(0x46513b36u,0x49433636u,0x3b36363au,0x3636444au);
+ lookup[128]=uint4(0x363d3837u,0x36555236u,0x363d3736u,0x2e5d1819u);
+ lookup[129]=uint4(0x2f205e19u,0x60295f25u,0x62612425u,0x25242363u);
+ lookup[130]=uint4(0x25272964u,0x19662065u,0x19186867u,0x32355e18u);
+ lookup[131]=uint4(0x316b6a69u,0x18666c32u,0x5b5a4336u,0x3837366du);
+ lookup[132]=uint4(0x43366d58u,0x366d6e5bu,0x6d6e5837u,0x5b595236u);
+ lookup[133]=uint4(0x5c52366du,0x43366d58u,0x366f5c5bu,0x70595837u);
+ lookup[134]=uint4(0x5a595236u,0x5c523670u,0x71036f38u,0x3030972u);
+ lookup[135]=uint4(0x3050a73u,0x9757403u,0x76730303u,0x77030301u);
+ lookup[136]=uint4(0x3030978u,0x37a7973u,0x7c7b7403u,0x7e7d0303u);
+ lookup[137]=uint4(0x7f030301u,0x3030980u,0x3828173u,0x3d385c83u);
+ lookup[138]=uint4(0x5a598336u,0x6e833644u,0x83363d5cu,0x3644596eu);
+ lookup[139]=uint4(0x55585c83u,0x5b598336u,0x5b843655u,0x85363d5cu);
+ lookup[140]=uint4(0x36445958u,0x55583885u,0x5b5a8436u,0x86193655u);
+ lookup[141]=uint4(0x19196687u,0x1989885eu,0x688a8619u,0x8b5d1919u);
+ lookup[142]=uint4(0x86191989u,0x19198d8cu,0x19898f8eu,0x91905d19u);
+ lookup[143]=uint4(0x93921919u,0x86191968u,0x19199594u,0x19899796u);
+ lookup[144]=uint4(0x6d6e5236u,0x6d5b4336u,0x6d583736u,0x70595236u);
+ lookup[145]=uint4(0x6f5c5236u,0x23986125u,0x995f2525u,0x61252523u);
+ lookup[146]=uint4(0x25252726u,0x259b9a61u,0x239d9c25u,0x556e8325u);
+ lookup[147]=uint4(0x44598336u,0x3d5c8336u,0x555b8436u,0x55588536u);
+ lookup[148]=uint4(0x9e5d1936u,0x5d191968u,0x1919669fu,0x19681f5eu);
+ lookup[149]=uint4(0x68a1a019u,0xa25d1919u,0x373619a3u,0x6125a438u);
+ lookup[150]=uint4(0x38a52523u,0x5d19363du,0x52361968u,0xa769a66du);
+ lookup[151]=uint4(0x5583a631u,0x205e1936u,0x37361966u,0x3169a6a4u);
+ lookup[152]=uint4(0x363da5a6u,0x19665e19u,0x0u,0x0u);
+ lookup[241]=uint4(0x2100a40au,0x0u,0x51u,0x17u);
+#else
 lookup[0]=uint4(0x90555u,0x0u,0x0u,0x90555u);
 lookup[1]=uint4(0x9u,0x7du,0x90755u,0x12u);
 lookup[2]=uint4(0xfau,0x90555u,0x1bu,0x1a9u);
@@ -259,6 +425,10 @@ lookup[238]=uint4(0x1985b30au,0x11002201u,0x1105a20au,0x2a004500u);
 lookup[239]=uint4(0x2a00c50au,0x29803500u,0x2980b50au,0x21803400u);
 lookup[240]=uint4(0x2180b40au,0x29002500u,0x2900a50au,0x21002400u);
 lookup[241]=uint4(0x2100a40au,0x0u,0x51u,0x17u);
+#endif
+#ifdef WF_PIXEL_MAP
+ if(area<40u){
+#endif
 lookup[242]=uint4(0x311u,0x111u,0x11u,0x211u);
 lookup[243]=uint4(0x222u,0x221u,0x112u,0x121u);
 lookup[244]=uint4(0x122u,0x411u,0x611u,0x233u);
@@ -443,6 +613,9 @@ lookup[422]=uint4(0x0u,0x13973925u,0x111f25b6u,0x1007u);
 lookup[423]=uint4(0xffffffffu,0x0u,0x1u,0x2894u);
 lookup[424]=uint4(0x0u,0xffffffffu,0x1u,0x9924u);
  // Factors for skipped permutations of 4, 8, ... 100 positions.
+#ifdef WF_PIXEL_MAP
+ }
+#endif
  lookup[988]=uint4(0xeea0f793u,0x5a0cc847u,0xd7e63576u,0x172373c5u);
  lookup[989]=uint4(0x34394261u,0x2166f67fu,0x50155d6du,0x2aed0d80u);
  lookup[990]=uint4(0xd2d49713u,0x63dcb571u,0xef6caddeu,0xcb1eb3du);
@@ -479,7 +652,7 @@ void skipRng(uint n){LOOP for(uint i=0;i<n;i+=stepOnce)advanceRng();}
 uint2 addState(uint2 s,uint2 t){
  uint lo=s.x+t.x;
  uint hi=s.y+t.y+uint(lo<s.x);
- if(hi>=0x6ac690c5u||(hi==0x6ac690c4u&&lo==0xffffffffu)){
+ if(WF_EITHER(hi>=0x6ac690c5u,(WF_BOTH(hi==0x6ac690c4u,lo==0xffffffffu)))){
   lo++;hi=hi-0x6ac690c5u+uint(!lo);
  }
  return uint2(lo,hi);
@@ -498,8 +671,17 @@ void skipSwaps(uint n){
  LOOP for(uint k=0;k<(n&3);k+=stepOnce){advanceRng();advanceRng();}
 }
 static int W,H;
-bool inMap(int x,int y){return uint(x)<uint(W) && uint(y)<uint(H);}
+#ifdef WF_PIXEL_MAP
+bool inMap(int x,int y){return and(uint(x)<uint(W),uint(y)<uint(H));}
+uint readCell(int x,int y){
+ bool valid=inMap(x,y);
+ uint v=WORK_AT(select(valid,W*y+x,0)).x;
+ return select(valid,v,0u);
+}
+#else
+bool inMap(int x,int y){return WF_BOTH(uint(x)<uint(W),uint(y)<uint(H));}
 uint readCell(int x,int y){int i=W*y+x;if(!inMap(x,y))return 0;return WORK_AT(i).x;}
+#endif
 bool isFree(int x,int y){return (readCell(x,y)&0x1b81u)==0;}
 uint tileDef(uint c){return (c>>20)&255;}
 uint tileFile(uint c){return (c>>16)&15;}
@@ -521,7 +703,7 @@ void setupField(){
   uint row=bRow(board*12+y);
   LOOP for(int x=0;x<W;x+=int(stepOnce)){
    uint z=bCell(row*12+x),def=z>>20,file=(z>>16)&15;
-   if(def>=4&&def<=7&&file<3)z=(z&0xfff0ffffu)|(((file+getRotation(def))%3)<<16);
+   if(WF_BOTH(WF_BOTH(def>=4,def<=7),file<3))z=(z&0xfff0ffffu)|(((file+getRotation(def))%3)<<16);
    WORK_AT(0+(W*y+x)).x=z;
   }
  }
@@ -554,8 +736,13 @@ void stampStrip(int x,int y,uint d,uint f){
 bool fitsAt(int x,int y,uint d,int margin){
     int w=(d==50?2:1)+2*margin,h=w;
     x-=margin;y-=margin;
-    if(x<0||y<0||x+w>W||y+h>H)return false;
+    if(WF_EITHER(WF_EITHER(x<0,y<0),WF_EITHER(x+w>W,y+h>H)))return false;
+#ifdef WF_PIXEL_MAP
+    LOOP for(int j=0;j<h;j+=int(stepOnce))LOOP for(int i=0;i<w;i+=int(stepOnce))
+        if(WORK_AT(W*(y+j)+x+i).x&0x1b81u)return false;
+#else
     LOOP for(int j=0;j<h;j+=int(stepOnce))LOOP for(int i=0;i<w;i+=int(stepOnce))if(!isFree(x+i,y+j))return false;
+#endif
     return true;
 }
 // The same divisor is used for every swap. The reciprocal quotient can
@@ -572,6 +759,15 @@ void swapRooms(uint n,uint reciprocal){
     WORK_AT(x).x=WORK_AT(y).x;
     WORK_AT(y).x=old;
 }
+#ifdef WF_PIXEL_MAP
+void shuffleRooms(uint n){
+    uint reciprocal=0xffffffffu/n;
+    LOOP for(uint i=0;i<n;i+=4u){
+        UNROLL for(uint j=0;j<4u;j++)WORK_AT(121+i+j).x=i+j;
+    }
+    LOOP for(uint k=0;k<n;k+=stepOnce)swapRooms(n,reciprocal);
+}
+#else
 void shuffleRooms(uint n){
     uint reciprocal=0xffffffffu/n;
     // The scratch region has 100 entries. Every caller uses 1..100.
@@ -585,8 +781,27 @@ void shuffleRooms(uint n){
     }
     if(i<n)swapRooms(n,reciprocal);
 }
+#endif
+#ifdef WF_PIXEL_MAP
+void shuffleFixed(uint n){
+    LOOP for(uint i=0;i<n;i+=4u){
+        UNROLL for(uint j=0;j<4u;j++)WORK_AT(121+i+j).x=i+j;
+    }
+    LOOP for(uint k=0;k<n;k+=stepOnce){
+        uint x=121u+advanceRng()%n;
+        uint y=121u+advanceRng()%n;
+        uint old=WORK_AT(x).x;
+        WORK_AT(x).x=WORK_AT(y).x;
+        WORK_AT(y).x=old;
+    }
+}
+#endif
 int anywhere(uint d,int margin){
+#ifdef WF_PIXEL_MAP
+    shuffleFixed(64);
+#else
     shuffleRooms(64);
+#endif
     LOOP for(uint k=0;k<64;k+=stepOnce){
         uint s=WORK_AT(121+(k)).x;int x=1+int(s&7),y=1+int(s>>3);
         if(fitsAt(x,y,d,margin)){placeExit(x,y,d);return int(s);}
@@ -602,10 +817,32 @@ bool matchesSub(uint desc,uint start,int x,int y){
         uint c=subChecks(start+i),want=c&255;
         int at=W*(y+int(c>>12))+x+int((c>>8)&15);
         uint cell=WORK_AT(at).x;
-        if((cell&0x400) || (want!=68 && tileDef(cell)!=want-2))return false;
+        if(WF_EITHER((cell&0x400),(WF_BOTH(want!=68,tileDef(cell)!=want-2))))return false;
     }
     return true;
 }
+#ifdef WF_PIXEL_MAP
+void applySub(uint desc,uint row,int x,int y,uint variant){
+    uint w=desc&15u,h=(desc>>4)&15u;
+    row+=variant*h;
+    LOOP for(uint j=0;j<h;j+=stepOnce){
+        uint key=row+j;
+        uint index=(fetch(396u+(key>>2u))>>(8u*(key&3u)))&255u;
+        uint strip=fetch(228u+index);
+        int at=W*(y+int(j))+x;
+        LOOP for(uint i=0;i<w;i+=stepOnce){
+            uint code=(strip>>(5u*i))&31u;
+            if(code==31u)continue; // Preserved cells use the reserved code.
+            int pos=at+int(i);
+            if(code<2u)WORK_AT(pos).x=select(code==1u,0u,0x100u);
+            else {
+                uint d=code-2u;
+                WORK_AT(pos).x=(WORK_AT(pos).x&65535u)|0x200u|(d<<20u)|uint(d<16u);
+            }
+        }
+    }
+}
+#else
 void applySub(uint group,int x,int y,uint variant){
     uint desc=subGroups(3*group),w=desc&15,h=(desc>>4)&15,at=subGroups(3*group+2)+variant*w*h;
     LOOP for(uint j=0;j<h;j+=stepOnce)LOOP for(uint i=0;i<w;i+=stepOnce){
@@ -618,9 +855,14 @@ void applySub(uint group,int x,int y,uint variant){
         }
     }
 }
+#endif
 bool canUse(uint r,uint desc,uint checks,int x,int y){
  // Most placements cannot match the required edge or corner.
+#ifdef WF_PIXEL_MAP
+ if(((desc>>16)&&!matchesSub(desc,checks,x,y)))return false;
+#else
  if((desc>>16)&&!matchesSub(desc,checks,x,y))return false;
+#endif
  int w=(r>>8)&15,h=(r>>12)&15,start=W*(y+int((r&255)/10))+x+int(r%256%10);
  LOOP for(int j=0;j<h;j+=int(stepOnce))LOOP for(int k=0;k<w;k+=int(stepOnce)){
   if((WORK_AT(0+(start+j*W+k)).x&0x1b81u)!=0)return false;
@@ -649,16 +891,21 @@ void indexBorder(uint stage){
 int borderPosition(uint stage,uint g,uint rectFree,uint desc,uint checks,int nx,int ny){
  // Choose a selective required cell in each of the four orientations.
  // Only a necessary match is used for indexing. Recheck every constraint.
+#ifdef WF_PIXEL_MAP
+ uint at=g>>28;
+ uint check=subChecks(checks+at),tile=(check&255)-2;
+#else
  uint at=stage==0?((g%5==0||g%5==4)?(desc&15)-1:0):stage==2?((g&3)==3?0:(g&3)==1?4:2):0;
  if(at>=(desc>>16))return -2;
  uint check=subChecks(checks+at),tile=(check&255)-2;
  if(tile-firstTile(stage)>=5u)return -2;
+#endif
  int found=-1;
  LOOP for(uint link=WORK_AT(tile).y;link;link=WORK_AT(link-1).z){
   int p=int(link-1),x=p%W-int((check>>8)&15),y=p/W-int(check>>12);
-  if(x<0||x>=nx||y<0||y>=ny)continue;
+  if(WF_EITHER(WF_EITHER(x<0,x>=nx),WF_EITHER(y<0,y>=ny)))continue;
   if(!canUse(rectFree,desc,checks,x,y))continue;
-  if(stage==3||found>=0)return -2;
+  if(WF_EITHER(stage==3,found>=0))return -2;
   found=y*nx+x;
  }
  return found;
@@ -669,13 +916,17 @@ void blockedRows(){
  LOOP for(int y=0;y<H;y+=int(stepOnce)){
   uint blocked=0;
   LOOP for(int x=0;x<W;x+=int(stepOnce))
+#ifdef WF_PIXEL_MAP
+   if(WORK_AT(y*W+x).x&0x1b81u)blocked|=1u<<x;
+#else
    if(!isFree(x,y))blocked|=1u<<x;
+#endif
   WORK_AT(y).w=blocked;
  }
 }
 int freePosition(uint rectFree,uint desc,int nx,int ny){
  uint w=desc&15,h=(desc>>4)&15;
- if(w<4||w>6||(desc>>16)||(rectFree&255u)||w!=((rectFree>>8)&15)||h!=(rectFree>>12))return -2;
+ if(WF_EITHER(WF_EITHER(WF_EITHER(w<4,w>6),(desc>>16)),WF_EITHER(WF_EITHER((rectFree&255u),w!=((rectFree>>8)&15)),h!=(rectFree>>12))))return -2;
  int found=-1;
  LOOP for(int y=0;y<ny;y+=int(stepOnce)){
   uint blocked=0;
@@ -684,9 +935,9 @@ int freePosition(uint rectFree,uint desc,int nx,int ny){
   if(w>=5)invalid|=blocked>>4;
   if(w>=6)invalid|=blocked>>5;
   uint valid=~invalid&((1u<<nx)-1u);
-  if(nx<=5&&ny<=5&&y==2&&area<39)valid&=~4u;
+  if(WF_BOTH(WF_BOTH(nx<=5,ny<=5),WF_BOTH(y==2,area<39)))valid&=~4u;
   if(valid){
-   if(found>=0||(valid&(valid-1)))return -2;
+   if(WF_EITHER(found>=0,(valid&(valid-1))))return -2;
    found=y*nx+firstbitlow(valid);
   }
  }
@@ -698,18 +949,31 @@ void borderSubs(uint stage){
  uint total=subCount(stage),first=0;
  if(stage==1)first=advanceRng()%max(1u,total);
  LOOP for(uint k=0;k<total;k+=stepOnce){
+#ifdef WF_PIXEL_MAP
+  uint g=subFirst(stage)+(k+first)%max(1u,total);
+  uint header=fetch(2u*g),desc=header&0xfffffu;
+#else
   uint g=subFirst(stage)+(k+first)%max(1u,total),desc=subGroups(3*g);
+#endif
   int nx=W-int(desc&15)+((stage==1&&(regionFlags&12))?-1:1),ny=H+1-int((desc>>4)&15);
-  int n=nx*ny;if(n<=0||nx<1||ny<1||n>100)continue;
+  int n=nx*ny;if(WF_EITHER(WF_EITHER(n<=0,nx<1),WF_EITHER(ny<1,n>100)))continue;
   // 1 <= nx <= n <= 100. Rounding the reciprocal upward cannot
   // cross the next integer for any index in the permutation.
   uint reciprocal=(65535u+uint(nx))/uint(nx);
+#ifdef WF_PIXEL_MAP
+  uint sub=fetch(2u*g+1u),rectFree=sub&65535u,checks=(header>>20)&255u;
+#else
   uint rectFree=freeRect(g),checks=subGroups(3*g+1);
+#endif
   int position=-2;
   if(stage==1)position=freePosition(rectFree,desc,nx,ny);
   else{
    if(dirty){indexBorder(stage);dirty=false;}
+#ifdef WF_PIXEL_MAP
+   position=borderPosition(stage,header,rectFree,desc,checks,nx,ny);
+#else
    position=borderPosition(stage,g,rectFree,desc,checks,nx,ny);
+#endif
   }
   if(position==-2)shuffleRooms(n);
   else {
@@ -726,21 +990,30 @@ void borderSubs(uint stage){
   LOOP for(int i=0;i<n;i+=int(stepOnce)){
    uint s=position>=0?uint(position):WORK_AT(121+i).x;
    int x=int((s*reciprocal)>>16),y=int(s)-x*nx;
-   if(stage==1&&nx<=5&&ny<=5&&x==2&&y==2&&area<39)continue;
+   if(WF_BOTH(WF_BOTH(WF_BOTH(stage==1,nx<=5),ny<=5),WF_BOTH(WF_BOTH(x==2,y==2),area<39)))continue;
+#ifdef WF_PIXEL_MAP
+   if((stage==3&&((WORK_AT(x*W+y+delta).x&0x0ff00400u)!=required)))continue;
+   if((position<0&&!canUse(rectFree,desc,checks,y,x)))continue;
+#else
    if(stage==3&&((WORK_AT(x*W+y+delta).x&0x0ff00400u)!=required))continue;
    if(position<0&&!canUse(rectFree,desc,checks,y,x))continue;
+#endif
    uint variant=advanceRng()%max(1u,(desc>>8)&255);
+#ifdef WF_PIXEL_MAP
+   applySub(desc,sub>>16,y,x,variant);found=true;dirty=true;
+#else
    applySub(g,y,x,variant);found=true;dirty=true;
+#endif
    if(stage!=3)break;
   }
-  if(stage==1&&found)break;
+  if(WF_BOTH(stage==1,found))break;
  }
 }
 void moor(){
  int2 town;int2 sz;uint sh;
  // The center of the camp is implicit in the bridge endpoint and orientation.
  int2 bridge=moorBridge;int2 at;
- if(bridge.x==0||bridge.x==span.x)at=int2(bridge.x==0?-28:W*8+28,(bridge.y-(bridge.x==0?80:112))/5+20);
+ if(WF_EITHER(bridge.x==0,bridge.x==span.x))at=int2(bridge.x==0?-28:W*8+28,(bridge.y-(bridge.x==0?80:112))/5+20);
  else at=int2((bridge.x-152)/5+28,bridge.y==0?-20:H*8+20);
  int sx=int(advanceRng()%uint(W-2)),sy=int(advanceRng()%uint(H-2)),best=0;
  int2 choice=-1;
@@ -756,7 +1029,7 @@ void moor(){
 uint riverFile(uint cell,uint halfIndex){
     uint def=tileDef(cell);
     if(!def)return (cell&0x100)?0:3;
-    if(def==7 && tileFile(cell)==3)return 3;
+    if(WF_BOTH(def==7,tileFile(cell)==3))return 3;
     if(def>=16)return 0;return (riverPair(def)>>(16*halfIndex))&65535u;
 }
 void river(int x){
@@ -769,33 +1042,47 @@ void river(int x){
     int row=int(advanceRng()%uint(H-2));
     LOOP for(int i=0;i<H-2;i+=int(stepOnce)){
         int y=((row+i)%(H-2))+1;
+#ifdef WF_PIXEL_MAP
+        if((!isFree(x-1,y)||((!(regionFlags&4)&&!isFree(x+2,y)))))continue;
+        if((tileFile(readCell(x,y))!=3||tileFile(readCell(x+1,y))!=3))continue;
+#else
         if(!isFree(x-1,y)||(!(regionFlags&4)&&!isFree(x+2,y)))continue;
         if(tileFile(readCell(x,y))!=3||tileFile(readCell(x+1,y))!=3)continue;
+#endif
         stamp(x,y,28,1);stamp(x+1,y,28,2+int((regionFlags&4)!=0));return;
     }
 }
 void features(){
 
-    if((regionFlags&32) && !(regionFlags&64)){
+    if(WF_BOTH((regionFlags&32),!(regionFlags&64))){
         uint vertical=advanceRng()&1;
         LOOP for(int i=0;i<100;i+=int(stepOnce)){
             int x=vertical?i/10:i%10,y=vertical?i%10:i/10;
             uint d=tileDef(readCell(x,y));
-            if(d!=16 && d!=17)continue;
+            if(WF_BOTH(d!=16,d!=17))continue;
             rotateStamp(x,y,d==16?25:24);regionFlags|=64;break;
         }
     }
-    if((regionFlags&28) && !(regionFlags&64)){
+    if(WF_BOTH((regionFlags&28),!(regionFlags&64))){
         uint v=advanceRng()&3;
         rotateStamp((v&1)?3:W-((regionFlags&16)?4:5),(v&2)?3:H-4,area==2?52:51);regionFlags|=64;
     }
 }
 void transitions(){
 
+#ifdef WF_PIXEL_MAP
+    uint strips=(regionFlags>>7u)&15u;
+    LOOP while(strips){
+        uint k=firstbitlow(strips);
+        strips&=strips-1u;
+        stampStrip(k==1?W-7:0,k<2?0:k==2?1:H-6,k<2?3u:2u,k==1?2u:1u);
+    }
+#else
     if(regionFlags&128)stampStrip(0,0,3,1);
     if(regionFlags&256)stampStrip(W-7,0,3,2);
     if(regionFlags&512)stampStrip(0,1,2,1);
     if(regionFlags&1024)stampStrip(0,H-6,2,1);
+#endif
     if(!(regionFlags&64)){if(area==2)moor();else anywhere(51,1);regionFlags|=64;}
 }
 int heuristic(int dx,int dy){dx=abs(dx);dy=abs(dy);return min(dx,dy)+2*max(dx,dy);}
@@ -827,7 +1114,7 @@ void roadPath(int sx,int sy,int gx,int gy){
   }
   uint pt=WORK_AT(233+(depth)).x,s=WORK_AT(297+(depth)).x;
   int x=int(pt&63)-16,y=int(pt>>6)-16,dir=int(s&3);
-  if(!back&&x==gx&&y==gy){
+  if(WF_BOTH(WF_BOTH(!back,x==gx),y==gy)){
    LOOP for(int j=0;j<=depth;j+=int(stepOnce)){
     uint a=WORK_AT(233+(j)).x;int ax=int(a&63)-16,ay=int(a>>6)-16;
     if(inMap(ax,ay))WORK_AT(0+(10*ay+ax)).x=(WORK_AT(0+(10*ay+ax)).x&0x7fffffffu)|128;
@@ -835,8 +1122,12 @@ void roadPath(int sx,int sy,int gx,int gy){
    skipRng(1+2*uint(max(0,depth-1)));break;
   }
   int xx=x+int(directionsX(dir)),yy=y+int(directionsY(dir));
-  bool goal=xx==gx&&yy==gy;
-  if(!back&&depth<62&&(goal||(inMap(xx,yy)&&!(readCell(xx,yy)&0x80000200u)))&&2*(depth+1)+heuristic(xx-gx,yy-gy)<=bound){
+  bool goal=WF_BOTH(xx==gx,yy==gy);
+#ifdef WF_PIXEL_MAP
+  if((WF_BOTH(!back,depth<62)&&(((goal||((inMap(xx,yy)&&!(readCell(xx,yy)&0x80000200u)))))&&2*(depth+1)+heuristic(xx-gx,yy-gy)<=bound))){
+#else
+  if(WF_BOTH(!back,depth<62)&&(goal||(inMap(xx,yy)&&!(readCell(xx,yy)&0x80000200u)))&&2*(depth+1)+heuristic(xx-gx,yy-gy)<=bound){
+#endif
    int aim=direction(xx,yy,gx,gy),next=((dir-aim)&3)*4;
    depth++;WORK_AT(233+(depth)).x=uint(xx+16)|(uint(yy+16)<<6);
    WORK_AT(297+(depth)).x=uint((int(turnStep(next))+aim)&3)|(uint(next)<<2)|128;
@@ -856,23 +1147,27 @@ void roads(){
     uint count=0;int sumX=0,sumY=0;
     LOOP for(int x=0;x<10;x+=int(stepOnce))LOOP for(int y=0;y<10;y+=int(stepOnce)){
         uint c=readCell(x,y),d=tileDef(c),f=tileFile(c);int dir=4;
-        if(d>=4 && d<=7 && f==3)dir=(int(d)-1)&3;
+        if(WF_BOTH(WF_BOTH(d>=4,d<=7),f==3))dir=(int(d)-1)&3;
         else if(d==24)dir=1;else if(d==25)dir=0;
-        else if(d==28 && f==1 && x==8)dir=2;
-        else if(d==51||d==52)dir=int(f!=0);
-        if(dir!=4 && count<6){WORK_AT(361+(count++)).x=uint(x+16*y+256*dir);sumX+=8*x+3;sumY+=8*y+3;}
+        else if(WF_BOTH(WF_BOTH(d==28,f==1),x==8))dir=2;
+        else if(WF_EITHER(d==51,d==52))dir=int(f!=0);
+        if(WF_BOTH(dir!=4,count<6)){WORK_AT(361+(count++)).x=uint(x+16*y+256*dir);sumX+=8*x+3;sumY+=8*y+3;}
     }
     int bridgeX=-1,bridgeY=-1;
     if(regionFlags&16){
         LOOP for(int y=0;y<10 && bridgeX<0;y+=int(stepOnce))LOOP for(int x=1;x<9;x+=int(stepOnce)){
-            uint c=readCell(x,y);if(tileDef(c)==28&&tileFile(c)==1){bridgeX=x;bridgeY=y;break;}
+            uint c=readCell(x,y);if(WF_BOTH(tileDef(c)==28,tileFile(c)==1)){bridgeX=x;bridgeY=y;break;}
         }
     }
     int cx=count==1?5:sumX/int(max(1u,count)*8),cy=count==1?5:sumY/int(max(1u,count)*8);
     int hx=cx,hy=cy;bool found=false;
     if(bridgeX<0)LOOP for(int r=0;r<8&&!found;r+=int(stepOnce))LOOP for(int k=0;k<4;k+=int(stepOnce)){
         hx=cx+(k==0?-r:k==3?r:0);hy=cy+(k==1?r:k==2?-r:0);
+#ifdef WF_PIXEL_MAP
+        if((inMap(hx,hy)&&isFree(hx,hy))){found=true;break;}
+#else
         if(inMap(hx,hy)&&isFree(hx,hy)){found=true;break;}
+#endif
     }
     LOOP for(uint i=0;i<count;i+=stepOnce){
         int x=int(WORK_AT(361+(i)).x&15),y=int((WORK_AT(361+(i)).x>>4)&15),dir=int(WORK_AT(361+(i)).x>>8);
@@ -882,19 +1177,27 @@ void roads(){
     }
 }
 
+#ifdef WF_PIXEL_MAP
+// Placed exits are published in board order, after every permutation.
+void finishOutdoor(bool observedSite){
+#else
 // Each pass consumes a full 64-cell permutation even when its search succeeds early.
 // 0 = waypoint, 1 = shrines, 2 = roadside test, 3 = unconstrained placement.
 void finishOutdoor(bool observedSite){
  // Dark Wood's roads only advance the waypoint roll. In 4 and 6 the
  // following stones/tower still depend on that same stream.
- bool forest=area==4||area==6||(area==5&&!observedSite);
+ bool forest=WF_EITHER(WF_EITHER(area==4,area==6),(WF_BOTH(area==5,!observedSite)));
  if(forest)roads();
- if(forest||area==39){
+ if(WF_EITHER(forest,area==39)){
   uint def=area==39?50:area==6?163:160;
   LOOP for(uint passId=forest?0:3;passId<=(area==5?0:3);passId+=stepOnce){
    if(passId==1)advanceRng();
-   if(passId==2&&area!=4)continue;
+   if(WF_BOTH(passId==2,area!=4))continue;
+#ifdef WF_PIXEL_MAP
+   shuffleFixed(64);
+#else
    shuffleRooms(64);
+#endif
    bool found=false;
    uint placed=0;
    LOOP for(uint i=0;i<64;i+=stepOnce){
@@ -908,7 +1211,11 @@ void finishOutdoor(bool observedSite){
      continue;
     }
     bool road=passId==2;
+#ifdef WF_PIXEL_MAP
+    if((road&&!(readCell(x,y)&128)))continue;
+#else
     if(road&&!(readCell(x,y)&128))continue;
+#endif
     LOOP for(uint k=0;k<(road?8:1);k+=stepOnce){
      int ax=x,ay=y;
      if(road){ax+=int(aroundX(k));ay+=int(aroundY(k));}
@@ -923,15 +1230,16 @@ void finishOutdoor(bool observedSite){
    if(found)break;
   }
  }
+#endif
  LOOP for(int i=0;i<W*H;i+=int(stepOnce)){
   uint c=WORK_AT(0+(i)).x,d=tileDef(c),f=tileFile(c);
   int2 offset=int2(i%W,i/W)*40;
-  if(d==51||d==52||d==24||d==25){
+  if(WF_EITHER(WF_EITHER(d==51,d==52),WF_EITHER(d==24,d==25))){
    int2 p=d==24?int2(33,26):d==25?int2(26,14):d==52?(f==0?int2(14,21):int2(26,19)):(f==0?int2(14,21):int2(16,19));
    mark(area<=4?area+6:area+5,offset+p);
   }
-  if(d==163&&area==6)mark(20,offset+int2(11,15));
-  if(d==160&&area==4)mark(140,offset+int2(15,15));
-  if(d==50&&area==39)mark(145,offset+int2(41,41));
+  if(WF_BOTH(d==163,area==6))mark(20,offset+int2(11,15));
+  if(WF_BOTH(d==160,area==4))mark(140,offset+int2(15,15));
+  if(WF_BOTH(d==50,area==39))mark(145,offset+int2(41,41));
  }
 }

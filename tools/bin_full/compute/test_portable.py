@@ -238,18 +238,59 @@ class PortableTests(unittest.TestCase):
 
     def test_layout_fields_and_caption_table(self):
         sample = "call i32 @dx.op.binary.i32(i32 40, i32 %54, i32 877733906)\n"
-        ir = sample + self.sizes.decode()
+        w, h = portable.caption_literals(self.sizes)
+        ir = sample + w.decode() + "\n" + h.decode()
         template = studio.layout_template(ir, self.sizes)
         updated = portable.caption_table(self.widths.replace("3888u", "4110u"))
         result = portable.specialize(template, (10, 100, 440), updated)
         self.assertNotEqual(updated, self.sizes)
-        self.assertEqual(result, b"add i32 0, 28861450\n" + updated)
+        self.assertEqual(result, b"add i32 0, 28861450\n" + b"\n".join(portable.caption_literals(updated)))
         with self.assertRaises(ValueError):
             studio.layout_template(sample + ir, self.sizes)
+        with self.assertRaises(ValueError):
+            studio.layout_template(sample + w.decode(), self.sizes)
+        with self.assertRaises(ValueError):
+            portable.specialize(template.replace(portable.CAPTION_W, b""), (10, 100, 440), updated)
+        with self.assertRaises(ValueError):
+            portable.specialize(template, (10, 100, 440), updated[:-1])
         with self.assertRaises(ValueError):
             portable.specialize(template, (101, 15, 20), updated)
         with self.assertRaises(ValueError):
             portable.caption_table("uint4(0u, 1u, 2u, 3u)")
+        with self.assertRaises(ValueError):
+            portable.caption_table(self.widths.replace("3888u", "65536u"))
+
+    def test_caption_high_bytes_are_unsigned(self):
+        # A wide caption can set the sign bit of the last byte of a word.
+        sizes = portable.caption_table("uint4(0u,1u,2u,65535u),\n" * 44)
+        w, h = portable.caption_literals(sizes)
+        self.assertEqual(w, b", ".join([b"i32 -16645888"] * 44))
+        self.assertEqual(h, b", ".join([b"i32 -16777216"] * 44))
+
+    def test_caption_dxil_guard(self):
+        # Minimal instruction slices for the two independent flags reads.
+        def read(base, plane, flags):
+            return (
+                f"  %{base} = lshr i32 %{flags}, 2\n"
+                f"  %{base+1} = and i32 %{base}, 63\n"
+                f'  %{base+2} = getelementptr inbounds [44 x i32], [44 x i32]* '
+                f'@"\\01?caption{plane}@nav@@3QBIB", i32 0, i32 %{base+1}\n'
+                f"  %{base+3} = load i32, i32* %{base+2}, align 4\n"
+                f"  %{base+4} = shl i32 %{flags}, 3\n"
+                f"  %{base+5} = and i32 %{base+4}, 24\n"
+                f"  %{base+6} = lshr i32 %{base+3}, %{base+5}\n"
+                f"  %{base+7} = and i32 %{base+6}, 255\n"
+            )
+
+        placement = ("  %1 = load i32, i32 addrspace(3)* %0, align 4\n"
+                     + read(2, "W", 1) + read(10, "H", 1))
+        coverage = "  %19 = load i32, i32 addrspace(3)* %18, align 4\n" + read(20, "W", 19)
+        lighting.validate_captions(placement + coverage)
+        for broken in ("", read(20, "W", 1), coverage.replace("captionW", "captionSizes"),
+                       coverage.replace("and i32 %20, 63", "add i32 %20, %1"),
+                       coverage.replace("shl i32 %19", "shl i32 %1")):
+            with self.subTest(coverage=broken), self.assertRaises(ValueError):
+                lighting.validate_captions(placement + broken)
 
     def test_monster_layout_templates(self):
         data = (build.HERE / "monster/monster.hlsli").read_text(encoding="utf-8")

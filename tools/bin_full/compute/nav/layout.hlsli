@@ -65,7 +65,7 @@ void publishLayout(uint viewID){
   packet[pos]=b.w;packet[pos+1]=a.x;packet[pos+2]=a.y;
   packet[pos+3]=b.x;packet[pos+4]=b.y;packet[pos+5]=a.z;packet[pos+6]=a.w;
   float2 m=asfloat(a.xy),l=asfloat(b.xy);
-  float2 extent=float2(asfloat(b.z),15.);
+  float2 extent=float2(reserveWidth(b.w),15.);
   float2 lo=min(m-23.,l-extent)-1.;
   float2 hi=max(m+23.,l+extent)+1.;
   uint2 first=min(uint2(saturate(.5+.5*lo/bounds)*uint2(64,36)),uint2(63,35));

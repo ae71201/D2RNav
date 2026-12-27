@@ -8,9 +8,9 @@
 
 **交流反馈 QQ 群 1070676143** · [版本记录](docs/CHANGELOG.md) · [GitHub 发布页](https://github.com/gjy991229/D2RNav/releases) · [Gitee 国内下载](https://gitee.com/garyi7e/D2RNav/releases)
 
-## [4.3.1](VERSION) · 三语言四模式
+## [4.4.0pre](VERSION) · 预发布版 · 三语言四模式
 
-修复从哈洛加斯红门进入尼拉塞克的神殿后，直到靠近苦痛大厅传送点才恢复导航的问题。第五幕红门新增莉莉丝和超级衣卒尔的出生点导航。超级督瑞尔仅在能确定出生于入口房间时指路。
+本次预发布优化了地图生成、取种和界面绘制的着色器，缩短首次启动时的编译等待。针对部分 AMD 掌机的启动崩溃和箭头旁文字截断，已调整标签尺寸读取方式，仍待受影响设备实测。[4.3.1 稳定版](https://github.com/gjy991229/D2RNav/releases/tag/v4.3.1)
 
 十二个标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。升级时请完整替换旧版模组目录，自定义包请用新版编辑器重新导出。
 
@@ -20,10 +20,10 @@
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| 全屏 | [zhCN · Full](packages/D2RNav-4.3.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.3.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.3.1-koKR-Full.zip) |
-| 小地图 | [zhCN · Map](packages/D2RNav-4.3.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.3.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.3.1-koKR-Map.zip) |
-| 头顶 | [zhCN · Head](packages/D2RNav-4.3.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.3.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.3.1-koKR-Head.zip) |
-| 脚下 | [zhCN · Feet](packages/D2RNav-4.3.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.3.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.3.1-koKR-Feet.zip) |
+| 全屏 | [zhCN · Full](packages/D2RNav-4.4.0pre-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.4.0pre-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.4.0pre-koKR-Full.zip) |
+| 小地图 | [zhCN · Map](packages/D2RNav-4.4.0pre-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.4.0pre-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.4.0pre-koKR-Map.zip) |
+| 头顶 | [zhCN · Head](packages/D2RNav-4.4.0pre-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.4.0pre-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.4.0pre-koKR-Head.zip) |
+| 脚下 | [zhCN · Feet](packages/D2RNav-4.4.0pre-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.4.0pre-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.4.0pre-koKR-Feet.zip) |
 
 ## 安装与切换
 

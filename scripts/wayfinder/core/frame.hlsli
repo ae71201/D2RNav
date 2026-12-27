@@ -40,6 +40,21 @@ void clearScene(uint state,uint act){
  publish(state);
 }
 uint storeTargets(uint level,uint act){
+#ifdef WF_PIXEL_MAP
+ uint mask=0u,low=0u,high=0u;
+ UNROLL for(uint j=0;j<4;j++){
+   uint a=cells[PIN_BASE+j],b=cells[PIN_BASE+4u+j];
+   uint field=255u<<(8u*j);
+   uint x=uint(and(a!=0u,(resolvedOrder.x&field)!=0u));
+   uint y=uint(and(b!=0u,(resolvedOrder.y&field)!=0u));
+   mask|=(x|(y<<4u))<<j;
+   low|=(0u-x)&field;high|=(0u-y)&field;
+   WF_WORD(WF_POINTS+j)=select(x!=0u,a-1u,0u);
+   WF_WORD(WF_POINTS+4u+j)=select(y!=0u,b-1u,0u);
+ }
+ WF_WORD(WF_IDS)=resolvedOrder.x&low;
+ WF_WORD(WF_IDS+1)=resolvedOrder.y&high;
+#else
  uint mask=0;
  uint2 ids=0;
  uint2 order=uint2(routeIds(level),tailIds(level));
@@ -47,11 +62,12 @@ uint storeTargets(uint level,uint act){
     uint i=slot&3;
     uint value=slot<4?pins[i]:extraPins[i];
     uint label=order[slot>>2]&(255u<<(i*8));
-    bool valid=value!=0&&label!=0;
+    bool valid=WF_BOTH(value!=0,label!=0);
     WF_WORD(WF_POINTS+slot)=valid?value-1:0;
     if(valid){mask|=1u<<slot;ids[slot>>2]|=label;}
  }
  WF_WORD(WF_IDS)=ids.x;
  WF_WORD(WF_IDS+1)=ids.y;
+#endif
  return act|(mask<<8)|((approximate&mask)<<16);
 }

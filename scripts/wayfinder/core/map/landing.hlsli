@@ -12,11 +12,11 @@ static bool leftOtherStair;
 // outdoor atlas. The level family and room size are the only maze fields
 // used by this path, so the non-entrance preset banks stay untouched.
 bool findVariable(uint act){
- if((act!=1&&act!=3)||person.y<5000)return false;
+ if(WF_EITHER((WF_BOTH(act!=1,act!=3)),person.y<5000))return false;
  int base=act==3?17500:person.x<12500?10000:12500;
  int row=(person.y-5000)/1500;
  int2 start=int2(base,5000+row*1500);
- if(row>=(base==12500?4:2)||!inside(person,start,1000))return false;
+ if(WF_EITHER(row>=(base==12500?4:2),!inside(person,start,1000)))return false;
  orig=start;span=1000;
  area=(act==3?100:base==10000?18:21)+row;
  if(act==1)adaptiveInfo=(40u<<16)|(40u<<8)|(base==10000?36u:24u-4u*uint(row));
@@ -25,6 +25,29 @@ bool findVariable(uint act){
 }
 
 // Three bits, ordered Normal, Nightmare, Hell. Some rules coincide.
+#ifdef WF_PIXEL_MAP
+uint roomLimit(uint bit,uint full){
+ uint low=select(area<=19u,12u,6u)*bit;
+ uint high=select(bit==1u,select(area==100u,10u,12u),full);
+ return select(bit==4u,full,select(area>=100u,high,low));
+}
+uint sameLimit(uint rooms,uint full){
+ return (uint(rooms==full)<<2)|(uint(rooms==roomLimit(2u,full))<<1)|uint(rooms==roomLimit(1u,full));
+}
+// Each byte is one rotation. These are addressed by turn, not preset ID.
+int2 rotatedOffset(uint turn,uint xs,uint ys){
+ uint shift=8u*(turn&3u);
+ return int2((xs>>shift)&255u,(ys>>shift)&255u);
+}
+int2 stairOffset(uint turn,bool up){
+ uint x=select(area<100u,select(up,0x14140a0fu,0x15060106u),select(up,0x1e1e0b0bu,0x141e0b06u));
+ uint y=select(area<100u,select(up,0x06060b15u,0x10151515u),select(up,0x060b1e23u,0x0b0b1e1eu));
+ return rotatedOffset(turn,x,y);
+}
+int2 duranceSite(uint turn){
+ return rotatedOffset(turn,0x13181822u,0x181d1827u);
+}
+#else
 uint roomLimit(uint bit,uint full){
  if(bit==4)return full;
  if(area>=100)return bit==1?(area==100?10:12):full;
@@ -45,7 +68,7 @@ int2 stairOffset(uint turn,bool up){
 int2 duranceSite(uint turn){
  return turn==0?int2(34,39):turn==1?int2(24,24):turn==2?int2(24,29):int2(19,24);
 }
-
+#endif
 // Pick the newest matching dead end or attach a new room at the first
 // free neighbour. A parent that gained a link is no longer a dead end,
 // but may still provide another extension. No later growth reads this work.
@@ -64,13 +87,21 @@ uint3 inspectStops(int2 low,int pitch){
   // leaf cannot match this mask, and a previous extension disqualifies
   // its parent. Only look for free space when no matching leaf exists.
   LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce)){
-   if(i!=usedA&&i!=usedB&&WORK_AT(64+i).x==mask){slotPos=cell(i);index=i;break;}
+#ifdef WF_PIXEL_MAP
+   if((WF_BOTH(i!=usedA,i!=usedB)&&WORK_AT(64+i).x==mask)){slotPos=cell(i);index=i;break;}
+#else
+   if(WF_BOTH(i!=usedA,i!=usedB)&&WORK_AT(64+i).x==mask){slotPos=cell(i);index=i;break;}
+#endif
   }
   if(index<0){
    LOOP for(int i=int(nroom)-1;i>=0;i-=int(stepOnce)){
     int2 p=cell(i);
-    if(all(p==one)||all(p==two))continue;
+    if(WF_EITHER(all(p==one),all(p==two)))continue;
+#ifdef WF_PIXEL_MAP
+    if(((!occupied(p+delta)&&any(p+delta!=one))&&any(p+delta!=two))){parent=i;break;}
+#else
     if(!occupied(p+delta)&&any(p+delta!=one)&&any(p+delta!=two)){parent=i;break;}
+#endif
    }
    if(parent<0)return 0;
    slotPos=cell(parent)+delta;
@@ -78,7 +109,7 @@ uint3 inspectStops(int2 low,int pitch){
    if(j==0)usedA=parent;else usedB=parent;
   }
   if(j==0){one=slotPos;up=slotPos*pitch+stairOffset(turn,true);}
-  else if(j==1&&area==101){two=slotPos;wp=slotPos*pitch+duranceSite(turn);}
+  else if(WF_BOTH(j==1,area==101)){two=slotPos;wp=slotPos*pitch+duranceSite(turn);}
   else down=slotPos*pitch+stairOffset(turn,false);
   turn=(turn+1)&3;
  }
@@ -90,8 +121,8 @@ uint previousLevel(){return area<=19?17:area==100?83:area-1;}
 // This distance admits candidates. A delayed first sample can be closer
 // to another layout's entrance, even exactly on it.
 uint landingDistance(uint3 pins){
- bool site=area==101&&stationAct==3&&inside(stationPos,orig,span);
- if(!site&&!landingFrom)return 0;
+ bool site=WF_BOTH(WF_BOTH(area==101,stationAct==3),inside(stationPos,orig,span));
+ if(WF_BOTH(!site,!landingFrom))return 0;
  uint entry=site?pins.z:landingFrom==previousLevel()?pins.x:pins.y;
  if(!entry)return 0xffffffffu;
  int2 delta=abs((site?stationPos:person)-orig-unpack(entry-1));

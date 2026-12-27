@@ -82,6 +82,9 @@ class Workflow(unittest.TestCase):
                 e.interface.event_generate("<<ComboboxSelected>>")
                 self.root.update()
                 self.assertEqual(ui.language(), key)
+                self.assertIn("language", [w["text"] for w in e.interface.master.winfo_children()
+                                           if isinstance(w, tk.Label)])
+                self.assertEqual(e.interface["values"], tuple(ui.LANGUAGES.values()))
                 self.assertEqual(e.active, "导航")
                 self.assertEqual(e.preview_area, 81)
                 self.assertEqual(e.lang.get(), "简体中文")
@@ -269,10 +272,19 @@ class Workflow(unittest.TestCase):
             self.assertIn(ui.tr("关于"), win.title())
             self.assertTrue(win.names)
             self.assertEqual(len(set(win.names)), len(win.names))
+            contacts = [w["text"] for w in win.email_button.master.winfo_children()
+                        if isinstance(w, tk.Label)]
+            self.assertIn(ui.tr("作者邮箱"), contacts)
+            self.assertIn("gjyi7e@gmail.com", contacts)
             with patch.object(win, "clipboard_clear"), patch.object(win, "clipboard_append") as copy:
                 win.copy_button.invoke()
                 copy.assert_called_once_with(editor_about.QQ_GROUP)
                 self.assertEqual(win.copy_button["text"], ui.tr("已复制"))
+                copy.reset_mock()
+                win.email_button.invoke()
+                copy.assert_called_once_with("gjyi7e@gmail.com")
+                self.assertEqual(win.email_button["text"], ui.tr("已复制"))
+                self.assertEqual(win.copy_button["text"], ui.tr("复制"))
             with patch.object(editor_about.os, "startfile", create=True) as open_url:
                 for url in editor_about.LINKS.values():
                     win.visit(url)

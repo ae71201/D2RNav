@@ -1,7 +1,11 @@
 // The Plains use an 8 x 10 mesa, with the same substitutions as the City.
 // Only the two protected stairs vary before the first substitution pass.
+#ifdef WF_PIXEL_MAP
+void beginIzual(){
+#else
 void izual(){
  initFields();
+#endif
  W=8;H=10;regionFlags=0;
  fieldRng=levelRng(105);
  skipRng(8); // First rotation of each of the four edges and four corners.
@@ -16,7 +20,12 @@ void izual(){
   p=clamp(p,int2(0,0),int2(7,9));
   WORK_AT(p.y*8+p.x).x|=0x400u;
  }
+#ifdef WF_PIXEL_MAP
+}
+void endIzual(){
+#else
  LOOP for(uint pass=1;pass<=3;pass+=stepOnce)borderSubs(pass);
+#endif
 
  // 817, 818 twice, 819 twice, 820 twice, then Izual (822).
  // A preset consumes a rotation only on its first successful placement.
@@ -25,11 +34,15 @@ void izual(){
   uint kind=(j+1)/2;
   int w=kind==0?3:kind<=2?2:1;
   int h=kind==0?3:kind==1||kind==3?2:1;
+#ifdef WF_PIXEL_MAP
+  shuffleFixed(48);
+#else
   shuffleRooms(48);
+#endif
   LOOP for(uint k=0;k<48;k+=stepOnce){
    uint cell=WORK_AT(121+k).x;
    int x=1+int(cell%6),y=1+int(cell/6);
-   if(x+w>W||y+h>H)continue;
+   if(WF_EITHER(x+w>W,y+h>H))continue;
    bool fits=true;
    LOOP for(int v=0;v<h&&fits;v+=int(stepOnce))
     LOOP for(int u=0;u<w;u+=int(stepOnce))

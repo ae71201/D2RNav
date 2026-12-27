@@ -9,6 +9,14 @@
 #endif
 #ifdef MU_PUBLISH
 #include "widths.hlsli"
+// Radeon Z1 Extreme: indexing uint4 components from a packed ID can crash
+// pipeline creation or read zero. Read both bytes from the saved flags word.
+float reserveWidth(uint f) {
+    return float((captionW[(f >> 2) & 63u] >> ((f & 3u) * 8u)) & 255u);
+}
+float reserveHeight(uint f) {
+    return float((captionH[(f >> 2) & 63u] >> ((f & 3u) * 8u)) & 255u);
+}
 #endif
 static const uint PIN_BIT = 1024;
 #ifdef MU_PUBLISH
@@ -57,7 +65,7 @@ uint placeTargets(Guide g, float2 size, float2 units, out uint4 fallbackScratch[
         bool approx=((g.approx>>slot)&1)!=0;
         uint bits=id|(uint(approx)<<8)|(uint(isArrived(v,approx))<<9)|(uint(pin)<<10);
         WORKSPACE[16*viewID+n]=asuint(float4(m,d));
-        WORKSPACE[16*viewID+8+n]=uint4(0,0,asuint(reserveWidth(id)),bits);
+        WORKSPACE[16*viewID+8+n]=uint4(0,0,0,bits);
         ++n;
     }
 
@@ -66,9 +74,10 @@ uint placeTargets(Guide g, float2 size, float2 units, out uint4 fallbackScratch[
 
     [loop]for(uint i=0;i<n;++i) {
         float2 m=asfloat(WORKSPACE[16*viewID+i].xy);
-        bool pin=(WORKSPACE[16*viewID+8+i].w&PIN_BIT)!=0;
-        float halfW=asfloat(WORKSPACE[16*viewID+8+i].z);
-        float halfH=reserveHeight(WORKSPACE[16*viewID+8+i].w&255u);
+        uint f=WORKSPACE[16*viewID+8+i].w;
+        bool pin=(f&PIN_BIT)!=0;
+        float halfW=reserveWidth(f);
+        float halfH=reserveHeight(f);
         float2 safe=(pin?viewport:limit)-float2(halfW+2.,halfH+2.);
         float lower=min(safe.y,bottom-halfH-2.);
         float2 edgeBounds=float2(limit.x,m.y>0?bottom:limit.y);
@@ -124,7 +133,8 @@ uint placeTargets(Guide g, float2 size, float2 units, out uint4 fallbackScratch[
             centre=float2(x,below?ends.y:ends.x);
             break;
         }
-        WORKSPACE[16*viewID+8+i].xy=asuint(centre);
+        // Collision checks only read the widths of already placed captions.
+        WORKSPACE[16*viewID+8+i].xyz=asuint(float3(centre,halfW));
     }
     return n;
 }

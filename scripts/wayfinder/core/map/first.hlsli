@@ -1,12 +1,68 @@
+#ifdef WF_PIXEL_MAP
+// Select one of 78 distinct four-entry groups.
+uint keyA(uint i){
+ uint code=(fetch(i>>4u)>>(8u*((i>>2u)&3u)))&255u;
+ return (fetch(64u+code)>>(8u*(i&3u)))&255u;
+}
+#else
 uint keyA(uint i){return ((fetch(0u+i/5u)>>(6u*(i%5u)))&63u);}
+#endif
 uint keyB(uint i){return ((fetch(205u+i/4u)>>(7u*(i%4u)))&127u);}
 uint rectIndex(uint i){return ((fetch(209u+i/4u)>>(8u*(i%4u)))&255u);}
 uint rectData(uint i){return fetch(299u+i);}
 uint fixedXY(uint i){return fetch(597u+((fetch(629u+i/6u)>>(5u*(i%6u)))&31u));}
 uint fixedDim(uint i){return fetch(636u+((fetch(649u+i/8u)>>(4u*(i%8u)))&15u));}
 uint mazeInfo(uint i){return fetch(654u+((fetch(667u+i/8u)>>(4u*(i%8u)))&15u));}
+#ifdef WF_PIXEL_MAP
+// Each 24-entry mask carries an eight-bit exclusive prefix.
+uint warpXY(uint i){
+ uint row=fetch(672u+i/24u),bit=1u<<(i%24u);
+ if(!(row&bit))return 0u;
+ uint pos=(row>>24)+countbits(row&(bit-1u));
+ return (fetch(723u+(pos>>1))>>(16u*(pos&1u)))&65535u;
+}
+#else
 uint warpXY(uint i){return fetch(672u+((fetch(710u+i/5u)>>(6u*(i%5u)))&63u));}
+#endif
 void initMaps(){
+#ifdef WF_PIXEL_MAP
+ lookup[0]=uint4(0x3020100u,0x7060504u,0xa090108u,0xc0b0504u);
+ lookup[1]=uint4(0x100f0e0du,0x14131211u,0x1615010du,0x18170511u);
+ lookup[2]=uint4(0xa090108u,0xc0b0504u,0x1009010du,0x140b0511u);
+ lookup[3]=uint4(0x100f0e0du,0x14131211u,0x1619010du,0x18170511u);
+ lookup[4]=uint4(0x1c1b1a00u,0x1f1e1d04u,0x21201a08u,0x23221d04u);
+ lookup[5]=uint4(0x2625240du,0x29282711u,0x2b2a1a0du,0x2d2c1d11u);
+ lookup[6]=uint4(0x21201a08u,0x23221d04u,0x26201a0du,0x29221d11u);
+ lookup[7]=uint4(0x2625240du,0x29282711u,0x2b2e1a0du,0x2d2c1d11u);
+ lookup[8]=uint4(0x31301a2fu,0x34331d32u,0x37361a35u,0x39381d32u);
+ lookup[9]=uint4(0x3c3b243au,0x3f3e273du,0x41401a3au,0x43421d3du);
+ lookup[10]=uint4(0x37361a35u,0x39381d32u,0x3c361a3au,0x3f381d3du);
+ lookup[11]=uint4(0x3c3b243au,0x3f3e273du,0x41441a3au,0x43421d3du);
+ lookup[12]=uint4(0x3304645u,0x7334847u,0xa364649u,0xc384847u);
+ lookup[13]=uint4(0x103b4b4au,0x143e4d4cu,0x1640464au,0x1842484cu);
+ lookup[14]=uint4(0xa364649u,0xc384847u,0x1036464au,0x1438484cu);
+ lookup[15]=uint4(0x103b4b4au,0x143e4d4cu,0x1644464au,0x1842484cu);
+ lookup[16]=uint4(0x3020100u,0x6020504u,0x6090807u,0xb0a0107u);
+ lookup[17]=uint4(0xd02010cu,0x6020f0eu,0x6111007u,0x13120107u);
+ lookup[18]=uint4(0x15020114u,0x6090816u,0x18170116u,0x6111016u);
+ lookup[19]=uint4(0x1a190116u,0x3021b00u,0x1c020504u,0x1c1e1d16u);
+ lookup[20]=uint4(0x18171b16u,0x20021b1fu,0x1c020f0eu,0x1c222116u);
+ lookup[21]=uint4(0x1a191b16u,0x61e1d23u,0x25241b23u,0x6111023u);
+ lookup[22]=uint4(0x27261b23u,0x6090823u,0x28020504u,0x28090829u);
+ lookup[23]=uint4(0xb0a0129u,0x28022b2au,0x28112c29u,0x2d120129u);
+ lookup[24]=uint4(0x2809082eu,0x1817012eu,0x28112c2eu,0x2f19012eu);
+ lookup[25]=uint4(0x30020504u,0x301e1d2eu,0x18171b2eu,0x30022b2au);
+ lookup[26]=uint4(0x3022312eu,0x2f191b2eu,0x281e1d32u,0x25241b32u);
+ lookup[27]=uint4(0x28112c32u,0x33261b32u,0x28090832u,0x3023400u);
+ lookup[28]=uint4(0x28090807u,0xb0a3407u,0xd023435u,0x28361007u);
+ lookup[29]=uint4(0x2d373407u,0x15023414u,0x28090816u,0x18173416u);
+ lookup[30]=uint4(0x28361016u,0x2f383416u,0x3023900u,0x301e1d16u);
+ lookup[31]=uint4(0x18173916u,0x2002393au,0x303b2116u,0x2f383916u);
+ lookup[32]=uint4(0x281e1d23u,0x25243923u,0x28361023u,0x333c3923u);
+ lookup[33]=uint4(0x28090823u,0x33d0100u,0x283d0504u,0x3e3d0135u);
+ lookup[34]=uint4(0x283d0f2au,0x153d0114u,0x33d1b00u,0x303d0504u);
+ lookup[35]=uint4(0x3f3d1b3au,0x303d0f2au,0x0u,0x0u);
+#else
 lookup[0]=uint4(0x40c2040u,0x81c6085u,0xa047189u,0xd08130bu);
 lookup[1]=uint4(0x71823ceu,0x11c6450u,0x20544d2u,0x6085115u);
 lookup[2]=uint4(0x16189216u,0x13185c1u,0x23ce342u,0x6450586u);
@@ -58,6 +114,7 @@ lookup[47]=uint4(0x3a6176d6u,0xfabff5bu,0x36416a3du,0x1a65b5a8u);
 lookup[48]=uint4(0x40fd6c0u,0x1d5b0f45u,0x176d6c1eu,0x3ff5be98u);
 lookup[49]=uint4(0x16c3d3eau,0x1b5b0ee1u,0x3d6c0699u,0x28f45103u);
 lookup[50]=uint4(0x23a09223u,0x1bea591bu,0x3d3eaffdu,0x28d908e8u);
+#endif
 lookup[51]=uint4(0x9e66e3u,0x850a0c0u,0x8b16243u,0x8b160c6u);
 lookup[52]=uint4(0x8f1e0c6u,0x3020100u,0x7060504u,0xb0a0908u);
 lookup[53]=uint4(0xf0e0d0cu,0x13121110u,0x3161514u,0x1a191817u);
@@ -176,6 +233,7 @@ lookup[165]=uint4(0x282814u,0x282810u,0x28280cu,0x46320au);
 lookup[166]=uint4(0x3c3c0cu,0x3c3c0eu,0x3c3c10u,0x0u);
 lookup[167]=uint4(0x22321u,0x76504400u,0xcba90008u,0xcba00u);
 }
+#ifndef WF_PIXEL_MAP
 void loadWarps(){
 lookup[168]=uint4(0x0u,0x1e11u,0x1425u,0x1411u);
 lookup[169]=uint4(0x1e16u,0x3547u,0x6742u,0x3033u);
@@ -248,13 +306,44 @@ lookup[235]=uint4(0x1d55c000u,0x207de795u,0x22000021u,0x24600023u);
 lookup[236]=uint4(0x965000u,0x11640u,0x0u,0x0u);
 lookup[237]=uint4(0x0u,0x0u,0x0u,0x0u);
 }
+#else
+void loadWarps(){
+ lookup[168]=uint4(0x0u,0x0u,0x0u,0x0u);
+ lookup[169]=uint4(0x0u,0x0u,0x0u,0x0u);
+ lookup[170]=uint4(0x0u,0x0u,0x0u,0x0u);
+ lookup[171]=uint4(0x0u,0x300000u,0x2333333u,0xe033333u);
+ lookup[172]=uint4(0x18000000u,0x18000000u,0x18000000u,0x18000000u);
+ lookup[173]=uint4(0x18000000u,0x18000000u,0x18000000u,0x18111110u);
+ lookup[174]=uint4(0x1d000111u,0x20000000u,0x20000000u,0x20000000u);
+ lookup[175]=uint4(0x20000000u,0x20000000u,0x20000000u,0x20000000u);
+ lookup[176]=uint4(0x20000000u,0x20001111u,0x24000000u,0x24000000u);
+ lookup[177]=uint4(0x24000000u,0x24000000u,0x24000000u,0x24111100u);
+ lookup[178]=uint4(0x28111111u,0x2e000011u,0x30000000u,0x30000000u);
+ lookup[179]=uint4(0x30000000u,0x30000000u,0x30000000u,0x30000000u);
+ lookup[180]=uint4(0x303331ffu,0x3f000003u,0x41000000u,0x1e111e11u);
+ lookup[181]=uint4(0x14251425u,0x14111411u,0x1e161e16u,0x1e111e11u);
+ lookup[182]=uint4(0x14251425u,0x14111411u,0x1e161e16u,0x67423547u);
+ lookup[183]=uint4(0x21333033u,0x212e212eu,0x5d105d10u,0xb0a0614u);
+ lookup[184]=uint4(0x150f0614u,0x15011015u,0x15061506u,0x1213261du);
+ lookup[185]=uint4(0x21181718u,0xb1e0b1eu,0x1f140b1eu,0x17131222u);
+ lookup[186]=uint4(0x2622211du,0xb1e0b1eu,0x1a1e1a1eu,0xb1e061eu);
+ lookup[187]=uint4(0xb1e1f1eu,0x33143314u,0x2428241eu,0x17222420u);
+ lookup[188]=uint4(0x17132122u,0x121d1c18u,0x211d121du,0x261du);
+}
+#endif
 // Four directed doorway bits, random stream per room and an independent level stream.
 static uint2 rng;
 static uint nroom;
 static int2 lowRoom,highRoom;
 int2 cell(uint i){return asint(WORK_AT(i).xy);}
 uint maskFor(uint d){return (0x4281u>>(4*d))&15;}
+#ifdef WF_PIXEL_MAP
+int2 stepDir(uint d){
+ return int2(int(d==2)-int(d==0),int(d>=3)-int(d==1));
+}
+#else
 int2 stepDir(uint d){return d==0?int2(-1,0):d==1?int2(0,-1):d==2?int2(1,0):int2(0,1);}
+#endif
 void joinRooms(uint a,uint b,uint d){
  WORK_AT(64+a).x|=maskFor(d);
  WORK_AT(64+b).x|=maskFor((d+2)&3);
@@ -279,7 +368,11 @@ bool occupied(int2 p){
 }
 bool grow(uint from,uint dir,bool merge){
  uint2 next=newRoom(rng);int2 at=cell(from)+stepDir(dir);
+#ifdef WF_PIXEL_MAP
+ if((occupied(at)||nroom>=60))return false;
+#else
  if(occupied(at)||nroom>=60)return false;
+#endif
  // Only a successful insertion can change the bounds. Reuse at here
  // instead of reading the last room on every failed attempt.
  lowRoom=min(lowRoom,at);highRoom=max(highRoom,at);
@@ -311,7 +404,11 @@ static uint savedWest,savedEast;
 static uint stationAct;
 static int2 stationPos;
 void outdoorRect(uint id,out int2 o,out int2 size,out uint shape){
+#ifdef WF_PIXEL_MAP
+ uint pos=select(id-1u<7u,(id-1u)&3u,select(id==26u,3u,4u));
+#else
  uint pos=id==1?0:id==2?1:id==3?2:id==4?3:id==17?4:id==5?0:id==6?1:id==7?2:id==26?3:4;
+#endif
  uint cfg=id<=4||id==17?cfgA:cfgB;
  uint q=rectIndex(cfg*5+pos)*2,r=rectData(q+1);
  o=unpack(rectData(q));size=int2(r&1023,(r>>10)&1023);shape=((r>>20)&63)-1;
@@ -320,14 +417,15 @@ static int2 moorBridge;
 #include "plains_waypoint.hlsli"
 void gateTo(uint id,int dist){
  int2 o,b;uint s;outdoorRect(id,o,b,s);
- bool vertical=o.x==orig.x+span.x||orig.x==o.x+b.x;
- if((area==1&&orig.x<o.x)||(area==2&&orig.x>o.x&&id==1))dist=80;
+ bool vertical=WF_EITHER(o.x==orig.x+span.x,orig.x==o.x+b.x);
+ if(WF_EITHER((WF_BOTH(area==1,orig.x<o.x)),(WF_BOTH(WF_BOTH(area==2,orig.x>o.x),id==1))))dist=80;
  int2 p=max(o,orig)-orig+(vertical?int2(0,dist):int2((id==1||area==1)?152:dist,0));
  mark(id,p);
- if(area==2&&id==1)moorBridge=p;
- if(area==3&&id==2)plainsWaypoint(p);
+ if(WF_BOTH(area==2,id==1))moorBridge=p;
+ if(WF_BOTH(area==3,id==2))plainsWaypoint(p);
  if(area==1)markWaypoint(p.x==0?int2(84,69):p.x==span.x?int2(179,49):p.y==0?int2(114,9):int2(119,94));
 }
+#ifndef WF_PIXEL_MAP
 void locateFirst(){
  uint2 state=uint2(game,666);roll(state);uint k=0;
  LOOP for(uint t=0;t<6;t+=stepOnce)k|=(roll(state)&3)<<(2*t);
@@ -352,10 +450,11 @@ void locateFirst(){
   if(!area&&inside(person,unpack(fixedXY(28)),unpack(fixedDim(28))))area=28;
  }
 }
+#endif
 // Only real Act I waypoint signals can select a replacement layout.
 // Require a single level and origin among layouts with the best agreement.
 void recoverFirst(){
- if(area||stationAct!=1||any(abs(person-stationPos)>48))return;
+ if(WF_EITHER(WF_EITHER(area,stationAct!=1),any(abs(person-stationPos)>48)))return;
  bool west=stationPos.x<10000;
  uint original=west?cfgA:cfgB;
  int best=-1;bool tied=false;uint selected=0,slot=0;
@@ -365,25 +464,78 @@ void recoverFirst(){
    if(score<best)continue;
    LOOP for(uint j=0;j<4;j+=stepOnce){
     uint idx=2*rectIndex(row*5+j),v=rectData(idx+1),id=v>>26;
-    if(id!=1&&id!=3&&id!=4&&id!=5&&id!=6)continue;
+    if(WF_BOTH(WF_BOTH(WF_BOTH(id!=1,id!=3),id!=4),WF_BOTH(id!=5,id!=6)))continue;
     int2 b=unpack(rectData(idx)),wh=int2(v&1023,(v>>10)&1023);
-    if(!inside(person,b,wh)||!inside(stationPos,b,wh))continue;
+    if(WF_EITHER(!inside(person,b,wh),!inside(stationPos,b,wh)))continue;
     if(score==best){
+#ifdef WF_PIXEL_MAP
+     if((rectData(slot)!=rectData(idx)||(rectData(slot+1)>>26)!=id))tied=true;
+#else
      if(rectData(slot)!=rectData(idx)||(rectData(slot+1)>>26)!=id)tied=true;
+#endif
     }else{slot=idx;best=score;selected=row;tied=false;}
    }
  }
- if(best>=0&&!tied){
+ if(WF_BOTH(best>=0,!tied)){
   if(west)savedWest=selected+1;else savedEast=selected+1;
+#ifdef WF_PIXEL_MAP
+  cfgA=savedWest?savedWest-1:cfgA;cfgB=savedEast?savedEast-1:cfgB;
+#else
   locateFirst();
+#endif
  }
 }
+#ifdef WF_PIXEL_MAP
+void locateFirst(){
+ uint2 state=uint2(game,666);roll(state);uint k=0;
+ LOOP for(uint t=0;t<6;t+=stepOnce)k|=(roll(state)&3)<<(2*t);
+ uint first=(k&31)|(((k>>6)&7)<<5)|(((k>>10)&3)<<8);
+ cfgA=savedWest?savedWest-1:keyA(first);
+ cfgB=savedEast?savedEast-1:keyB(k&15);
+ LOOP for(uint iter=0;iter<2u;iter+=stepOnce){
+  int2 m,b;uint h;outdoorRect(6,m,b,h);
+  uint2 cr=levelRng(27);
+  court=m.x==14600?2-(k&1):m.x==15400?1-(k&1):roll(cr)%3;
+  area=0;
+  LOOP for(uint j=0;j<10;j+=stepOnce){
+   uint idx=rectIndex((j<5?cfgA:cfgB)*5+j%5)*2,v=rectData(idx+1);
+   orig=unpack(rectData(idx));span=int2(v&1023,(v>>10)&1023);
+   if(inside(person,orig,span)){area=v>>26;board=((v>>20)&63)-1;break;}
+  }
+  if(WF_EITHER(area,iter))break;
+  if(!area){
+   LOOP for(uint i=8;i<=38;i+=stepOnce){
+    if(WF_EITHER(WF_EITHER(i==17,i==26),i==28))continue;
+    orig=unpack(fixedXY(i));span=unpack(fixedDim(i));
+    if(inside(person,orig,span)){area=i;break;}
+   }
+   if((!area&&inside(person,unpack(fixedXY(28)),unpack(fixedDim(28)))))area=28;
+  }
+  if(WF_EITHER(WF_EITHER(area,stationAct!=1),any(abs(person-stationPos)>48)))break;
+  uint before=cfgA|(cfgB<<8);
+  recoverFirst();
+  if(before==(cfgA|(cfgB<<8)))break;
+ }
+}
+#endif
 void identify(){
  if(!area)return;
  uint maze=mazeInfo(area);
  if(maze){mazeRequest=maze;return;}
  // Physical borders also determine the camp, bridge and Cold Plains
  // waypoint. They must be reconstructed even if a caption is disabled.
+#ifdef WF_PIXEL_MAP
+ uint ids=0u,distances=0u;
+ if(area==1){ids=2u;distances=112u;}
+ if(area==2){ids=769u;distances=25968u;}
+ if(area==3){ids=1115138u;distances=4033893u;}
+ if(area==4){ids=3u;distances=141u;}
+ if(area==5){ids=6u;distances=141u;}
+ if(area==6){ids=1797u;distances=36237u;}
+ if(area==7){ids=6u;distances=141u;}
+ if(area==17){ids=3u;distances=61u;}
+ LOOP while(ids){gateTo(ids&255u,int(distances&255u));ids>>=8;distances>>=8;}
+#else
  if(area==1)gateTo(2,112);
  if(area==2){gateTo(1,112);gateTo(3,101);}
  if(area==3){gateTo(2,101);gateTo(4,141);gateTo(17,61);}
@@ -392,6 +544,7 @@ void identify(){
  if(area==6){gateTo(5,141);gateTo(7,141);}
  if(area==7)gateTo(6,141);
  if(area==17)gateTo(3,61);
+#endif
  if(area==25){
   uint2 x=levelRng(25);bool v=(roll(x)&1)!=0;
   mark(24,v?int2(70,126):int2(135,61));mark(142,v?int2(65,15):int2(21,70));

@@ -1,3 +1,4 @@
+#define PACKAGED_UI 1
 #define PANEL_Y @PANEL_Y@
 #define COW_TINT float4(float3(0.8000000,0.6235294,1.0000000),0.8500)
 #define COW_SCALE 1.0000

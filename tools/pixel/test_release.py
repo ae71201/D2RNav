@@ -10,7 +10,42 @@ from unittest.mock import patch
 from zipfile import ZipFile
 
 from scripts.wayfinder.core.captions import labels
+from tools.bin_full.compute import portable
 from tools.pixel import link, profiles, release
+
+
+def seed_branch(source, *, pixel, packet=None):
+    """Select the requested paths and preserve all other nested shader guards."""
+    symbols = {"WF_PIXEL_MAP": pixel}
+    if packet is not None:
+        symbols["WF_BIN_PACKET"] = packet
+    output, stack = [], []
+    visible = True
+    for line in source.splitlines(keepends=True):
+        directive = line.strip().split()
+        tag = directive[0] if directive else ""
+        if tag in ("#if", "#ifdef", "#ifndef"):
+            local = tag != "#if" and len(directive) == 2 and directive[1] in symbols
+            stack.append((visible, local))
+            if local:
+                visible = visible and (symbols[directive[1]] == (tag == "#ifdef"))
+                continue
+        elif tag in ("#else", "#elif"):
+            parent, local = stack[-1]
+            if local:
+                if tag == "#elif":
+                    raise ValueError("Unexpected Pixel seed condition")
+                visible = parent and not visible
+                continue
+        elif tag == "#endif":
+            visible, local = stack.pop()
+            if local:
+                continue
+        if visible:
+            output.append(line)
+    if stack:
+        raise ValueError("Unbalanced shader guards")
+    return "".join(output)
 
 
 def unpack(bitmap):
@@ -39,6 +74,28 @@ class PixelRelease(unittest.TestCase):
                 self.assertEqual(dx - 128 if dy < 2 else ((dy >> 1) - 1) * 256 + dx, j)
                 points.add((x, y))
             self.assertEqual(len(points), 19840)
+
+    def test_t44_paired_word_addresses(self):
+        # The first symbol of each pair is on the even row. The two
+        # loads at offsets (0,0) and (1,1) must stay inside a 288x168 SRV.
+        body = (profiles.UI / "transport.hlsli").read_text(encoding="utf-8")
+        self.assertIn("p3Field.Load(at,int2(1,1))", body)
+        for base, length in ((0, 896), (9568, 289), (12672, 660)):
+            for i in range(length):
+                start = base + 2 * (16 * i // 3)
+                shift = (32 * i) % 6
+                self.assertEqual(3 * (start - base) + shift, 32 * i)
+                self.assertIn(shift, (0, 2, 4))
+                self.assertEqual(start & 1, 0)
+                self.assertLess((start & 255) + 11, 256)
+                self.assertLess(15 + 2 * (start >> 8), 168)
+                # Test all 36 basis bits, including bits of neighbouring
+                # words and the last partial group in each packet.
+                for bit in range(36):
+                    k = 2 * (bit // 6)
+                    pair = 1 << (bit % 6)
+                    result = (pair << (3 * k - shift) if k else pair >> shift)
+                    self.assertEqual(result & 0xffffffff, ((1 << bit) >> shift) & 0xffffffff)
 
     def test_promote(self):
         with TemporaryDirectory() as temp:
@@ -87,6 +144,29 @@ class PixelRelease(unittest.TestCase):
         self.assertNotIn("Texture", vertex)
         self.assertNotIn("SV_ClipDistance", vertex)
 
+    def test_grid_history_staging(self):
+        # Grid may read the prior packet only before publishing the next one.
+        # The farm precheck precedes staging, and title widths reuse its storage.
+        folder = release.compute.HERE / "monster"
+        source = profiles.read(folder / "monster.hlsli")
+        self.assertIn("#define MONSTER_PRIOR(i) gridHistory(i)", profiles.read(folder / "grid.hlsl"))
+        compact = re.sub(r"\s+", "", re.sub(r"//[^\n]*", "", source))
+        self.assertIn("if(lane<27u){uintword=lane<8u?lane:lane<16u?lane+72u:"
+                      "lane<24u?lane+88u:lane<26u?lane+238u:895u;kinds[lane]=readWord(3u*word);", compact)
+        slots = [*range(8), *range(80, 88), *range(104, 112), 262, 263, 895]
+        self.assertEqual(len(set(slots)), 27)
+        for start, count in ((80, 8), (104, 8), (262, 2)):
+            shift = start - slots.index(start)
+            self.assertIn(f"if(i-{start}u<{count}u)returnkinds[i-{shift}u];", compact)
+        self.assertIn("if(i<8u)returnkinds[i];", compact)
+        self.assertIn("if(i==895u)returnkinds[26];returnreadWord(3u*i);", compact)
+        fence = "GroupMemoryBarrierWithGroupSync();"
+        offset = compact.index("voidsolve(")
+        for item in ("cowHeader(readWord(3u*82u))", "stageGridHistory(lane);",
+                     "assignSignals(lane,n);", fence, "restoreAffixes(lane,n,player);",
+                     "cowAppend(lane,player);", fence, "kinds[lane]=", fence, "uintkind=kinds[lane]"):
+            offset = compact.index(item, offset) + len(item)
+
     def test_bin_seed_compatibility(self):
         # The 595.xx-safe bound depends on rejecting a third missing tile
         # before multiplication. Other consumers still need the wide check.
@@ -107,8 +187,25 @@ class PixelRelease(unittest.TestCase):
         self.assertNotIn("qrRows[", nav)
         self.assertEqual(loader.count("]=uint4("), 3507)
 
+    def test_pixel_seed_isolation(self):
+        from tools.bin_full.compute import build as legacy
+
+        pixel = seed_branch(release.compute.navigation("zhCN"), pixel=True)
+        previous = seed_branch(legacy.navigation(), pixel=False, packet=True)
+        for token in ("edgeSelections[248]", "loadRetryTags(face);", "int lastPick=0;",
+                      "if(bank==2u)models=5;", "uint2 bias=fullProduct(slope.y,inputWord);"):
+            self.assertIn(token, pixel)
+            self.assertNotIn(token, previous)
+        for token in ("edgeMasks[248]", "int coef[18],upper[18];", "if(bank)models=5;",
+                      "if(verifyStarts(g,f,false)&&verifyStarts(g,f,true))return true;",
+                      "if(!slope.y)return q;"):
+            self.assertIn(token, previous)
+            self.assertNotIn(token, pixel)
+        self.assertEqual(previous.count("loadGuardQR(face,lane);"), 2)
+        self.assertEqual(previous.count("searchCamp(job,face,share,task);"), 3)
+
     def test_bin_qr_batches(self):
-        nav = release.compute.navigation("zhCN")
+        nav = seed_branch(release.compute.navigation("zhCN"), pixel=True)
         self.assertNotIn('#include "search_view.hlsli"', nav)
         # Check the expanded BIN path. Identify each phase by its work,
         # independent of whitespace or additional conditions on the branch.
@@ -116,32 +213,159 @@ class PixelRelease(unittest.TestCase):
         batches = code[code.index("if(!reuse&&aligned){"):code.index("LOOPfor(uintviews=aligned;")]
         call = "searchCamp(job,face,share,task);"
         fence = "GroupMemoryBarrierWithGroupSync();"
-        phases = batches.split(call)
-        self.assertEqual(len(phases), 4, "expected primary, guard and supplemental searches")
-        for i, (mask, table, guard) in enumerate((("aligned&~useGuard", "Town", "false"),
-                                                  ("aligned&useGuard", "Guard", "true"))):
-            with self.subTest(table=table):
-                phase = phases[i]
-                load = phase.index(f"load{table}QR(face,lane);")
-                loop = phase.index(f"LOOPfor(uintviews={mask};")
-                self.assertIn(mask, phase[:load])
-                self.assertIn(fence, phase[load:loop])
-                self.assertIn(f"fromGuard={guard};", phase[loop:])
-        self.assertIn("!(kurast&&resumeAt)", phases[0].partition("loadTownQR(")[0])
-        extra = phases[2]
-        guard = extra.index("loadGuardQR(face,lane);")
-        kurast = extra.index("loadKurastRetry(lane);")
-        bank = extra.index("LOOPfor(uintbank=")
-        camp = extra.index("loadCampRetry(lane);")
-        self.assertLess(guard, kurast)
-        self.assertIn(fence, extra[kurast:bank])
-        self.assertLess(bank, camp)
-        self.assertIn(fence, extra[camp:extra.index("#defineEDGE_RETRY")])
-        self.assertIn("job+=4u*(resumeAt-1u)", extra)
-        for tail in phases[1:]:
-            stop = tail.index("found&&!partial&&countbits(aligned)==1")
-            self.assertIn(fence, tail[:stop])
-            self.assertIn(fence, tail[stop:tail.index("if(stop)break;")])
+        # A full alignment excludes every guard pivot. Check the conditions
+        # which allow the fallback table and kernel to be shared.
+        self.assertIn("if(face>=5&&present<ruleAt(3)){", code)
+        self.assertIn("if(pivot)InterlockedOr(useGuard,1u<<view);", code)
+        self.assertIn("boolcomplete=present==ruleAt(3)&&extra==guardSize(face);", code)
+        self.assertIn("if(complete)InterlockedOr(fullViews,1u<<view);", code)
+        self.assertIn("uintaligned=fullViews?fullViews:ready;", code)
+        active = re.sub(r"#ifndefWF_BIN_PACKET.*?#endif", "", batches)
+        for loader in ("TownQR", "GuardQR", "CampRetry", "KurastRetry"):
+            self.assertEqual(active.count("load" + loader + "("), 1)
+        self.assertIn("if(edgePass&&face==5)models=resumeAt==4u?2u:4u;", active)
+        self.assertIn("if(edgePass&&face==5)job+=4u*(resumeAt-1u);", active)
+        stop = "found&&!partial&&countbits(aligned)==1"
+        done = fence + "if(stop)break;"
+
+        def ordered(*parts):
+            offset = 0
+            for item in parts:
+                offset = active.index(item, offset) + len(item)
+        self.assertEqual(active.count(call), 1)
+        self.assertEqual(active.count(fence), 8)
+        ordered("uintselected=kurast&&resumeAt?0u:aligned&~useGuard;", "if(selected){",
+                "loadTownQR(face,lane);", fence, "fromGuard=false;",
+                "LOOPfor(uintbank=0;bank<3u;bank++){", "LOOPfor(uintviews=selected;",
+                "if(bank==2u)models=5;", call, fence, stop, done, "#undefEDGE_RETRY}",
+                "if(bank){", "if(!edgePass)" + fence, "if(!edgePass||face!=3u||bank==2u)break;",
+                "loadCampRetry(lane);", fence, "}else{", "uintpivots=aligned&useGuard;",
+                "if(!pivots){", "boolretry=face>=2&&countbits(fullViews)==1&&"
+                "(!found||(kurast&&resumeAt))&&!failed&&!moreWork;", fence,
+                "if(retry&&kurast&&resumeAt<4u&&!lane)moreWork=1u;",
+                "if(!retry||(kurast&&!resumeAt))break;", "selected=pivots?pivots:fullViews;",
+                "edgePass=!pivots;", "fromGuard=pivots!=0u||face>=5;",
+                "if(fromGuard)loadGuardQR(face,lane);", "if(edgePass&&face==5)loadKurastRetry(lane);",
+                fence, "if(edgePass)" + fence)
+
+
+    def test_bin_compact_camp_tables(self):
+        from tools.pixel.compute.shared_state import _pack_camps
+
+        core = release.compute.core.SOURCE / "seed"
+        source = (core / "tables.hlsli").read_text(encoding="utf-8")
+        nav = release.compute.navigation()
+        def values(shader, name):
+            block = shader.split("uint " + name + "[", 1)[1].split("{", 1)[1].split("};", 1)[0]
+            return [int(x) for x in re.findall(r"(\d+)u", block)]
+        packed = values(nav, "packedCamp")
+        self.assertEqual(len(packed), 30)
+        pairs = [(word >> shift) & 1023 for word in packed for shift in (0, 10, 20)]
+        self.assertEqual([(xy & 31) + 31 * (xy >> 5) for xy in pairs], values(source, "campPositions"))
+        offsets = values(source, "campOffsets")
+        for key, expected in [("start", offsets[:-1]), ("stop", offsets[1:])]:
+            word = int(re.search(key + r"=\((0x[0-9a-f]+)u>>\(f\*8\)\)&255u", nav)[1], 16)
+            self.assertEqual(list(word.to_bytes(4, "little")), expected)
+        with self.assertRaises(ValueError):
+            _pack_camps(source.replace("65u,90u};", "65u,91u};"))
+
+    def test_bin_writer_assignments(self):
+        core = release.compute.core.SOURCE / "seed"
+        nav = release.compute.navigation()
+        for name, file in [("GuardQR", "windows"), ("CampRetry", "edges"), ("KurastRetry", "edges")]:
+            def loader(text):
+                return text.split("void load" + name + "(", 1)[1].split("\n}", 1)[0]
+            old = loader((core / (file + ".hlsli")).read_text(encoding="utf-8"))
+            new = loader(nav)
+            self.assertGreater(old.count("lookup["), 0)
+            pattern = r"lane==(\d+)"
+            self.assertEqual(re.sub(pattern, "owner", old), re.sub(pattern, "owner", new))
+            self.assertEqual([int(lane) // 3 for lane in re.findall(pattern, old)],
+                             list(map(int, re.findall(pattern, new))))
+
+    def test_pixel_qr_distributed_writes(self):
+        source = (release.compute.core.SOURCE / "seed/tables.hlsli").read_text(encoding="utf8")
+        table = source.split("static const uint4 qrRows[3507]={", 1)[1]
+        rows = re.findall(r"uint4\((?:\d+u,){3}\d+u\)", table.split("};", 1)[0])
+        spans = re.findall(r"if\(f==(\d+)\)\{at=(\d+);n=(\d+);\}", table)
+        loader = release.compute.bin_tables(source).split("void loadTownQR(", 1)[1]
+        self.assertIn("if((lane&63u)==0u)", loader)
+        self.assertIn("uint slot=8u*f+(lane>>6u);", loader)
+        banks = loader.split("[branch]switch(slot){")[1:]
+        self.assertEqual(len(banks), 2)
+        self.assertEqual(len(spans), 8)
+        for face, start, count in (map(int, s) for s in spans):
+            cases = re.findall(r"case (\d+)u:(.*?)break;", banks[face // 4], re.S)
+            self.assertEqual(len(cases), 32)
+            entries = []
+            for lane in range(0, 512, 64):
+                slot = face * 8 + lane // 64
+                body = [s for i, s in cases if int(i) == slot]
+                self.assertEqual(len(body), 1)
+                entries.extend((int(i), v) for i, v in re.findall(
+                    r"lookup\[(\d+)\]=(uint4\([^)]+\));", body[0]))
+            self.assertEqual(sorted(entries), list(enumerate(rows[start:start+count], 256)))
+
+    def test_bin_fixed_coordinate_columns(self):
+        from scripts.wayfinder.core import navigation
+
+        with TemporaryDirectory() as tmp:
+            folder = Path(tmp)
+            config = navigation.CONFIG
+            for name in ("maze_waypoints.json", "jungle_waypoints.json"):
+                (folder / name).write_bytes((config / name).read_bytes())
+            rows = {str(i): [[2, 0, 0], [2, 2048, 2048], [navigation.WAYPOINT, 0, 0]]
+                    for i in range(1, 137)}
+            (folder / "targets.json").write_text(json.dumps(rows), encoding="utf8")
+            selection = folder / "order.json"
+            selection.write_text(json.dumps({"1": [navigation.WAYPOINT, 2]}), encoding="utf8")
+            with patch.object(navigation, "labels", return_value=navigation.labels()):
+                shader = navigation.targets(folder, selection, pixel_map=True)
+            fixed = shader.split("void fixedTargets(){", 1)[1].split("\n}", 1)[0]
+            self.assertIn("area==1u,1u,", fixed.split("uint fixed1=", 1)[1].split(";", 1)[0])
+            self.assertIn("area==1u,134219777u,", fixed.split("uint fixed2=", 1)[1].split(";", 1)[0])
+            self.assertIn("if(fixed8)markWaypoint(unpack(fixed8-1u))", fixed)
+            self.assertTrue(all(line.count("select(") <= 48 for line in fixed.splitlines()))
+
+    def test_bin_edge_schedule_codes(self):
+        from scripts.wayfinder.core.generate_edges import rooms
+
+        nav = seed_branch(release.compute.navigation("zhCN"), pixel=True)
+        words = [int(x) for x in re.findall(r"(\d+)u", nav.split("uint edgeSelections[248]={")[1].split("};")[0])]
+        self.assertEqual(len(words), 248)
+        self.assertIn("loadTownRules(face);\n    loadRetryTags(face);", nav)
+        self.assertNotIn("edgeMasks[", nav)
+        ranges = {int(i): (int(a), int(n), int(p)) for i, a, n, p in re.findall(
+            r"if\(id==(\d+)u\) return uint3\((\d+),(\d+),(\d+)\);", nav)}
+        written = {}
+        for face, body in re.findall(r"if\(f==(\d+)\)\{(.*?)\n \}", nav.split("void loadRetryTags(")[1].split("\n}")[0], re.S):
+            town = nav.split(f"if(townFace=={face}){{")[1].split("return;")[0]
+            occupied = {int(x) for x in re.findall(r"lookup\[(\d+)\]=", town)}
+            if face == "5":
+                occupied.update(range(196, 213))
+            slots = {}
+            for row, entry in re.findall(r"lookup\[(\d+)\]=uint4\((.*?)\);", body):
+                self.assertNotIn(int(row), occupied)
+                occupied.add(int(row))
+                self.assertLess(int(row), 256)
+                for i, x in enumerate(re.findall(r"(\d+)u", entry)):
+                    slots[4*int(row)+i] = int(x)
+            written[int(face)] = slots
+        checked = 0
+        for key, tags, _, extra in rooms():
+            if not extra:
+                continue
+            face = int(key[0])
+            start, count, first = ranges[2*face+int(key[1]=="G")]
+            self.assertEqual(count, len(extra))
+            coords = [written[face][first+i] for i in range(len(tags))]
+            for tag, v in zip(tags, coords):
+                self.assertEqual((v & 1023, v >> 21), (tag & 1023, tag >> 18))
+            for word, expected in zip(words[start:start+count], extra):
+                actual = tuple(((v >> 10) & 63) + ((word >> ((v >> 16) & 31)) & 31) for v in coords)
+                self.assertEqual(actual, expected)
+                checked += 1
+        self.assertEqual(checked, len(words))
 
     def test_native_ui_variants(self):
         stock = release.ROOT / "artifacts/vfx-stock-95039/native/ps_ui_p.bin"
@@ -241,8 +465,33 @@ class PixelRelease(unittest.TestCase):
             for path, digest in release.compute.FILTERS.values():
                 self.assertEqual(release.sha256(archive.read(path)).hexdigest(), digest)
         for lang in profiles.LANGUAGES:
-            self.assertIn(profiles.read(profiles.ASSETS / lang / "widths.hlsli").strip(),
-                          release.compute.navigation(lang))
+            widths = profiles.read(profiles.ASSETS / lang / "widths.hlsli")
+            self.assertIn(portable.caption_hlsl(widths), release.compute.navigation(lang))
+
+    def test_bin_caption_flags(self):
+        for lang in profiles.LANGUAGES:
+            nav = release.compute.navigation(lang)
+            self.assertNotIn("captionSizes", nav)
+            self.assertIn("uint f=WORKSPACE[16*viewID+8+i].w;", nav)
+            self.assertIn("float halfW=reserveWidth(f);", nav)
+            self.assertIn("float halfH=reserveHeight(f);", nav)
+            self.assertIn("float2 extent=float2(reserveWidth(b.w),15.);", nav)
+            self.assertNotIn("reserveWidth(id)", nav)
+            widths = profiles.read(profiles.ASSETS / lang / "widths.hlsli")
+            cells = [int(v) for v in re.findall(r"(\d+)u", widths.split("};")[0])]
+            for key, offset in (("W", 0), ("H", 8)):
+                body = nav.split(f"uint caption{key}[44]={{")[1].split("};")[0]
+                words = [int(n) for n in re.findall(r"(\d+)u", body)]
+                self.assertEqual(len(words), 44)
+                for f in range(8 * 256):
+                    if (f & 255) >= 176:
+                        continue
+                    actual = words[(f >> 2) & 63] >> ((f & 3) * 8) & 255
+                    self.assertEqual(actual, (cells[f & 255] >> offset) & 255)
+                if lang == "enUS" and key == "W":
+                    ids = (43, 45, 65, 167)
+                    self.assertEqual([words[i >> 2] >> (8 * (i & 3)) & 255 for i in ids],
+                                     [51, 87, 87, 55])
 
     def test_map_only_stock_icons(self):
         prefix = "data/hd/global/ui/automap/"

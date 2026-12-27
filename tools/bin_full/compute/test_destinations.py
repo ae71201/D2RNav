@@ -11,7 +11,7 @@ from . import build
 
 def words(file, loader):
     path = build.core.SOURCE / "map" / (file + ".hlsli")
-    block = path.read_text(encoding="utf-8").split("void " + loader + "(){")[1].split("}")[0]
+    block = path.read_text(encoding="utf-8").split("void " + loader + "(){", 1)[1].split("\n}", 1)[0]
     return {4*int(row)+j: int(word.rstrip("u"), 0)
             for row, values in re.findall(r"lookup\[(\d+)\]=uint4\((.*?)\);", block)
             for j, word in enumerate(values.split(","))}

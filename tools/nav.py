@@ -23,8 +23,8 @@ from scripts.wayfinder.mod_metadata import BUILD_BYTES, BUILD_FILE, GAME_BUILD
 
 def version():
     value = (ROOT / "VERSION").read_text(encoding="ascii").strip()
-    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", value):
-        raise ValueError("VERSION must contain a single X.Y.Z release number")
+    if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}(?:pre)?", value):
+        raise ValueError("VERSION must contain X.Y.Z or X.Y.Zpre")
     return value
 
 

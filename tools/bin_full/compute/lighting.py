@@ -211,6 +211,43 @@ def validate(ir):
             require(re.search(r"@(?:dx\.op\.|llvm\.)[^ (]+\(", line), f"Non-inlined call {line}")
 
 
+def validate_captions(ir):
+    """Guard the Z1 Extreme workaround in DXC output, including the editor template."""
+    require("captionSizes" not in ir, "BIN still contains the vector caption table")
+    # Both width lookups must originate in different reads of the saved flags.
+    # DXC canonicalizes (f & 3) * 8 to (f << 3) & 24.
+    defs = dict(re.findall(r"^  (%\d+) = (.+)$", ir, re.M))
+    reads = {"W": [], "H": []}
+
+    def operand(key, pattern):
+        match = re.fullmatch(pattern, defs.get(key, ""))
+        require(match, f"Unexpected caption operation at {key}: {defs.get(key)}")
+        return match[1]
+
+    loads = {m[1]: key for key, op in defs.items()
+             if (m := re.match(r"load i32, i32\* (%\d+),", op))}
+    shifts = {m[1]: (key, m[2]) for key, op in defs.items()
+              if (m := re.fullmatch(r"lshr i32 (%\d+), (%\d+)", op))}
+    masked = set(re.findall(r" = and i32 (%\d+), 255\n", ir))
+    for key, op in defs.items():
+        if "?caption" not in op:
+            continue
+        ref = re.search(r'\?caption([WH])@nav@@[^"]*", i32 0, i32 (%\d+)$', op)
+        require(ref and "getelementptr inbounds [44 x i32]" in op,
+                f"Unexpected BIN caption reference: {op}")
+        row = operand(ref[2], r"and i32 (%\d+), 63")
+        flags = operand(row, r"lshr i32 (%\d+), 2")
+        require(defs[flags].startswith("load i32, i32 addrspace(3)*"),
+                "BIN caption index must come from groupshared flags")
+        value, shift = shifts.get(loads.get(key), (None, None))
+        require(value in masked, "Expected a byte extraction from the caption word")
+        bits = operand(shift, r"and i32 (%\d+), 24")
+        require(operand(bits, r"shl i32 (%\d+), 3") == flags, "Mismatched caption byte offset")
+        reads[ref[1]].append(flags)
+    require(len(reads["W"]) == len(set(reads["W"])) == 2 and reads["H"] == reads["W"][:1],
+            "Expected caption width and height for placement, and width for tile coverage")
+
+
 def three_row_radius(text):
     # Row 0.w carries the radius. Row 1.w retains native attenuation.
     lo = text.index("  %464 = fcmp")

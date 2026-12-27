@@ -23,6 +23,7 @@ INPUTS = (
     "tools/bin_full/compute/lighting.py", "tools/bin_full/compute/portable.py",
     "tools/pixel/assets/**/*", "tools/pixel/ui/*.hlsl*", "tools/pixel/attenuation.hlsl",
     "tools/pixel/compute/**/*.hlsl*", "tools/pixel/compute/build.py",
+    "tools/pixel/compute/shared_state.py",
     "tools/pixel/release.py", "tools/pixel/profiles.py", "tools/grid/bundle.py",
 )
 

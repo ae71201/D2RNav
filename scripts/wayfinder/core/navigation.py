@@ -30,13 +30,14 @@ def display_order(row, selected, area):
     return ordered + remaining, (1 << len(row)) - (1 << len(selected))
 
 
-def targets(config=CONFIG, selection=None):
+def targets(config=CONFIG, selection=None, *, pixel_map=False):
     rows = read_table(config / "targets.json")
     if rows.keys() != set(range(1, 137)):
         raise ValueError("Expected exactly one target list per area 1..136")
     names = labels(config=config)
     orders = [bytes(8)]
     anchors = []
+    columns = [[] for _ in range(9)]
     visible = read_table(Path(selection)) if selection is not None else {}
     if not visible.keys() <= rows.keys():
         raise ValueError("Display overrides must use area IDs 1..136")
@@ -55,11 +56,18 @@ def targets(config=CONFIG, selection=None):
             if isinstance(item, list) and item:
                 target = item[0]
                 pos = point(item[1:], area)
-                if target == WAYPOINT:
+                if pixel_map:
+                    # Route slots are assigned after applying the user's order.
+                    # Like the shader, reserve zero for "no fixed point".
+                    code = 1 + item[1] + (item[2] << 16)
+                    columns[8 if target == WAYPOINT else slot].append((area, code))
+                elif target == WAYPOINT:
                     fixed.append(f"markWaypoint({pos});")
                 else:
                     bank = "pins" if slot < 4 else "extraPins"
-                    fixed.append(f"if(all({pos}<=span)){bank}[{slot % 4}]=pack({pos})+1;")
+                    destination = (f"cells[PIN_BASE+{slot}]" if pixel_map
+                                   else f"{bank}[{slot % 4}]")
+                    fixed.append(f"if(all({pos}<=span)){destination}=pack({pos})+1;")
             if (type(target) is not int or not 0 <= target < LABELS
                     or (target and not names[target]) or (not target and isinstance(item, list))):
                 raise ValueError(f"Area {area}: missing or invalid target ID {target!r}")
@@ -70,16 +78,42 @@ def targets(config=CONFIG, selection=None):
         if fixed:
             anchors.append(f" if(area=={area}){{{''.join(fixed)}return;}}")
 
+    if pixel_map:
+        # Emit the sparse columns as immediate operands. One range check per
+        # occupied slot covers all areas, including duplicate destinations.
+        for slot, column in enumerate(columns):
+            if not column:
+                continue
+            expr = "0u"
+            if len(column) > 48:
+                # Split long lists to keep the parser depth bounded even when
+                # every area defines all eight custom slots.
+                anchors.append(f" uint prior{slot}=0u;")
+            for index, (area, code) in enumerate(reversed(column)):
+                if index and index % 48 == 0:
+                    anchors.append(f" prior{slot}={expr};")
+                    expr = f"prior{slot}"
+                expr = f"select(area=={area}u,{code}u,{expr})"
+            anchors.append(f" uint fixed{slot}={expr};")
+            if slot == 8:
+                anchors.append(" if(fixed8)markWaypoint(unpack(fixed8-1u));")
+            else:
+                anchors.append(f" cells[PIN_BASE+{slot}]=select(all(unpack(fixed{slot}-1u)<=span),fixed{slot},0u);")
+
     def word(row):
         return f"0x{int.from_bytes(row, 'little'):08x}u"
 
     # Keep route IDs as immediate operands on Radeon, including custom orders.
-    def route_tree(rows, start=0):
+    def route_tree(rows, start=0, depth=0):
         if all(row == rows[0] for row in rows):
             return word(rows[0])
         mid = len(rows) // 2
-        left = route_tree(rows[:mid], start)
-        right = route_tree(rows[mid:], start + mid)
+        left = route_tree(rows[:mid], start, depth + 1)
+        right = route_tree(rows[mid:], start + mid, depth + 1)
+        # Keep the top of the immediate tree conditional. The small leaf
+        # groups can use scalar selects without introducing an indexed array.
+        if pixel_map and depth >= 3:
+            return f"select(id<{start + mid}u,{left},{right})"
         return f"(id<{start + mid}u?{left}:{right})"
 
     lines = [f"static const uint WAYPOINT_ID={WAYPOINT};",
@@ -93,9 +127,19 @@ def targets(config=CONFIG, selection=None):
     for kind in ("maze", "jungle"):
         offsets = read_table(config / f"{kind}_waypoints.json")
         lines.append(f"int2 {kind}WaypointOffset(uint def){{")
+        packed = "0u"
+        compact = pixel_map and len(offsets) <= 48
         for key, coords in offsets.items():
             if not 0 < key <= 65535:
                 raise ValueError(f"Invalid {kind} room ID {key}")
-            lines.append(f" if(def=={key})return {point(coords, key)};")
-        lines += [" return -1;", "}"]
+            position = point(coords, key)
+            if compact:
+                code = 1 + coords[0] + (coords[1] << 16)
+                packed = f"select(def=={key}u,{code}u,{packed})"
+            else:
+                lines.append(f" if(def=={key})return {position};")
+        if compact:
+            lines += [f" uint pos={packed};", " return select(pos!=0u,unpack(pos-1u),int2(-1,-1));", "}"]
+        else:
+            lines += [" return -1;", "}"]
     return "\n".join(lines) + "\n"

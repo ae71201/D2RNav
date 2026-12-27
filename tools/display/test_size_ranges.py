@@ -92,7 +92,10 @@ class CaptionAssets(unittest.TestCase):
                     self.assertIn(f"ADAPTIVE_MAX_WIDTH {max(visible)}.0", labels)
                     self.assertEqual(words(widths), [(15 << 8) | (6+(w+1)//2) if w else 0
                                                      for w in visible])
-                    self.assertEqual(portable.caption_table(widths).count(b"i32"), 176)
+                    sizes = portable.caption_table(widths)
+                    self.assertEqual(len(sizes), 352)
+                    self.assertEqual([w | (h << 8) for w, h in zip(sizes[:176], sizes[176:])],
+                                     words(widths))
                     src, art = profiles.assemble("Map", labels, widths, markers, font, table,
                                                  monster_labels.glyph_count(s), compact=True)
                     self.assertLessEqual(len(art), 65536)

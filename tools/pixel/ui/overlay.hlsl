@@ -139,14 +139,13 @@ float4 main(float4 position:SV_Position,float4 plane:TEXCOORD0,
             }
             #endif
             uint count=0u,special=0u;
-            [branch]if(!haveField||possibleMarker(mapPx)){
+            bool possibleBin=false;
+            [branch]if(!haveField||possibleMarker(mapPx,possibleBin)){
                 P3Stream b,g;
-                uint route=chooseMarkers(now,haveField,b,g);
-                [branch]if(!route&&haveField&&p3Visible(mapPx)){
-                    b=p3Packet(1u,now);route=p3Pick(b,g);
-                }
+                uint route=chooseMarkers(now,haveField,possibleBin,b,g);
                 [branch]if(route){
                     p3UseGrid=route==2;
+                    markerStamp=p3UseGrid?g.stamp:b.stamp;
                     count=p3UseGrid?g.regular:b.regular;
                     special=localMap?(p3UseGrid?g.special:b.special):0;
                     fixedFarm=gridBit(82,16);

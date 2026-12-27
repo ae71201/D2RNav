@@ -11,39 +11,54 @@ void findArea(uint act){
 #ifdef WF_BIN_PACKET
  if(findVariable(act))return;
 #endif
+#ifdef WF_PIXEL_MAP
+ if(act==1){initMaps();locateFirst();}else locateOther(act);
+#else
  if(act==1){initMaps();locateFirst();recoverFirst();}else locateOther(act);
+#endif
 }
 // Expand exits only after the transition has a possible witness.
 void resolveArea(uint act){
+#ifdef WF_PIXEL_MAP
+ approximate=0;mazeRequest=0;pending=0;
+#else
  pins=0;extraPins=0;approximate=0;mazeRequest=0;pending=0;
+#endif
  // Defer the two fixed spider cavern presets to the same table load
  // as the generated rooms. All other levels can omit this bank on hits.
- bool spider=area==84||area==85;
+ bool spider=WF_EITHER(area==84,area==85);
  // Field and snow bounds are final here. The monastery and the bridge
  // can still move during expansion, so recheck before publishing below.
- bool observedSite=stationAct==act&&inside(stationPos,orig,span);
+ bool observedSite=WF_BOTH(stationAct==act,inside(stationPos,orig,span));
 #ifdef WF_BIN_PACKET
  if(adaptiveInfo)mazeRequest=adaptiveInfo;
  else
 #endif
  if(act==1)identify();
  else if(!spider)otherActs(observedSite);
- bool field=(area>=2&&area<=7)||area==39||(area>=41&&area<=44)||
-            (area==106&&!(riverPin.x&&inside(riverPin,orig,span)));
+ bool field=WF_EITHER(WF_EITHER((WF_BOTH(area>=2,area<=7)),area==39),WF_EITHER((WF_BOTH(area>=41,area<=44)),(WF_BOTH(area==106,!(riverPin.x&&inside(riverPin,orig,span))))));
 #ifdef WF_BIN_PACKET
  // Areas 28 and 107 modify their own bounds. 106 depends on a live river
  // observation. Geometry corrections to other fields belong in the key.
- bool eligible=(mazeRequest&&area!=28&&area!=107)||(field&&area!=106);
+ bool eligible=WF_EITHER((WF_BOTH(WF_BOTH(mazeRequest,area!=28),area!=107)),(WF_BOTH(field,area!=106)));
  uint layoutKey=field?(act==1?cfgA|(cfgB<<8):sandRow|(sandTail<<10)):mazeRequest;
  bool adaptive=adaptiveInfo!=0;
  uint full=act==1?(mazeRequest&255):((mazeRequest>>8)&255);
  uint rules=adaptive?sameLimit(roomLimit(1u<<firstbitlow(allowedRules),full),full):0;
  uint key=p3Hash(game^0x524d0101u,layoutKey^rules);
  uint first=pending;
- [branch]if(!eligible||(adaptive&&(allowedRules&~rules))||!recallRoute(key,observedSite)){
+#ifdef WF_PIXEL_MAP
+ [branch]if((WF_EITHER(!eligible,(WF_BOTH(adaptive,(allowedRules&~rules))))||!recallRoute(key,observedSite))){
+#else
+ [branch]if(WF_EITHER(!eligible,(WF_BOTH(adaptive,(allowedRules&~rules))))||!recallRoute(key,observedSite)){
 #endif
+#endif
+#ifdef WF_PIXEL_MAP
+  if(WF_EITHER(field,izualPending))solveField(act==1,observedSite);
+#else
   if(field)solveField(act==1,observedSite);
-  if(mazeRequest||spider){
+#endif
+  if(WF_EITHER(mazeRequest,spider)){
 #ifdef WF_BIN_PACKET
    if(!adaptive)
 #endif
@@ -57,15 +72,18 @@ void resolveArea(uint act){
     key=p3Hash(game^0x524d0101u,layoutKey^rules);
    }
    // A highest-match fallback must never populate a confirmed route.
-   if(!adaptive||!(allowedRules&~rules))rememberRoute(key,first);
+   if(WF_EITHER(!adaptive,!(allowedRules&~rules)))rememberRoute(key,first);
   }
  }
 #endif
- if(area==112||area==117)snowWaypoint(observedSite);
+ if(WF_EITHER(area==112,area==117))snowWaypoint(observedSite);
  if(!area)return;
+#ifdef WF_PIXEL_MAP
+ UNROLL for(uint slot=0;slot<8;slot++)cells[PIN_BASE+slot]=0u;
+#endif
  fixedTargets();
  if(stationArea(area)){
-  if(stationAct==act&&inside(stationPos,orig,span))markWaypoint(stationPos-orig);
+  if(WF_BOTH(stationAct==act,inside(stationPos,orig,span)))markWaypoint(stationPos-orig);
   if(waypoint)assignTarget(WAYPOINT_ID,unpack(waypoint-1),waypointEstimate);
  }
  resolveTargets();

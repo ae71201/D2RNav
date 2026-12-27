@@ -6,15 +6,24 @@ fromGuard=(useGuard&(1u<<slot))!=0;
 #endif
 uint models=fromGuard?guardCount(face):modelCount(face);
 #ifdef EDGE_RETRY
+#ifdef WF_PIXEL_MAP
+if(bank==2u)models=5;
+if(edgePass&&face==5)models=resumeAt==4u?2u:4u;
+#else
 if(bank)models=5;
 if(face==5)models=resumeAt==4u?2u:4u;
+#endif
 #endif
 uint width=WORKERS/models,extra=WORKERS%models;
 uint job=lane<extra*(width+1)?lane/(width+1):(lane-extra)/width;
 uint share=width+uint(job<extra);
 uint task=lane-job*width-min(job,extra);
 #ifdef EDGE_RETRY
+#ifdef WF_PIXEL_MAP
+if(edgePass&&face==5)job+=4u*(resumeAt-1u);
+#else
 if(face==5)job+=4u*(resumeAt-1u);
+#endif
 #endif
 #if defined(WF_BIN_PACKET) && WORKERS == 512
 // Kurast's twelve primary schedules have unequal search costs.

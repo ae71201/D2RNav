@@ -18,8 +18,10 @@ def layout_template(ir, sizes):
         b"add i32 0, " + portable.OPTIONS,
         ir.encode(),
     )
-    lighting.require(n == 1 and ir.count(sizes) == 1, "BIN layout constants changed")
-    return ir.replace(sizes, portable.SIZES)
+    w, h = portable.caption_literals(sizes)
+    lighting.require(n == 1 and w != h and ir.count(w) == ir.count(h) == 1,
+                     "BIN layout constants changed")
+    return ir.replace(w, portable.CAPTION_W).replace(h, portable.CAPTION_H)
 
 
 def monster_template(ir):
@@ -83,6 +85,7 @@ def bundle(z, native, assembler, work, sdk=build.core.SDK):
             z.writestr("bin_navigation.bin", build.compile_stage(*args, nav_only=True)[0])
             for only, filename in [(False, "bin_full.ll"), (True, "bin_only.ll")]:
                 _, linked = build.stage_ir(stage, ir, sdk, tmp, nav_only=only, template=True)
+                lighting.validate_captions(linked)
                 template = layout_template(linked, sizes)
                 z.writestr(filename, template if only else monster_template(template))
     return result

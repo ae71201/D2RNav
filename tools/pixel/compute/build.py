@@ -14,7 +14,8 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[2]))
 from scripts.wayfinder.core import build as core
 from scripts.wayfinder.core.shad import replace_permutation
-from tools.bin_full.compute import lighting
+from tools.bin_full.compute import lighting, portable
+from tools.pixel.compute.shared_state import transform as shared_state
 
 SHARED = Path(lighting.__file__).resolve().parent
 
@@ -56,21 +57,24 @@ def bin_tables(source):
     # Keep the two halves in separate branches. One chain of early returns
     # produced long jumps with live register clobbers on gfx1010. All lanes
     # reach the existing group barrier after the stores, even in a short bank.
-    body = [prefix, "void loadTownQR(uint f,uint lane){", " [branch]if(f<4u){"]
+    body = [prefix, "void loadTownQR(uint f,uint lane){",
+            " if((lane&63u)==0u){", "  uint slot=8u*f+(lane>>6u);"]
     offset = 0
     for face, span in enumerate(spans):
         f, start, count = map(int, span)
-        lighting.require(f == face and start == offset and 0 < count <= 896, "Invalid QR span")
-        if face == 4:
-            body.append(" }else{")
-        body.append(f" if(f=={face}){{")
-        for i in range(0, count, 32):
-            body.append(f"  if(lane=={i//32}){{")
-            for j in range(i, min(i + 32, count)):
-                body.append(f"   lookup[{256+j}]={rows[start+j]};")
-            body.append("  }")
-        body.append(" }")
+        lighting.require(f == face and start == offset and 0 < count <= 768, "Invalid QR span")
+        if face in (0, 4):
+            body.append("  [branch]if(f<4u){" if face == 0 else "   }\n  }else{")
+            body.append("   [branch]switch(slot){")
+        # One owner every 64 lanes. Keep only scalar literal stores in each
+        # leaf and partition the rows evenly. Tail slots cannot overlap.
+        for k in range(8):
+            body.append(f"    case {8*face+k}u:")
+            for j in range(count*k//8, count*(k+1)//8):
+                body.append(f"     lookup[{256+j}]={rows[start+j]};")
+            body.append("     break;")
         offset += count
+    body += ["   }", "  }"]
     lighting.require(offset == len(rows), "Missing QR coefficients")
     return "\n".join(body + [" }", "}", ""])
 
@@ -85,9 +89,10 @@ def navigation(language="zhCN"):
         def include(match):
             name = match[1]
             if name == "widths.hlsli":
-                return (HERE.parent / "assets" / language / name).read_text(encoding="utf-8")
+                widths = (HERE.parent / "assets" / language / name).read_text(encoding="utf-8")
+                return portable.caption_hlsl(widths)
             if name == "nav_targets.hlsli":
-                return core.targets()
+                return core.targets(pixel_map=True)
             if name == "seed/tables.hlsli":
                 return bin_tables((core.SOURCE / name).read_text(encoding="utf-8"))
             for directory in roots:
@@ -103,7 +108,7 @@ def navigation(language="zhCN"):
     # pass below replaces it with the high half of UMul before inlining.
     (helper,) = re.findall(r"\[noinline\] uint hiProduct\(.*?\n\}", body, re.S)
     body = body.replace(helper, "").replace("uint hiProduct(uint a,uint b);", "")
-    return helper + "\n" + body
+    return shared_state(helper + "\n#define WF_PIXEL_MAP 1\n" + body + "\n#undef WF_PIXEL_MAP\n")
 
 
 def link_bin(raw, native, *, nav_only=False):
@@ -195,6 +200,7 @@ def compile_stage(stage, stock, native, sdk, assembler, work, *, nav_only=False,
     if stage == "grid":
         lighting.require(final.count("call void @dx.op.textureStore.f32(") == 4, "Grid store count")
     else:
+        lighting.validate_captions(final)
         lighting.require(not re.search(r"cbufferLoadLegacy.*i32 %", final), "Dynamic CB address")
     shared = shared_bytes(final)
     lighting.require(0 < shared <= 32768, f"Bad shared-memory footprint: {shared}")

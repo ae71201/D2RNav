@@ -150,8 +150,11 @@ def marker_probe():
         src = re.sub(r"(uint " + name + r"\(uint \w\)\{)[^}]+", r"\1" + body, src)
     # The mock buffer already holds whole words. Avoid inlining 12 synthetic
     # reads per unrelated artwork/layout access in the FXC probe.
-    src = re.sub(r"(uint p3FastWord\(uint sid,uint i\)\{)[^}]+",
-                 r"\1return word(sid==1u?i:897u+i);", src)
+    # Consume the complete function, including the nested T44 read loop.
+    src, count = re.subn(r"(uint p3FastWord\(uint sid,uint i\)\{).*?\n\}",
+                         r"\1return word(sid==1u?i:897u+i);}", src, flags=re.S)
+    if count != 1:
+        raise ValueError("Unexpected T44 word reader")
     src = re.sub(r"(uint p3Grid\(uint i\)\{)[^}]+", r"\1return word(i);", src)
     src = re.sub(r"(bool gridBit\(uint i,uint bit\)\{).*?\n\}",
                  r"\1return (word(i)>>bit)&1u;}", src, flags=re.S)
@@ -180,6 +183,7 @@ float4 main(float4 pos:SV_Position):SV_Target{
     P3Stream m;
     if(p3UseGrid)m=p3Volume(word(87u));else m=p3Packet(1u,word(87u));
     if(m.state)return 0.;
+    markerStamp=m.stamp;
     if(!p.y&&p.x<128u){
         uint mask=baseImmunity(actorInfo(p.x));
         return float4(mask/255.,liveTint(mask)/255.,1.,1.);

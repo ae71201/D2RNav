@@ -11,6 +11,14 @@
     #endif
     float2 local=(uv-.5)*float2(canvas);
     #if PANEL_MODE
+    #ifdef PACKAGED_UI
+    // With the stock centre and scale, the viewport width cancels out of
+    // p.x. Leave a full local pixel of slack before doing the exact test.
+    float localY=local.y+1080.*(.5-PANEL_Y);
+    [branch]if(abs(local.x)>.8*panelRadius+1. || localY< -209. || localY>27.){
+       discard;return 0;
+    }
+    #endif
     // A fixed panel is independent of the screen-edge coverage masks.
     [branch]if(p3HasField()){
        float2 size=float2(asfloat(p3FastWord(2u,124u)),1080.);
@@ -43,5 +51,8 @@
     }}}}
     #endif
     discard;
+    #if PANEL_MODE && defined(PACKAGED_UI)
+    return 0;
+    #endif
  }
  #endif
