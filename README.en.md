@@ -6,9 +6,9 @@ Navigation and monster markers for Diablo II: Resurrected on Windows, HD graphic
 
 Normal, Nightmare and Hell share one solver. When several layouts fit the landing, the solver favors Hell. In the Tower it also checks which stair you left on the previous floor. Until the difficulty is clear, Normal and Nightmare may show the wrong exit or use Hell immunity colors for regular monsters. [Offline route checks](docs/destinations.md)
 
-## [4.4.0pre preview](VERSION) · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
+## [4.4.0](VERSION) · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
 
-This preview reduces shader compilation time on first launch. It also changes how navigation labels are measured to address a startup crash and clipped text reported on the AMD Ryzen Z1 Extreme. Verification on the affected driver is pending. [Stable release 4.3.1](https://github.com/gjy991229/D2RNav/releases/tag/v4.3.1)
+This release reduces shader compilation time on first launch. It also changes how navigation labels are measured to address a startup crash and clipped text reported on the AMD Ryzen Z1 Extreme. [The reporter confirmed that both issues were resolved](https://github.com/gjy991229/D2RNav/issues/1#issuecomment-8121446744). If you already use a 4.4.0pre ZIP, you can keep it installed.
 
 All 12 packages and the editor use camera positioning and recover map seeds in all five acts. They preserve the original player definitions and select a monster source according to the active lighting path. The game UI draws both navigation and monster markers. Immunities can change during combat.
 
@@ -18,10 +18,10 @@ Choose **one ZIP** by navigation mode and language. Each includes monster marker
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| Full | [zhCN · Full](packages/D2RNav-4.4.0pre-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.4.0pre-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.4.0pre-koKR-Full.zip) |
-| Map | [zhCN · Map](packages/D2RNav-4.4.0pre-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.4.0pre-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.4.0pre-koKR-Map.zip) |
-| Head | [zhCN · Head](packages/D2RNav-4.4.0pre-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.4.0pre-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.4.0pre-koKR-Head.zip) |
-| Feet | [zhCN · Feet](packages/D2RNav-4.4.0pre-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.4.0pre-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.4.0pre-koKR-Feet.zip) |
+| Full | [zhCN · Full](packages/D2RNav-4.4.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.4.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.4.0-koKR-Full.zip) |
+| Map | [zhCN · Map](packages/D2RNav-4.4.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.4.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.4.0-koKR-Map.zip) |
+| Head | [zhCN · Head](packages/D2RNav-4.4.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.4.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.4.0-koKR-Head.zip) |
+| Feet | [zhCN · Feet](packages/D2RNav-4.4.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.4.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.4.0-koKR-Feet.zip) |
 
 ## Installation
 

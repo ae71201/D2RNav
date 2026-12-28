@@ -1,10 +1,10 @@
-# D2RNav 4.4.0pre · 构建与验证
+# D2RNav 4.4.0 · 构建与验证
 
 [安装](../README.md) · [自定义工具](../developer/README.md) · [中文 Full 基线](../tools/bin_full/README.md) · [历史 Grid 回放](../tools/grid/README.md)
 
 根目录 VERSION 决定包名和编辑器显示的版本号。生成 12 个本地 ZIP 和 Windows 编辑器不会创建标签、上传文件或安装模组。目标为 D2R 3.4.95039 高清模式。普通、噩梦和地狱共用一套推算，低难度的实机取种仍待验证。
 
-4.4.0pre 为预发布版。Windows 文件版本和产品版本显示根目录 VERSION 中的完整版本号，并设置预发布标记。标准包和编辑器导出均使用 `-mod D2RNav -txt`。
+4.4.0 为正式版。Windows 文件版本和产品版本显示根目录 VERSION 中的完整版本号，正式版不设置预发布标记。标准包和编辑器导出均使用 `-mod D2RNav -txt`。
 
 ## 本地复建
 
@@ -20,12 +20,12 @@ python -B -m unittest tools.display.test_editor_workflow tools.display.test_targ
 python -B -m unittest tools.display.test_monster_labels tools.display.test_advanced tools.display.test_file_plan tools.display.test_settings_canvas tools.display.test_desktop_targets tools.display.test_adaptive_atlas
 & (uv python find 3.12) -B -m tools.pixel.release --jobs 3
 & (uv python find 3.12) -B -m tools.pixel.verify
-python -B tools/display/build_exe.py --output artifacts/v4.4.0pre/developer
-python -B -m tools.grid.check_builder --exe artifacts/v4.4.0pre/developer/D2RNavBuilder.exe --packages artifacts/v4.4.0pre/pixel/packages --out artifacts/v4.4.0pre/developer/validation-extended.json --seed 95039
+python -B tools/display/build_exe.py --output artifacts/v4.4.0/developer
+python -B -m tools.grid.check_builder --exe artifacts/v4.4.0/developer/D2RNavBuilder.exe --packages artifacts/v4.4.0/pixel/packages --out artifacts/v4.4.0/developer/validation-extended.json --seed 95039
 ```
 
 1. [bundle](../tools/grid/bundle.py) 从固定输入生成 `artifacts/grid/studio/render.zip`。保留整合和纯导航两套 BIN、Grid、全局衰减以及 UI 模板。直接重建时无需提取旧发行包。
-2. [Pixel1024](../tools/pixel/README.md) 独立生成三语言四模式 ZIP。`tools.pixel.verify` 核对每个文件、布局、计算和图形着色器，输出在 `artifacts/v4.4.0pre/pixel/packages`。编辑器只内置模板、资源和计算程序，导出时编译像素着色器。
+2. [Pixel1024](../tools/pixel/README.md) 独立生成三语言四模式 ZIP。`tools.pixel.verify` 核对每个文件、布局、计算和图形着色器，输出在 `artifacts/v4.4.0/pixel/packages`。编辑器只内置模板、资源和计算程序，导出时编译像素着色器。
 3. [check_builder](../tools/grid/check_builder.py) 在隔离目录运行 EXE。标准预设逐项对照独立 ZIP，自定义配置与相同 JSON 的源码导出逐项对照，覆盖三语言自定义怪物名称、颜色、边框和词缀缩放。目录哈希使用排序后的相对路径、零字节和逐文件 SHA-256 原始摘要，忽略 ZIP 压缩参数及时间戳。
 4. 正式发布时，校验通过后将候选目录下的 12 个 ZIP、manifest.json、SHA256SUMS 一起替换到 `packages`。将 EXE、它的独立 SHA256SUMS 和验证 JSON 放入 `developer`。同时将已验证的简中 Map 五个着色器指纹从 [verify.py](../tools/pixel/verify.py) 的 `REFERENCE` 同步至 [test_packages.py](../tools/bin_full/test_packages.py) 的 `COMMITTED_MAP`。调整 Map 内容时，同步核对该测试的文件清单、图集校验值及编辑器报告计数。运行 `python -B -m unittest tools.bin_full.test_packages` 复查仓库中的实际文件。此项只需要 Python 标准库。开发时单独更新候选基线，保持已发布包及其校验值不变。
 
@@ -50,9 +50,9 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.4.0pre/developer/D2RNav
 
 ## 离线验证边界
 
-[4.4.0pre 编辑器报告](../developer/validation-4.4.0pre.json)包含 24 组已完成的比对。编辑器首次启动、重置和空 JSON 使用相同配置。从窗口保存的 12 个标准预设经 EXE 导出并按正式流程打包后，目录与 ZIP 的 SHA-256 均与对应标准包一致。另有 12 组随机配置，EXE 与源码按相同 JSON 导出的文件路径及逐文件 SHA-256 均一致。上方 `check_builder` 是单独的扩展检查，未计入这 24 组。
+[4.4.0 编辑器报告](../developer/validation-4.4.0.json)包含 24 组已完成的比对。编辑器首次启动、重置和空 JSON 使用相同配置。从窗口保存的 12 个标准预设经 EXE 导出并按正式流程打包后，目录与 ZIP 的 SHA-256 均与对应标准包一致。另有 12 组随机配置，EXE 与源码按相同 JSON 导出的文件路径及逐文件 SHA-256 均一致。上方 `check_builder` 是单独的扩展检查，未计入这 24 组。
 
-4.4.0pre 在 RTX 3070 和 UHD 770 上各通过 91 项 D3D12 管线创建检查，覆盖 12 个包的 84 个 UI 排列、三语言的 6 个 BIN/Grid 计算程序和 1 个全局衰减程序。复查时安装 VS 2022 Community 的 x64 C++ 工具，另备原版 `vs_fullscreen_v.bin`，运行 `python -B -m tools.pixel.verify --gpu`。这一步只创建管线。
+4.4.0 在 RTX 3070 和 UHD 770 上各通过 91 项 D3D12 管线创建检查，覆盖 12 个包的 84 个 UI 排列、三语言的 6 个 BIN/Grid 计算程序和 1 个全局衰减程序。复查时安装 VS 2022 Community 的 x64 C++ 工具，另备原版 `vs_fullscreen_v.bin`，运行 `python -B -m tools.pixel.verify --gpu`。这一步只创建管线。
 
 4.3.0 简中 Map 包的 BIN 另在两张卡上各回放 2,094 帧。[地图目标和楼梯](../tools/grid/check_map_targets.py)及共用入口共 424 帧，高塔首帧偏移和入口重合分别为 1,245 帧与 425 帧。重合检查复用前一组 57 个种子中的 17 个。两张卡的导航目标、坐标和难度掩码一致。三语言四模式共核对 1,887 个文件，包含键鼠与手柄 HUD 布局。Map 使用原生地图绘制，不含 HUD 布局。
 

@@ -1,4 +1,4 @@
-# D2RNav 整合版编辑器 · 4.4.0pre 预发布版
+# D2RNav 整合版编辑器 · 4.4.0 正式版
 
 本版使用 [Pixel1024](../tools/pixel/README.md) 的原版地图图标与 1024 个共用位置槽。仅 Map 导出原版 `units.sprite` 和 `units.lowend.sprite`，手动合并时请覆盖这两个同名文件。四种模式均保留原版最终合成着色器。点击底部「导出清单」可查看文件明细。[完整配置说明](../docs/editor-options.md)
 
@@ -75,8 +75,8 @@
 
 自定义标签宽度或边界的编译发生在导出时。Map 将导航字体和怪物文字共同编入像素着色器。自定义名称过多或过长时，若提示着色器容量不足，请缩短名称、减少特殊怪物名称或切换 HUD 模式。所有导出的 `modinfo.json` 都保留 `"savepath": "../"`，使用与标准包相同的共享角色目录。
 
-[EXE 校验值](SHA256SUMS) · [4.4.0pre 导出一致性报告](validation-4.4.0pre.json) · [构建步骤](../docs/project.md)
+[EXE 校验值](SHA256SUMS) · [4.4.0 导出一致性报告](validation-4.4.0.json) · [构建步骤](../docs/project.md)
 
 ## 文件命名
 
-编辑器单独提供。十二个 ZIP 按 `D2RNav-4.4.0pre-zhCN-Full.zip` 格式命名。语言取 zhCN、enUS、koKR，模式取 Full、Map、Head、Feet。各包内均为 D2RNav 松散模组目录。
+编辑器单独提供。十二个 ZIP 按 `D2RNav-4.4.0-zhCN-Full.zip` 格式命名。语言取 zhCN、enUS、koKR，模式取 Full、Map、Head、Feet。各包内均为 D2RNav 松散模组目录。
