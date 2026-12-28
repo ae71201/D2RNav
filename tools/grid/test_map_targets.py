@@ -19,6 +19,23 @@ def packet(seed, area, *points):
 
 
 class MapTargetTests(unittest.TestCase):
+    def test_lower_kurast_keeps_both_camps(self):
+        row = next(r for r in maps.layouts() if r["seed"] == 1444183459)
+        row = dict(row, gates={})
+        wp = (167, *row["waypoints"]["79"])
+        first = [(148, 5059, 2855), (149, 5100, 2812)]
+        second = [(148, 5219, 2935), (149, 5260, 2892)]
+
+        def check(*houses):
+            maps._check(row, 79, "waypoint", packet(row["seed"], 79, wp, *houses))
+
+        check(*first, *second)
+        check(*second, *first)
+        for wrong in ([], first, [(148, 5218, 2935), second[1]],
+                      [(156, 5219, 2935), second[1]]):
+            with self.assertRaises(AssertionError):
+                check(*first, *wrong)
+
     def test_harrogath_needs_no_beacon_until_the_waypoint(self):
         packets = []
         event = {}

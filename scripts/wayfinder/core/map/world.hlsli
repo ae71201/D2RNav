@@ -1326,7 +1326,11 @@ void otherActs(bool observedSite){
   if(WF_BOTH(a>=76,a<=78)){if(a==76)gate(75);if(a==78)gate(79);LOOP for(uint i=76;i<=78;i+=stepOnce)if(a!=i)gate(i);}
   if(a>=79){gate(a-1);if(a!=83)gate(a+1);}
   if(WF_BOTH(a>=76,a<=78))jungle();
-  if(WF_BOTH(a>=79,a<=81)){
+  if(a==79){
+   int2 wp=kurastPreset(79,false);
+   if(!observedSite)markWaypoint(wp);
+   lowerKurastChests(wp);
+  }else if(WF_EITHER(a==80,a==81)){
 #ifdef WF_PIXEL_MAP
    if(WF_EITHER(!observedSite,a>=80)){
     int2 wp=kurastPreset(area,observedSite);

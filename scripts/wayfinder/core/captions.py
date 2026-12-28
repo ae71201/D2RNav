@@ -11,7 +11,7 @@ WAYPOINT = 167
 # the Summoner, Nihlathak and Radament stay enabled.
 NAMED_BOSSES = (141, 142, 143, 145, 166)
 LABELS = 173
-RESERVED = {0, 146, 147, 148, 149}
+RESERVED = {0, 146, 147}
 
 
 def omitted_words(hidden):

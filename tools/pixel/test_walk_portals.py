@@ -1,6 +1,8 @@
 """Exercise the exact packed walking tables without a GPU or local game data."""
 from pathlib import Path
+from hashlib import sha256
 import re
+import struct
 import unittest
 
 
@@ -15,15 +17,35 @@ def room(preset, file=0):
     return ((TABLES["Preset"][preset // 3] >> (10 * (preset % 3))) & 1023) + file
 
 
+def half(name, i):
+    return TABLES[name][i // 2] >> (16 * (i % 2)) & 65535
+
+
 def decode(kind):
-    descriptor = TABLES["Room"][kind]
-    start, count = descriptor & 0xfffff, descriptor >> 20 & 127
-    bits = 6 + (descriptor >> 27 & 1)
+    pos = half("Room", kind)
+    if not pos:
+        return []
+
+    def byte():
+        nonlocal pos
+        word, lane = divmod(pos, 4)
+        if word >= len(TABLES["Box"]) - 1:
+            raise ValueError("Passage reads into guard word")
+        pos += 1
+        return TABLES["Box"][word] >> (8 * lane) & 255
+
+    header = byte()
+
+    def axis():
+        code = byte()
+        if code < 64:
+            return (code << 8) | byte()
+        return half("Span", (header >> 6) * 192 + code - 64)
+
     result = []
-    for i in range(count):
-        word, off = divmod(start + i * 4 * bits, 32)
-        packed = (TABLES["Box"][word] | TABLES["Box"][word + 1] << 32) >> off
-        result.append(tuple(packed >> (bits * j) & ((1 << bits) - 1) for j in range(4)))
+    for _ in range((header & 63) + 1):
+        x, y = axis(), axis()
+        result.append((x & 127, y & 127, x >> 7, y >> 7))
     return result
 
 
@@ -46,18 +68,35 @@ def connected(boxes, start, end):
 
 class WalkingPortals(unittest.TestCase):
     def test_range_and_storage(self):
-        self.assertEqual(set(TABLES), {"Preset", "Room", "Box"})
+        self.assertEqual(set(TABLES), {"Preset", "Room", "Span", "Box"})
         self.assertLessEqual(PALACE - 1, 1023)
-        self.assertEqual(len(TABLES["Room"]), PALACE + 33)
+        self.assertEqual(len(TABLES["Room"]), (PALACE + 34) // 2)
+        self.assertEqual(len(TABLES["Span"]), 3 * 192 // 2)
+        self.assertEqual(decode(0), [])
         for name, data in TABLES.items():
             self.assertIn(f"portal{name}Count={len(data)}u", TEXT)
-        self.assertLessEqual(sum(map(len, TABLES.values())) * 4, 50 * 1024)
+        self.assertLessEqual(sum(map(len, TABLES.values())) * 4, 36 * 1024)
         self.assertEqual(TABLES["Box"][-1], 0)
         for kind in range(1, PALACE + 33):
             rects = decode(kind)
             self.assertTrue(0 < len(rects) <= 64)
             for x, y, u, v in rects:
                 self.assertTrue(0 <= x <= u < 120 and 0 <= y <= v < 120)
+
+    def test_release_geometry_and_order(self):
+        # Fingerprints of 4.5.0's decoded data, independent of storage.
+        # The order breaks ties in the GPU's nearest-node selections.
+        presets = b"".join(struct.pack("<I", x) for x in TABLES["Preset"])
+        self.assertEqual(sha256(presets).hexdigest(),
+                         "3e2ba01432a63f1c9cf60686a348cc9567cd1fc9983e078395a4a9afe5d03deb")
+        data = bytearray()
+        for kind in range(PALACE + 33):
+            row = decode(kind)
+            data.append(len(row))
+            for rect in row:
+                data.extend(rect)
+        self.assertEqual(sha256(data).hexdigest(),
+                         "e2bcf1915da7ef6ffb3bcac4c8df8e4f66bcd856aad6376b340aba5d2f75da2a")
 
     def test_durance_two_interior_walls_and_wrong_turn(self):
         wp = decode(room(793))
@@ -115,10 +154,20 @@ class WalkingPortals(unittest.TestCase):
         large = [(17, 21, 119, 32), (22, 7, 80, 70)]
         tables = pack(rooms, 4, [(small,), (large,), (small,)])
         with patch.dict(TABLES, tables, clear=True):
-            self.assertEqual(TABLES["Room"][1], TABLES["Room"][3])
+            self.assertEqual(half("Room", 1), half("Room", 3))
             self.assertEqual(decode(room(53)), small)
             self.assertEqual(decode(room(53, 1)), large)
             self.assertEqual(decode(room(53, 2)), small)
+
+    def test_literal_spans_and_full_room(self):
+        from types import SimpleNamespace
+        from unittest.mock import patch
+        from tools.pixel.walk_channels import pack
+        rooms = [SimpleNamespace(preset=53, file=i) for i in range(4)]
+        rows = [[(x, x, 100 + i, 110 + i) for x in range(64)] for i in range(4)]
+        with patch.dict(TABLES, pack(rooms, 5, [(r,) for r in rows]), clear=True):
+            for i, rects in enumerate(rows):
+                self.assertEqual(decode(room(53, i)), rects)
 
     def test_shared_approaches_do_not_join_across_a_wall(self):
         from types import SimpleNamespace

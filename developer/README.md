@@ -1,4 +1,6 @@
-# D2RNav 整合版编辑器 · 4.5.0 正式版
+# D2RNav 整合版编辑器 · 4.5.1 正式版
+
+库拉斯特下层新增「超级箱×2」和「超级箱×1」。在目标管理中可分别隐藏、改名和改色。两项归入任务目标，沿用旧配置时请检查任务目标开关。原有「箱子」控制闪光宝箱。
 
 本版使用 [Pixel1024](../tools/pixel/README.md) 的原版地图图标与 1024 个共用位置槽。小地图的飞行和步行两种导出都包含原版 `units.sprite` 和 `units.lowend.sprite`，手动合并时请覆盖这两个同名文件。四种布局均保留原版最终合成着色器。点击底部「导出清单」可查看文件明细。[完整配置说明](../docs/editor-options.md)
 
@@ -90,8 +92,8 @@
 
 自定义标签宽度或边界的编译发生在导出时。Map 将导航字体和怪物文字共同编入像素着色器。自定义名称过多或过长时，若提示着色器容量不足，请缩短名称、减少特殊怪物名称或切换 HUD 模式。所有导出的 `modinfo.json` 都保留 `"savepath": "../"`，使用与标准包相同的共享角色目录。
 
-[EXE 校验值](SHA256SUMS) · [4.5.0 导出一致性报告](validation-4.5.0.json) · [构建与导出验证](../docs/project.md)
+[EXE 校验值](SHA256SUMS) · [4.5.1 导出一致性报告](validation-4.5.1.json) · [构建与导出验证](../docs/project.md)
 
 ## 文件命名
 
-编辑器单独提供，文件名为 `D2RNavBuilder.exe`。15 个标准 ZIP 的文件名由版本、语言和预设组成，例如 `D2RNav-4.5.0-zhCN-MapWalk.zip`。语言取 zhCN、enUS、koKR，预设取 Full、Map、MapWalk、Head、Feet。各包内均为 D2RNav 松散模组目录。继续使用 4.4.0 的 12 个原有标准包无需重下。
+编辑器单独提供，文件名为 `D2RNavBuilder.exe`。15 个标准 ZIP 的文件名由版本、语言和预设组成，例如 `D2RNav-4.5.1-zhCN-MapWalk.zip`。语言取 zhCN、enUS、koKR，预设取 Full、Map、MapWalk、Head、Feet。各包内均为 D2RNav 松散模组目录。请用新版编辑器重新导出旧配置。

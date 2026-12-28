@@ -6,11 +6,11 @@ Navigation and monster markers for Diablo II: Resurrected on Windows, HD graphic
 
 Normal, Nightmare and Hell share one solver. When several layouts fit the landing, the solver favors Hell. In the Tower it also checks which stair you left on the previous floor. Until the difficulty is clear, Normal and Nightmare may show the wrong exit or use Hell immunity colors for regular monsters. [Offline route checks](docs/destinations.md)
 
-## [4.5.0](VERSION) · Stable release · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
+## [4.5.1](VERSION) · Stable release · [GitHub](https://github.com/gjy991229/D2RNav/releases) · [Gitee](https://gitee.com/garyi7e/D2RNav/releases)
 
-**MapWalk** adds walking routes to the automap. Follow the lines through doorways and across bridges. Routes update as you move, including when you take a wrong turn or retrace your steps. Choose **Map** if you prefer arrows.
+**Lower Kurast super chests are now marked in all five presets.** Each camp has two destinations, **Super Chest×2** and **Super Chest×1**. Maps with two camps show both pairs. You can hide each type independently in the [4.5.1 editor](developer/D2RNavBuilder.exe). The existing Chest setting stays separate.
 
-**If you use one of the 12 original 4.4.0 packages, you can keep it installed.** To switch to walking, download MapWalk in your language. For a custom setup, choose Map in the [4.5.0 editor](developer/D2RNavBuilder.exe), select **Layout → Follow minimap → Navigation type → Walking**, and export again.
+**MapWalk fixes a startup crash on some systems.** Replace the entire old mod folder when upgrading. For custom setups, export again with the new editor.
 
 All 15 packages and the editor use camera positioning and recover map seeds in all five acts. They preserve the original player definitions and select a monster source according to the active lighting path. The game UI draws both navigation and monster markers. Immunities can change during combat.
 
@@ -20,11 +20,11 @@ Choose **one ZIP** by navigation mode and language. Each includes monster marker
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| Full | [zhCN · Full](packages/D2RNav-4.5.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.0-koKR-Full.zip) |
-| Map · Flying | [zhCN · Map](packages/D2RNav-4.5.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.0-koKR-Map.zip) |
-| **Map · Walking** | [zhCN · MapWalk](packages/D2RNav-4.5.0-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.0-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.0-koKR-MapWalk.zip) |
-| Head | [zhCN · Head](packages/D2RNav-4.5.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.0-koKR-Head.zip) |
-| Feet | [zhCN · Feet](packages/D2RNav-4.5.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.0-koKR-Feet.zip) |
+| Full | [zhCN · Full](packages/D2RNav-4.5.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.1-koKR-Full.zip) |
+| Map · Flying | [zhCN · Map](packages/D2RNav-4.5.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.1-koKR-Map.zip) |
+| **Map · Walking** | [zhCN · MapWalk](packages/D2RNav-4.5.1-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.1-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.1-koKR-MapWalk.zip) |
+| Head | [zhCN · Head](packages/D2RNav-4.5.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.1-koKR-Head.zip) |
+| Feet | [zhCN · Feet](packages/D2RNav-4.5.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.1-koKR-Feet.zip) |
 
 ## Installation
 

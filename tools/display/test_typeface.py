@@ -15,12 +15,25 @@ from scripts.wayfinder.catalog import font_hlsl
 from scripts.wayfinder.particle.typeface import atlas as shipped_atlas
 
 
+# The original four-cell renderer has a 231-glyph limit. Keep exercising
+# its exact rows independently of the current default adaptive atlas.
+LEGACY_NAMES = styles.NAMES.copy()
+LEGACY_NAMES[148:150] = ["", ""]
+
+
 class TypefaceTests(unittest.TestCase):
+    def test_chest_captions_use_adaptive_atlas(self):
+        for mode, size in (("edge", 16), ("head", 19), ("feet", 19)):
+            style = dict(styles.defaults(mode), fontSize=size)
+            source = typeface.atlas(styles.NAMES, style, mode)
+            self.assertIn("#define ADAPTIVE_TEXT 1", source)
+            self.assertLess(source.count("uint4("), 4096 - 160)
+
     def test_original_bits(self):
         for mode in ("head", "feet"):
             style = dict(styles.defaults(mode), fontSize=19)
-            expected = shipped_atlas(names=styles.NAMES)
-            self.assertTrue(typeface.atlas(styles.NAMES, style, mode).startswith(expected))
+            expected = shipped_atlas(names=LEGACY_NAMES)
+            self.assertTrue(typeface.atlas(LEGACY_NAMES, style, mode).startswith(expected))
 
     def test_reference_edge_rows(self):
         def packed(source):
@@ -29,7 +42,7 @@ class TypefaceTests(unittest.TestCase):
             return struct.pack("<12456I", *words)
 
         style = dict(styles.defaults("edge"), fontSize=16)
-        names = styles.NAMES.copy()
+        names = LEGACY_NAMES.copy()
         result = packed(typeface.atlas(names, style, "edge"))
         self.assertTrue(result == packed(font_hlsl(names)))
         # The original D2RNavM Compose permutations all have this identical
@@ -45,7 +58,7 @@ class TypefaceTests(unittest.TestCase):
                           if original[288*i:288*(i+1)] != result[288*i:288*(i+1)]], added)
 
     def test_every_available_builtin_and_integer_size(self):
-        count = len(set("".join(styles.NAMES)))
+        count = len(set("".join(LEGACY_NAMES)))
         for font in typeface.fonts().keys() & typeface.BUILTINS.keys():
             for mode, (lo, hi) in typeface.SIZES.items():
                 self.assertEqual(styles.limits(mode)["fontSize"], (lo, hi))
@@ -53,7 +66,7 @@ class TypefaceTests(unittest.TestCase):
                     with self.subTest(font=font, mode=mode, size=size):
                         style = dict(styles.defaults(mode), font=font, fontSize=size,
                                      outline=True, shadow=True)
-                        result = typeface.atlas(styles.NAMES, style, mode)
+                        result = typeface.atlas(LEGACY_NAMES, style, mode)
                         if size > (16 if mode == "edge" else 19):
                             self.assertIn("#define ADAPTIVE_TEXT 1", result)
                             self.assertIn("#define TILE_X 22u", result)
@@ -79,15 +92,15 @@ class TypefaceTests(unittest.TestCase):
         for mode, (lo, hi) in typeface.SIZES.items():
             for size in (lo - 1, hi + 1, float(hi), True):
                 with self.assertRaises(ValueError):
-                    typeface.atlas(styles.NAMES, dict(styles.defaults(mode), fontSize=size), mode)
+                    typeface.atlas(LEGACY_NAMES, dict(styles.defaults(mode), fontSize=size), mode)
         for text in ("A"*(typeface.MAX_CHARS+1), "\U00013000", "x\u0301", "x\n", " WP", "WP ", "\u200b", True):
-            names = styles.NAMES.copy()
+            names = LEGACY_NAMES.copy()
             names[167] = text
             with self.assertRaises(ValueError):
                 typeface.atlas(names, styles.defaults("edge"), "edge")
 
     def test_legacy_glyph_budget_boundary(self):
-        names = styles.NAMES.copy()
+        names = LEGACY_NAMES.copy()
         # Use enough distinct extra letters to reach the exact cap even
         # when new names consume part of the previously free glyph budget.
         remaining = typeface.LEGACY_GLYPHS - len(set("".join(names)))
@@ -107,7 +120,7 @@ class TypefaceTests(unittest.TestCase):
             self.assertIn("#define ADAPTIVE_TEXT 1", typeface.atlas(overflow, style, m))
 
     def test_wide_latin_letters_fit_compact_and_bold(self):
-        names = styles.NAMES.copy()
+        names = LEGACY_NAMES.copy()
         names[167] = "WP"
         for font in {"yahei", "yahei-bold"} & typeface.fonts().keys():
             for mode in ("edge", "head"):
@@ -122,7 +135,7 @@ class TypefaceTests(unittest.TestCase):
             return re.findall(r"uint4\([^)]+\)", table)
 
         live = {20, 79, 81, 92, 94, 95, 163, 167, 168, 169, 170, 171, 172}
-        names = styles.NAMES.copy()
+        names = LEGACY_NAMES.copy()
         # Only 站 is unique to 小站. A second new letter would exceed
         # the legacy budget and switch to a different table format.
         names[167] = "W"

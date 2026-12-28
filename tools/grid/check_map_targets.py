@@ -100,6 +100,18 @@ def _check(row, area, phase, n):
 
     if phase == "waypoint":
         exact(167, row["waypoints"][str(area)])
+    if area == 79:
+        # Independent world coordinates of PlaceUniqueChest objects.
+        # Match whole triples, never random treasure chests or a second
+        # copy of the first camp when the two labels repeat.
+        boxes = {tuple(p) for p in row["lowerKurastChests"]}
+        pairs = [(x, y) for x, y in boxes
+                 if (x+15, y-5) in boxes and (x+48, y-45) in boxes]
+        assert len(boxes) == 3 * len(pairs) and len(pairs) in (1, 2), where
+        for target, dx, dy in ((148, 7, -2), (149, 48, -45)):
+            expected = sorted(x+dx + ((y+dy) << 16) for x, y in pairs)
+            assert sorted(pins(target)) == expected, (where, target, pins(target), expected)
+            assert not any(n[9] & (65536 << i) for i, t in enumerate(ids) if t == target), where
     for pair, point in row["targets"].items():
         source, target = map(int, pair.split("-"))
         if source == area:

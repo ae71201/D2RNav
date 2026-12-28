@@ -87,7 +87,7 @@ def validate_names(names):
         raise ValueError(f"目标名称表须有 {LABEL_COUNT} 个槽位")
     for i, name in enumerate(names):
         if (not isinstance(name, str) or len(name) > MAX_CHARS or not name.isprintable()
-                or name != name.strip() or (i in (0, 146, 147, 148, 149) and name)
+                or name != name.strip() or (i in (0, 146, 147) and name)
                 or any(unicodedata.category(c).startswith("M") for c in name)):
             raise ValueError(f"目标 {i} 的名称无效。每项最多 {MAX_CHARS} 个独立字符，保留槽须留空")
     count = len(set("".join(names)))

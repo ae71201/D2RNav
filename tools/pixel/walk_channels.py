@@ -3,7 +3,7 @@
 python -B -m tools.pixel.walk_channels --source artifacts/walk-portals --check
 """
 import argparse
-from collections import deque
+from collections import Counter, deque
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 from .walk_portals import MAP, components, render, rooms_from
@@ -262,32 +262,69 @@ def plan(room):
     return rects, core, missing.bit_count(), bad.bit_count(), floor.bit_count()
 
 
+def _intervals(rects):
+    for x, y, u, v in rects:
+        if not (0 <= x <= u < 128 and 0 <= y <= v < 128):
+            raise ValueError("Passage coordinate outside seven-bit range")
+        yield x | (u << 7)
+        yield y | (v << 7)
+
+
+def _words(data):
+    return [int.from_bytes(data[i:i+4], 'little') for i in range(0, len(data), 4)]
+
+
 def pack(rooms, first_palace, plans):
-    """Intern equal shapes. Small coordinates need only 6 bits, large ones 7."""
-    presets = [0]*(max(r.preset for r in rooms)+1)
-    index, words, memo = [0], [], {}
-    cursor = 0
+    """Keep the exact ordered rectangles, including overlaps and duplicate rooms.
+
+    Each axis is one dictionary byte (64..255), or two literal bytes
+    (high six bits first). Grouping by room extent keeps common door spans
+    together. A room loads sequentially on one lane, at most four bytes per box.
+    """
+    # Count each distinct shape once, since repeated variants share an offset.
+    plans = list(plans)
+    shapes = {}
+    frequencies = [Counter() for _ in range(3)]
+    for rects, *_ in plans:
+        key = tuple(rects)
+        if key in shapes:
+            continue
+        if not 1 <= len(key) <= 64:
+            raise ValueError("Invalid number of passages")
+        extent = max(map(max, key))
+        group = 0 if extent < 60 else 1 if extent < 80 else 2
+        shapes[key] = group
+        frequencies[group].update(_intervals(key))
+
+    codes, spans = [], bytearray()
+    for counts in frequencies:
+        common = [value for value, _ in counts.most_common(192)]
+        codes.append({value: 64 + i for i, value in enumerate(common)})
+        for value in common:
+            spans.extend(value.to_bytes(2, 'little'))
+        spans.extend(bytes(2 * (192 - len(common))))
+
+    presets = [0] * (max(r.preset for r in rooms) + 1)
+    # Template zero and byte offset zero both mean no room.
+    index, stream, memo = bytearray(2), bytearray(1), {}
     for i, (room, (rects, *_)) in enumerate(zip(rooms, plans, strict=True), 1):
         if i < first_palace:
             if room.file == 0:
                 presets[room.preset] = i
             assert presets[room.preset] + room.file == i
-        assert 0 < len(rects) <= 64
-        bits = 6 if max(max(box) for box in rects)<64 else 7
         key = tuple(rects)
         if key not in memo:
-            assert cursor < 1<<20
-            memo[key] = cursor | (len(rects)<<20) | ((bits-6)<<27)
-            for rect in rects:
-                value = sum(v<<(j*bits) for j,v in enumerate(rect))
-                shift = cursor%32
-                if shift == 0:
-                    words.append(0)
-                words[-1] |= (value<<shift)&0xffffffff
-                if shift+4*bits>32:
-                    words.append(value>>(32-shift))
-                cursor += 4*bits
-        index.append(memo[key])
+            memo[key] = len(stream)
+            group = shapes[key]
+            stream.append((group << 6) | (len(key) - 1))
+            for value in _intervals(key):
+                if value in codes[group]:
+                    stream.append(codes[group][value])
+                else:
+                    stream.extend(value.to_bytes(2, 'big'))
+            if len(stream) >= 65536:
+                raise ValueError("Passage stream exceeds 16-bit byte offsets")
+        index.extend(memo[key].to_bytes(2, 'little'))
     # One guard word so every read is a legal pair, including the last box.
     # The graph already addresses maze templates using ten bits. Palace
     # slots above 1023 have a separate index and never enter this table.
@@ -295,7 +332,7 @@ def pack(rooms, first_palace, plans):
         raise ValueError("The preset index exceeds the ten-bit room field")
     triples = [sum(v << (10 * j) for j, v in enumerate(presets[i:i+3]))
                for i in range(0, len(presets), 3)]
-    return dict(Preset=triples, Room=index, Box=words+[0])
+    return dict(Preset=triples, Room=_words(index), Span=_words(spans), Box=_words(stream)+[0])
 
 
 def main():
@@ -311,7 +348,7 @@ def main():
     size = sum(map(len,tables.values()))*4
     print('templates',len(rooms),'rectangles',sum(len(r[0]) for r in plans),'bytes',size,
           'open cells',sum(r[4] for r in plans),'unsafe approaches',sum(r[3] for r in plans))
-    if size > 50 * 1024:
+    if size > 36 * 1024:
         raise SystemExit('Channel atlas exceeds the shader budget')
     content = render(tables, first_palace, "walk_channels.py. Map walking only.")
     if args.check:

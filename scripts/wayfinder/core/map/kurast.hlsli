@@ -58,6 +58,40 @@ int2 kurastPreset(uint levelId,bool emitPins){
  }
  return 0;
 }
+// Slums16x16_1 has two PlaceUniqueChest objects at (12,57),(27,52)
+// and one at (60,12). Keep the two houses together in placement order.
+// Start immediately after the waypoint shuffle, even on a beacon hit.
+void lowerKurastChests(int2 wp){
+ uint occupied=uint((wp.y/40-1)*8+wp.x/40-1);
+ uint lo=occupied<32u?1u<<(occupied&31u):0u;
+ uint hi=occupied>=32u?1u<<(occupied&31u):0u;
+#ifdef WF_PIXEL_MAP
+ shuffleFixed(80);
+#else
+ shuffleRooms(80);
+#endif
+ uint placed=0u,file=0u;
+ LOOP for(uint k=0u;k<80u;k+=stepOnce){
+  // The single-choice Def roll still advances the generator before
+  // the first successful placement initializes the file rotation.
+  if(!placed)advanceRng();
+  uint q=WORK_AT(121u+k).x,x=q%10u,y=q/10u;
+  if(WF_EITHER(x-1u>=7u,y-1u>=5u))continue;
+  uint p=(y-1u)*8u+x-1u;
+  uint bits=0x303u<<(p&31u);
+  uint a=p<32u?bits:0u,b=p>=32u?bits:p>=24u?3u<<(p-24u):0u;
+  if((lo&a)|(hi&b))continue;
+  lo|=a;hi|=b;
+  if(!placed)file=advanceRng()%3u;
+  file=(file+1u)%3u;
+  if(file==1u){
+   int2 base=int2(x,y)*40;
+   mark(148,base+int2(19,55));
+   mark(149,base+int2(60,12));
+  }
+  if(++placed==4u)break;
+ }
+}
 bool cityInAtlas(int2 xy){
  LOOP for(uint j=0;j<NCITIES;j+=stepOnce)if(all(fromAtlas(fetch_cities(j))==xy))return true;
  return false;

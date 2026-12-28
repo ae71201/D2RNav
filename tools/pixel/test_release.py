@@ -417,6 +417,8 @@ class PixelRelease(unittest.TestCase):
                 locale = release.ROOT / "tools/display/locales" / (lang + ".json")
                 names = labels(None if lang == "zhCN" else locale)
                 self.assertEqual(names[170:173], titles)
+                chest = {"zhCN": "超级箱", "enUS": "Super Chest", "koKR": "슈퍼 상자"}[lang]
+                self.assertEqual(names[148:150], [chest+"×2", chest+"×1"])
                 folder = profiles.ASSETS / lang
                 table = json.loads(profiles.read(folder / "layout.json"))["tableBytes"]
                 font = (folder / "labels.bin").read_bytes()
@@ -427,7 +429,7 @@ class PixelRelease(unittest.TestCase):
                     folder / "widths.hlsli").split("};")[0])]
                 # The atlas assigns glyphs in order of first visible use.
                 alphabet = list(dict.fromkeys("".join(names).replace(" ", "")))
-                for i in range(170, 173):
+                for i in (148, 149, 170, 171, 172):
                     self.assertEqual(widths[i], (15 << 8) | (6 + ((runs[i] >> 15) + 1) // 2))
                     pos, count = (runs[i] & 2047) * 16, (runs[i] >> 11 & 15) * 4
                     letters = [v & 511 for v in struct.unpack_from(f"<{count}I", font[:table], pos)
@@ -445,7 +447,7 @@ class PixelRelease(unittest.TestCase):
         letters = [a & 511 for a, in struct.iter_unpack("<I", starts) if a != 0xffffffff]
         count = max(letters) + 1
         packed, width, height = profiles.compact_ink(blob[table:], count, 22, 24)
-        self.assertEqual((count, width, height), (216, 19, 20))
+        self.assertEqual((count, width, height), (219, 19, 20))
         new = unpack(packed)
         restored = bytearray(len(blob[table:]) * 4)
         for tile in range(count):

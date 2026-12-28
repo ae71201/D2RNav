@@ -8,11 +8,11 @@
 
 **交流反馈 QQ 群 1070676143** · [版本记录](docs/CHANGELOG.md) · [GitHub 发布页](https://github.com/gjy991229/D2RNav/releases) · [Gitee 国内下载](https://gitee.com/garyi7e/D2RNav/releases)
 
-## [4.5.0](VERSION) · 正式版 · 三种语言，15 个标准包
+## [4.5.1](VERSION) · 正式版 · 三种语言，15 个标准包
 
-新增 **MapWalk 小地图步行导航**。打开地图后，沿引导线寻找门洞、桥梁和楼梯。走错路或折返时，路线会随当前位置更新。想继续用箭头，选普通 **Map**。
+**库拉斯特下层新增超级箱导航。** 每处火堆附近有两栋目标房屋，分别标注「超级箱×2」和「超级箱×1」。遇到两处火堆时，两组都会显示。五种导航方式都支持。在 [4.5.1 编辑器](developer/D2RNavBuilder.exe) 中可以分别关闭两种标记，原有「箱子」设置保持独立。
 
-**已安装 4.4.0 的 12 个原有标准包之一，继续使用原模式无需重新下载。** 要改用步行，直接下载对应语言的 MapWalk，或在 [4.5.0 编辑器](developer/D2RNavBuilder.exe) 中选择「小地图 → 布局 → 地图跟随 → 导航方式 → 步行」后重新导出。[步行导航说明](docs/walking.md)
+**MapWalk 修复部分设备启动闪退的问题。** 如果使用 4.5.0 步行包遇到闪退，请整体换用新版。使用自定义配置的玩家请用新版编辑器重新导出。[步行导航说明](docs/walking.md)
 
 标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。导航和怪物标记在游戏 UI 层绘制。怪物数据按可用的渲染路径读取，可在四档 VFX 光照间切换。短暂缺失的词缀会尝试补全。破免等实时变化仍可能更新显示。
 
@@ -20,11 +20,11 @@
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| 全屏 | [zhCN · Full](packages/D2RNav-4.5.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.0-koKR-Full.zip) |
-| 小地图 · 飞行 | [zhCN · Map](packages/D2RNav-4.5.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.0-koKR-Map.zip) |
-| **小地图 · 步行** | [zhCN · MapWalk](packages/D2RNav-4.5.0-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.0-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.0-koKR-MapWalk.zip) |
-| 头顶 | [zhCN · Head](packages/D2RNav-4.5.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.0-koKR-Head.zip) |
-| 脚下 | [zhCN · Feet](packages/D2RNav-4.5.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.0-koKR-Feet.zip) |
+| 全屏 | [zhCN · Full](packages/D2RNav-4.5.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.1-koKR-Full.zip) |
+| 小地图 · 飞行 | [zhCN · Map](packages/D2RNav-4.5.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.1-koKR-Map.zip) |
+| **小地图 · 步行** | [zhCN · MapWalk](packages/D2RNav-4.5.1-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.1-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.1-koKR-MapWalk.zip) |
+| 头顶 | [zhCN · Head](packages/D2RNav-4.5.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.1-koKR-Head.zip) |
+| 脚下 | [zhCN · Feet](packages/D2RNav-4.5.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.1-koKR-Feet.zip) |
 
 ## 安装与切换
 

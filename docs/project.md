@@ -1,10 +1,10 @@
-# D2RNav 4.5.0 · 构建与验证
+# D2RNav 4.5.1 · 构建与验证
 
 [安装](../README.md) · [自定义工具](../developer/README.md) · [中文 Full 基线](../tools/bin_full/README.md) · [历史 Grid 回放](../tools/grid/README.md)
 
 根目录 VERSION 决定包名和编辑器显示的版本号。生成 15 个本地 ZIP 和 Windows 编辑器不会创建标签、上传文件或安装模组。目标为 D2R 3.4.95039 高清模式。普通、噩梦和地狱共用一套推算，低难度的实机取种仍待验证。
 
-4.5.0 为正式版。Windows 文件版本和产品版本显示根目录 VERSION 中的完整版本号，正式版不设置预发布标记。标准包和编辑器导出均使用 `-mod D2RNav -txt`。原有 12 个飞行包沿用 4.4.0 的内容，新增三语言 [MapWalk 步行包](walking.md)。
+4.5.1 为正式版，包含库拉斯特下层超级箱导航与 MapWalk 启动兼容性修复。Windows 文件版本和产品版本显示根目录 VERSION 中的完整版本号，正式版不设置预发布标记。标准包和编辑器导出均使用 `-mod D2RNav -txt`。三种语言各提供五个预设，包括 [MapWalk 步行包](walking.md)。
 
 ## 本地复建
 
@@ -21,12 +21,12 @@ python -B -m unittest tools.display.test_monster_labels tools.display.test_advan
 python -B -m unittest tools.display.test_walk_mode tools.pixel.test_walk_fixed tools.pixel.test_walk_portals tools.pixel.test_walk_outdoor
 & (uv python find 3.12) -B -m tools.pixel.release --jobs 3
 & (uv python find 3.12) -B -m tools.pixel.verify
-python -B tools/display/build_exe.py --output artifacts/v4.5.0/developer
-python -B -m tools.grid.check_builder --exe artifacts/v4.5.0/developer/D2RNavBuilder.exe --packages artifacts/v4.5.0/pixel/packages --out artifacts/v4.5.0/developer/validation-extended.json --seed 95039
+python -B tools/display/build_exe.py --output artifacts/v4.5.1/developer
+python -B -m tools.grid.check_builder --exe artifacts/v4.5.1/developer/D2RNavBuilder.exe --packages artifacts/v4.5.1/pixel/packages --out artifacts/v4.5.1/developer/validation-4.5.1.json --seed 95039
 ```
 
 1. [bundle](../tools/grid/bundle.py) 从固定输入生成 `artifacts/grid/studio/render.zip`。保留整合和纯导航两套 BIN、Grid、全局衰减以及 UI 模板。直接重建时无需提取旧发行包。
-2. [Pixel1024](../tools/pixel/README.md) 独立生成三种语言各五份预设，输出在 `artifacts/v4.5.0/pixel/packages`。`tools.pixel.verify` 核对文件、布局和着色器，另核对每种语言的 MapWalk 与 Map 只有 `cs_light_bin_c.bin`、`ps_ui_p.bin` 两个文件内容不同。编辑器内置模板、资源和计算程序，导出时编译像素着色器。
+2. [Pixel1024](../tools/pixel/README.md) 独立生成三种语言各五份预设，输出在 `artifacts/v4.5.1/pixel/packages`。`tools.pixel.verify` 核对文件、布局和着色器，另核对每种语言的 MapWalk 与 Map 只有 `cs_light_bin_c.bin`、`ps_ui_p.bin` 两个文件内容不同。编辑器内置模板、资源和计算程序，导出时编译像素着色器。
 3. [check_builder](../tools/grid/check_builder.py) 在隔离目录运行 EXE。标准预设逐项对照独立 ZIP，自定义配置与相同 JSON 的源码导出逐项对照，覆盖三语言自定义怪物名称、颜色、边框和词缀缩放。目录哈希使用排序后的相对路径、零字节和逐文件 SHA-256 原始摘要，忽略 ZIP 压缩参数及时间戳。
 4. 正式发布前，将校验通过的 15 个 ZIP、manifest.json 和 SHA256SUMS 一起替换到 `packages`。将 `D2RNavBuilder.exe`、它的独立 SHA256SUMS 和版本对应的验证 JSON 放入 `developer`。调整 Map 或 MapWalk 内容时，核对 [verify.py](../tools/pixel/verify.py) 的 `REFERENCE`、`WALK_REFERENCE` 和 [test_packages.py](../tools/bin_full/test_packages.py) 的 `COMMITTED_MAP`、`COMMITTED_WALK`，同步核对文件清单、图集校验值及编辑器报告计数。运行 `python -B -m unittest tools.bin_full.test_packages` 复查仓库中的实际文件。此项只需要 Python 标准库。开发时单独更新候选基线，保持已发布包及其校验值不变。
 
@@ -51,9 +51,11 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.5.0/developer/D2RNavBui
 
 ## 离线验证边界
 
-4.5.0 的标准包复核以当前 [manifest.json](../packages/manifest.json) 和 [SHA256SUMS](../packages/SHA256SUMS) 为准。步行版分开检查地图连通性、实际路线、标签显示和导出结果。离线通道检查不覆盖全部动态障碍、驱动或游戏内走位，详见[步行导航](walking.md)。
+4.5.1 的标准包复核以当前 [manifest.json](../packages/manifest.json) 和 [SHA256SUMS](../packages/SHA256SUMS) 为准。步行版分开检查地图连通性、实际路线、标签显示和导出结果。离线通道检查不覆盖全部动态障碍、驱动或游戏内走位，详见[步行导航](walking.md)。
 
-[4.5.0 编辑器报告](../developer/validation-4.5.0.json)记录了 27 组比对。三种语言的 15 个标准预设共 2,352 个文件，EXE 导出的目录哈希和按发布流程重打的 ZIP 哈希均与独立构建相同。另用 12 组旧版自定义配置比对 EXE 与源码导出的目录，全部一致。空配置仍导出简中 Full。
+[4.5.1 编辑器报告](../developer/validation-4.5.1.json)记录了 27 组比对。三种语言的 15 个标准预设共 2,352 个文件，EXE 导出的目录哈希和按发布流程重打的 ZIP 哈希均与独立构建相同。另用 12 组旧版自定义配置比对 EXE 与源码导出的目录，全部一致。空配置仍导出简中 Full。
+
+4.5.1 的发布包与通过离线验证的候选包按语言和预设逐一比对，15 个 ZIP 的 SHA-256 全部一致。每种语言用 416 张库拉斯特下层地图比对超级箱坐标。另在 160 张地狱地图上检查了从小站到 442 个房屋目标的静态连通性。RTX 3070 与 UHD 770 各通过 115 项管线创建检查。以上结果不涵盖所有驱动和动态障碍。
 
 ### 历史验证记录
 

@@ -10,6 +10,21 @@ from tools.pixel import profiles
 
 
 class WalkingMode(TestCase):
+    def test_chest_filters_are_independent_in_every_layout(self):
+        for mode, walk in (("Map", True), ("Map", False), ("Full", False),
+                           ("Head", False), ("Feet", False)):
+            source, _ = profiles.source("zhCN", mode, walking=walk)
+            for hidden, colored in ((148, 149), (149, 148), (156, 149)):
+                with self.subTest(mode=mode, walking=walk, hidden=hidden):
+                    profile = nw.settings(dict(mode=mode, walking=walk, hidden=[hidden],
+                                               targetColors={str(colored): "#FF1030"}))
+                    ui = pixel_editor.specialize(nw, source, nw.effective(profile))
+                    words = ui.split("static const uint omitted[6]={")[1].split("};")[0]
+                    mask = int(words.split(",")[4].rstrip("u"))
+                    self.assertEqual(mask & sum(1 << (i-128) for i in (148, 149, 156)),
+                                     1 << (hidden-128))
+                    self.assertIn(f"if(t.id=={colored}u)", ui)
+
     def test_same_loose_resources_for_corresponding_profiles(self):
         for lang in nw.LANGS:
             for monsters in (True, False):
@@ -47,10 +62,13 @@ class WalkingMode(TestCase):
                     code = portable.compile_bin(archive, s, widths, Path(), nw.ASSETS)
                 self.assertIn(b"walkGrid", code)
                 self.assertIn(b"portalBox", code)
+                self.assertIn(b"portalSpan", code)
                 self.assertIn(b"forestNodes", code)
                 self.assertIn(b"forestRooms", code)
                 sizes = re.findall(rb" constant \[(\d+) x i32\]", code)
-                self.assertLess(sum(map(int, sizes)) * 4, 64 * 1024)
+                # Reserve 8 KiB of the project's 64 KiB table budget for
+                # driver layout differences. Count the complete linked BIN.
+                self.assertLessEqual(sum(map(int, sizes)) * 4, 56 * 1024)
                 self.assertNotIn(portable.CAPTION_W, code)
                 self.assertNotIn(portable.OPTIONS, code)
                 self.assertNotIn(portable.TITLES, code)

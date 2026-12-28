@@ -10,16 +10,32 @@ uint passageKind(uint v){
  return PORTAL_PALACE+8u*(packet[23]-51u)+2u*i+((walkVariant>>(16u+i))&1u);
 }
 uint passageRecord(uint v){
- return portalRoom[min(passageKind(v),portalRoomCount-1u)];
+ uint kind=passageKind(v);
+ if(kind>=2u*portalRoomCount)return 0u;
+ uint at=(portalRoom[kind>>1u]>>((kind&1u)*16u))&65535u;
+ if(!at||at>=4u*(portalBoxCount-1u))return 0u;
+ uint header=(portalBox[at>>2u]>>((at&3u)*8u))&255u;
+ // Low 16 bits: byte cursor. Bits 16..17: interval dictionary.
+ // Keep the original count field for the node allocation pass.
+ return (at+1u)|((header>>6u)<<16u)|(((header&63u)+1u)<<20u);
 }
-uint passageBox(uint record,uint i){
- uint bits=6u+((record>>27u)&1u);
- uint at=(record&0xfffffu)+i*4u*bits;
- uint k=min(at>>5u,portalBoxCount-2u),shift=at&31u;
+uint passageAxis(uint raw,uint bank){
+ uint code=raw&255u;
+ if(code<64u)return (code<<8u)|((raw>>8u)&255u);
+ uint i=bank+(code-64u);
+ return (portalSpan[min(i>>1u,portalSpanCount-1u)]>>((i&1u)*16u))&16383u;
+}
+uint passageBox(inout uint at,uint bank){
+ // Read at most four bytes, possibly across a word boundary. The last
+ // word is padding, so both loads stay in range even at the final box.
+ uint k=min(at>>2u,portalBoxCount-2u),shift=(at&3u)*8u;
  uint raw=portalBox[k]>>shift;
  if(shift)raw|=portalBox[k+1u]<<(32u-shift);
- if(bits==7u)return raw&0xfffffffu;
- return (raw&63u)|((raw&0xfc0u)<<1u)|((raw&0x3f000u)<<2u)|((raw&0xfc0000u)<<3u);
+ uint dx=1u+uint((raw&255u)<64u);
+ uint other=raw>>(8u*dx);
+ at+=dx+1u+uint((other&255u)<64u);
+ uint x=passageAxis(raw,bank),y=passageAxis(other,bank);
+ return (x&127u)|((y&127u)<<7u)|((x>>7u)<<14u)|((y>>7u)<<21u);
 }
 int4 passageBounds(uint word){
  return int4(word&127u,(word>>7u)&127u,(word>>14u)&127u,(word>>21u)&127u);
@@ -78,9 +94,10 @@ void passageLoad(uint slot){
  if(slot>=cells[791])return;
  uint v=cells[210u+slot],d=cells[v],base=d&1023u;
  uint record=passageRecord(v),n=(d>>10u)&127u;
+ uint at=record&65535u,bank=((record>>16u)&3u)*192u;
  [loop]for(uint k=0u;k<n;k++){
   uint id=base+k;
-  uint bits=passageBox(record,k);
+  uint bits=passageBox(at,bank);
   lookup[id]=uint4(bits,v|(base<<8u),0u,0u);
  }
 }
