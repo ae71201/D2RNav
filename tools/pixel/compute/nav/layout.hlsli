@@ -2,6 +2,9 @@
 #define pairOf unpack
 #include "offset_grid.hlsli"
 #undef pairOf
+#ifdef WF_WALK
+#include "walk_layout.hlsli"
+#endif
 #include "placement_grid.hlsli"
 
 #ifdef NAV_LAYOUT_TEMPLATE
@@ -29,6 +32,12 @@ void publishLayout(uint viewID){
  uint start=43u+viewID*82u;
  float2 size=float2(1080.*cam[1].w/cam[1].z,1080.);
  if(!(size.x>=640 && size.x<=8000))size.x=1920.;
+#ifdef WF_WALK
+ // Map-only build: no full-screen layout constants or HUD clipping.
+ float2 units,limit,bounds;
+ float reserve=0.;
+ {
+#else
  float2 units=float2(cam[21].x*size.x,-cam[21].y*1080.);
  if(!(units.x>7.2&&units.x<172.8&&units.y>2.88&&units.y<86.4))units=float2(28.8,14.4);
  float2 bounds=.5*size;
@@ -36,6 +45,7 @@ void publishLayout(uint viewID){
  float2 limit=bounds*float2(options&255,(options>>8)&255)*.01;
  float reserve=float((options>>16)&1023);
  if(viewID){
+#endif
   bool mini=viewID==2;
   limit=min((mini?float2(.16,.155):float2(.24,.255))*size-16.,mini?float2(285,143):float2(428,253));
   // Units already halves the corner quad. Match the local .70 zoom in

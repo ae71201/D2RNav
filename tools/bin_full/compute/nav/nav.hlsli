@@ -23,6 +23,10 @@ static const uint SEED_KEY=0x57465331u;
 #include "map/world.hlsli"
 #include "frame.hlsli"
 #include "map/choose.hlsli"
+#ifdef WF_WALK
+#include "map/walk_fixed.hlsli"
+#include "map/walk_routes.hlsli"
+#endif
 #include "seed/scan.hlsli"
 #include "locate.hlsli"
 #include "seed/dispatch.hlsli"
@@ -40,7 +44,13 @@ void solve(uint lane){
   run=min(0x7fffffu,1u+((packet[WF_FLAGS-216]>>25u)<<16u)+(packet[WF_FRACTION-216]>>16u));
  }
 #endif
+#ifdef WF_WALK
+ if(!lane){walkWidth=0;walkHeight=0;walkVariant=0;walkReady=0;}
+#endif
  navigate(lane);
+#ifdef WF_WALK
+ if(!lane)walkPrepare();
+#endif
  // Navigation owns 0..39. Clear the three disjoint layout slices
  // directly in the packet, including every inactive slot.
  [loop]for(uint i=43u+lane;i<289u;i+=WORKERS)packet[i]=0u;
@@ -60,7 +70,14 @@ void solve(uint lane){
  GroupMemoryBarrierWithGroupSync();
  // Separate independent layout walks on 32-lane waves. Correctness
  // depends only on the disjoint packet slices, for any wave size.
+#ifdef WF_WALK
+ [branch]if(walkReady!=2u)walkSolve(lane);
+ publishWalkPaths(lane);
+ GroupMemoryBarrierWithGroupSync();
+ if(lane==32u||lane==64u)publishLayout(lane>>5u);
+#else
  if(lane<96u&&(lane&31u)==0u)publishLayout(lane>>5u);
+#endif
  // The caller synchronizes all lanes before reading the completed packet.
 }
 } // nav

@@ -1,4 +1,4 @@
-"""Audit all twelve staged ZIPs against the release inputs and the verified Map build."""
+"""Audit all staged ZIPs against the release inputs and the verified Map presets."""
 
 import argparse
 from hashlib import sha256
@@ -9,9 +9,10 @@ from zipfile import ZipFile
 
 from tools.bin_full.ui.build import code, variant_start
 from tools.display.grid_link import chunks
-from tools.pixel.profiles import LANGUAGES, MODES, read, source
+from tools.pixel.profiles import LANGUAGES, read
 from tools.pixel.release import (
-    COMPUTE, DEFAULT_OUT, PREFIX, ROOT, SHADERS, SHARED, UI_NAME, VERSION, files_for, tree_hash,
+    COMPUTE, DEFAULT_OUT, PREFIX, PRESETS, ROOT, SHADERS, SHARED, UI_NAME, VERSION, WALK,
+    files_for, tree_hash, ui_source,
 )
 
 # Candidate zhCN Map. The archive test pins the published shaders separately.
@@ -21,6 +22,17 @@ REFERENCE = {
     "cs_light_bin_c.bin": "80faaf3d8cd3df2e3a56e2d7fe99b30da3f9aac4f0b2962a0bbd176c31a74562",
     "cs_light_grid_c.bin": "b03457d85a488131d8e87fd297aa6abd4a2916321577ac4fcf8a8f35f0fa4457",
     "ps_ui_p.bin": "766ba91af08a4fd54b89f8a50f488551fe79039d1046477103b4a82ccb7f7c8d",
+}
+
+# Independently exported standard Map + walking, with monsters enabled.
+# The first digest is the light BIN and the second is the UI program.
+WALK_REFERENCE = {
+    "zhCN": ("a3c72f79534d5e31935d4ae28f6c297b4c3415099a366b60044e786ba63ac49f",
+             "9ef1f1f5ca6b52829a72b7bd1e315e3cce2ce75b37dea33dbc9a5f551883534e"),
+    "enUS": ("d73cb1c2dcf661d4aea9f7b10853187cd3a62ef4c60de0cea1f2926704369dd9",
+             "435fd01789d2ce85a7f753ae4ea41c3c75c832d4c39ffb8d911b2fe2c8d54390"),
+    "koKR": ("eda356edc0216ec635888286f00987a1be3e4a0c42eedac50dc44ef076e29100",
+             "e5bba48059a5f5bdcbe8019d64c8cdb9a8b275784ce5f0d02575439fb6cdca9d"),
 }
 
 
@@ -35,8 +47,8 @@ def verify(out):
     manifest = json.loads(read(folder / "manifest.json"))
     require(manifest["version"] == VERSION and manifest["mod"] == "D2RNav", "Wrong release")
     items = manifest["packages"]
-    require(len(items) == len(LANGUAGES) * len(MODES), "Incomplete release")
-    names = {f"D2RNav-{VERSION}-{lang}-{mode}.zip" for lang in LANGUAGES for mode in MODES}
+    require(len(items) == len(LANGUAGES) * len(PRESETS), "Incomplete release")
+    names = {f"D2RNav-{VERSION}-{lang}-{mode}.zip" for lang in LANGUAGES for mode in PRESETS}
     require(names == {p.name for p in folder.glob("*.zip")}, "Stale or missing archive")
     expected_checksums = "".join(f"{p['sha256']}  {p['file']}\n" for p in items)
     require(read(folder / "SHA256SUMS") == expected_checksums, "Checksum list mismatch")
@@ -48,8 +60,16 @@ def verify(out):
         names.remove(name)
         path = folder / name
         require(sha256(path.read_bytes()).hexdigest() == item["sha256"], name)
-        require(read(work / lang / mode / "ui.hlsl") == source(lang, mode)[0], "Stale UI source")
+        require(read(work / lang / mode / "ui.hlsl") == ui_source(lang, mode)[0], "Stale UI source")
         expected = files_for(work, lang, mode)
+        if mode == WALK:
+            original = files_for(work, lang, "Map")
+            changed = {key for key in original if original[key] != expected.get(key)}
+            require(expected.keys() == original.keys() and changed == {SHADERS + COMPUTE[0], SHADERS + UI_NAME},
+                    "Unexpected MapWalk resource difference " + name)
+            for shader, digest in zip((COMPUTE[0], UI_NAME), WALK_REFERENCE[lang], strict=True):
+                require(sha256(expected[SHADERS + shader]).hexdigest() == digest,
+                        "MapWalk drift " + name + "/" + shader)
         require(tree_hash(expected) == item["tree"], "Tree mismatch " + name)
         with ZipFile(path) as z:
             require(z.namelist() == [PREFIX + k for k in sorted(expected)], "ZIP entries " + name)
@@ -97,7 +117,8 @@ def verify_pipelines(out, native):
     for lang in LANGUAGES:
         for name in COMPUTE:
             jobs[f"{lang}/{name}"] = (check.Package(work / lang / "compute" / name)[0],)
-        for mode in MODES:
+        jobs[f"{lang}/{WALK}/{COMPUTE[0]}"] = (check.Package(work / lang / WALK / COMPUTE[0])[0],)
+        for mode in PRESETS:
             pixels = check.Package(work / lang / mode / UI_NAME)
             for i in range(pixels.count):
                 jobs[f"{lang}/{mode}/{i}"] = (vertex, pixels[i])

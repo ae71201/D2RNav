@@ -44,11 +44,12 @@ def caption_literals(sizes):
                  for offset in (0, 176))
 
 
-def specialize(template, options, sizes):
+def specialize(template, options, sizes, *, walking=False):
     x, y, bottom = options
     if not (10 <= x <= 100 and 10 <= y <= 100 and 0 <= bottom <= 440):
         raise ValueError("导航布局超出范围")
-    if any(template.count(key) != 1 for key in (OPTIONS, CAPTION_W, CAPTION_H)):
+    if template.count(OPTIONS) != int(not walking) or any(
+            template.count(key) != 1 for key in (CAPTION_W, CAPTION_H)):
         raise ValueError("BIN 导航模板与编辑器版本不匹配")
     packed = str(x | (y << 8) | (bottom << 16)).encode()
     w, h = caption_literals(sizes)
@@ -80,6 +81,7 @@ def assemble(blob, source, work, assets):
 
 def compile_bin(archive, s, widths, work, assets, cells=DEFAULT_TITLES):
     full = s["monsters"]
+    walking = s["mode"] == "Map" and s.get("walking", False) and s.get("navigation", True)
     blob = archive.read("mod/" + BIN if full else "bin_navigation.bin")
     defaults = (80, 80, 240)
     options, sizes = defaults, archive.read("bin_sizes")
@@ -87,13 +89,13 @@ def compile_bin(archive, s, widths, work, assets, cells=DEFAULT_TITLES):
         options = s["rangeX"], s["rangeY"], s["bottom"]
         sizes = caption_table(widths)
     cow = s.get("cowCache", True)
-    if (not full or (tuple(cells) == DEFAULT_TITLES and cow)) and (
+    if not walking and (not full or (tuple(cells) == DEFAULT_TITLES and cow)) and (
             options == defaults and sizes == archive.read("bin_sizes")):
         return blob
-    template = archive.read("bin_full.ll" if full else "bin_only.ll")
+    template = archive.read(("walk" if walking else "bin") + ("_full.ll" if full else "_only.ll"))
     if full:
         template = monster_layout(template, cells, cow)
-    return assemble(blob, specialize(template, options, sizes), work, assets)
+    return assemble(blob, specialize(template, options, sizes, walking=walking), work, assets)
 
 
 def compile_grid(archive, s, cells, work, assets):

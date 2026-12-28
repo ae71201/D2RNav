@@ -13,7 +13,7 @@ from pathlib import Path
 
 from tools.display import navwatch as renderer
 from tools.bin_full import resources
-from tools.pixel.release import stock_units
+from tools.pixel.release import PRESETS, WALK, stock_units
 from .release import OUT, ROOT, package_settings
 
 EXE = ROOT / "developer/D2RNavBuilder.exe"
@@ -119,7 +119,7 @@ def verify(seed=None, *, exe=EXE, packages=OUT, out=REPORT):
         for key in z.namelist():
             reference[key.split("/",2)[2]] = hashlib.sha256(z.read(key)).hexdigest()
     entries = json.loads((packages / "manifest.json").read_bytes())["packages"]
-    expected_modes = {(m, lang) for m in renderer.MODES for lang in renderer.LANGS}
+    expected_modes = {(m, lang) for m in PRESETS for lang in renderer.LANGS}
     if (len(entries) != len(expected_modes)
             or {(p["mode"], p["language"]) for p in entries} != expected_modes):
         raise ValueError("Manifest must contain every mode and language exactly once")
@@ -133,7 +133,11 @@ def verify(seed=None, *, exe=EXE, packages=OUT, out=REPORT):
             raise ValueError("Archive hash mismatch: " + name)
         verify_archive(packages / name, item["tree"])
         trees[name] = item["tree"]
-        profiles[name] = package_settings(item["language"], item["mode"])
+        # Walking uses the same map settings as the flight preset.
+        if item["mode"] == WALK:
+            profiles[name] = dict(package_settings(item["language"], "Map"), walking=True)
+        else:
+            profiles[name] = package_settings(item["language"], item["mode"])
     profiles["Full"] = {}
     for mode in renderer.MODES:
         profiles["advanced-" + mode] = dict(

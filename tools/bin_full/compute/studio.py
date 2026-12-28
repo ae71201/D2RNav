@@ -10,7 +10,7 @@ from tools.pixel.compute import build
 from . import lighting, portable
 
 
-def layout_template(ir, sizes):
+def layout_template(ir, sizes, *, walking=False):
     # Match the single UMin with the distinctive bound in nav/layout.hlsli.
     # The shipping program never reads a dynamic option from game memory.
     ir, n = re.subn(
@@ -19,7 +19,7 @@ def layout_template(ir, sizes):
         ir.encode(),
     )
     w, h = portable.caption_literals(sizes)
-    lighting.require(n == 1 and w != h and ir.count(w) == ir.count(h) == 1,
+    lighting.require(n == int(not walking) and w != h and ir.count(w) == ir.count(h) == 1,
                      "BIN layout constants changed")
     return ir.replace(w, portable.CAPTION_W).replace(h, portable.CAPTION_H)
 
@@ -88,4 +88,11 @@ def bundle(z, native, assembler, work, sdk=build.core.SDK):
                 lighting.validate_captions(linked)
                 template = layout_template(linked, sizes)
                 z.writestr(filename, template if only else monster_template(template))
+                # Embedded compiler inputs only. Exactly one selected permutation
+                # replaces cs_light_bin_c.bin; neither template ships in the mod.
+                _, walk = build.stage_ir(stage, ir, sdk, tmp, nav_only=only, template=True, walking=True)
+                lighting.validate_captions(walk)
+                template = layout_template(walk, sizes, walking=True)
+                z.writestr("walk_only.ll" if only else "walk_full.ll",
+                           template if only else monster_template(template))
     return result

@@ -73,6 +73,9 @@ int2 duranceSite(uint turn){
 // free neighbour. A parent that gained a link is no longer a dead end,
 // but may still provide another extension. No later growth reads this work.
 uint3 inspectStops(int2 low,int pitch){
+#ifdef WF_WALK
+ walkLeaves=0;
+#endif
  uint2 trial=rng;
  uint turn=roll(trial)&3;
  int2 up=0,down=0,wp=0,one=100,two=100;
@@ -105,6 +108,9 @@ uint3 inspectStops(int2 low,int pitch){
    }
    if(parent<0)return 0;
    slotPos=cell(parent)+delta;
+#ifdef WF_WALK
+   walkLeaves[j]=((uint(parent)+1u)<<2u)|dir;
+#endif
    low=min(low,slotPos);
    if(j==0)usedA=parent;else usedB=parent;
   }
@@ -113,6 +119,9 @@ uint3 inspectStops(int2 low,int pitch){
   else down=slotPos*pitch+stairOffset(turn,false);
   turn=(turn+1)&3;
  }
+#ifdef WF_WALK
+ walkLow=low;
+#endif
  int2 offset=low*pitch;
  return uint3(pack(up-offset)+1,area<=19?0:pack(down-offset)+1,area==101?pack(wp-offset)+1:0);
 }

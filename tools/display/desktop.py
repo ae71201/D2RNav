@@ -501,6 +501,8 @@ class Editor:
         self.last = gesture
         self.future.clear()
         self.s[k] = val
+        if k == "mode" and val != "Map":
+            self.s["walking"] = False
         if refresh:
             self.build()
         elif k in nw.RANGES:
@@ -832,7 +834,7 @@ class Editor:
         s = self.s
         hint = {
             "Full": "拖动左右或顶部调整范围，拖动底部调整预留高度。",
-            "Map": "上方可模拟不同地图位置和关图状态。",
+            "Map": "步行引导线沿路线延伸，标签靠近线的末端。" if s["walking"] else "上方可模拟不同地图位置和关图状态。",
             "Head": "拖动画面调整头顶导航面板。",
             "Feet": "拖动画面调整脚下导航面板。",
         }
@@ -913,10 +915,14 @@ class Editor:
             self.expanded.symmetric_difference_update({title})
             self.build()
 
+        rows = advanced.GROUPS[title]
+        if self.s["walking"]:
+            # Restoring a walking group also leaves hidden flight settings untouched.
+            rows = [row for row in rows if row[0] not in nw.FLIGHT_FIELDS]
         opened = title in self.expanded
         def restore():
             defaults = nw.editor_defaults(self.s["language"], self.s["mode"])
-            values = {row[0]: defaults[row[0]] for row in advanced.GROUPS[title]}
+            values = {row[0]: defaults[row[0]] for row in rows}
             if title == "导航区域":
                 values["hiddenAreas"] = []
             self.replace(self.s | values)
@@ -924,7 +930,7 @@ class Editor:
         self.scroll.disclosure(title, opened, toggle, restore)
         if not opened:
             return
-        for row in advanced.GROUPS[title]:
+        for row in rows:
             key, name, default = row[:3]
             if type(default) is bool:
                 self.scroll.switch(key, name)
@@ -997,6 +1003,7 @@ class Editor:
                 )
             elif mode == "Map":
                 self.scroll.group("地图跟随")
+                self.scroll.travel_mode()
                 self.scroll.hint("导航和怪物标记跟随游戏小地图，关图时一起隐藏。")
             else:
                 self.scroll.group("面板位置与间距")
@@ -1014,7 +1021,8 @@ class Editor:
                 self.scroll.group("导航外观")
                 self.scroll.slide("navAlpha", "整体不透明度", "%")
                 self.scroll.slide("plateAlpha", "底板不透明度", "%")
-                self.scroll.slide("markerScale", "标记大小", "%")
+                if not self.s["walking"]:
+                    self.scroll.slide("markerScale", "标记大小", "%")
             self.scroll.group("定位提示")
             self.scroll.switch("diagnostics", "未定位时在玩家图标下方提示")
             if self.s["diagnostics"]:
@@ -1030,6 +1038,8 @@ class Editor:
             if not self.s["navigation"]:
                 self.scroll.hint("已暂停目标显示，重新启用后沿用原设置。")
                 return
+            if mode == "Map":
+                self.scroll.travel_mode()
             self.scroll.group("目标显示")
             for key, title in [
                 ("labels", "目标文字"),
@@ -1040,8 +1050,10 @@ class Editor:
                 ("arrived", "已到达目标"),
                 ("approximate", "近似目标"),
             ]:
+                if key == "arrows" and self.s["walking"]:
+                    continue
                 self.scroll.switch(key, title)
-            if not self.s["labels"] and not self.s["arrows"]:
+            if not self.s["walking"] and not self.s["labels"] and not self.s["arrows"]:
                 self.scroll.hint("文字和标记都已关闭，导出时自动移除导航。")
             self.options("导航分类")
             self.options("导航区域")
@@ -1066,7 +1078,8 @@ class Editor:
                 self.scroll.color(k + "Color", t)
             self.options("标记与文字")
             self.options("导航图形")
-            self.options("标记独立配色")
+            if not self.s["walking"]:
+                self.options("标记独立配色")
             self.options("文字效果")
         elif active == "怪物":
             self.scroll.group("快速方案")

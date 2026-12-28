@@ -1,4 +1,4 @@
-"""Build four stock-icon modes locally, with no dependency on the editor or its output."""
+"""Build the four stock-icon modes and the MapWalk preset from local shader sources."""
 
 import argparse
 from concurrent.futures import ThreadPoolExecutor
@@ -13,8 +13,9 @@ import zipfile
 
 from scripts.wayfinder.core import build as core
 from tools.bin_full import attenuation
+from tools.bin_full.compute import lighting, portable, studio
 from tools.bin_full.ui.build import STOCK_SHA
-from tools.display import d3dcompile, grid_link
+from tools.display import advanced, d3dcompile, grid_link, pixel_editor
 from tools.pixel.compute import build as compute
 from tools.bin_full.compute.lighting import checked
 from tools.pixel.link import compile_package
@@ -34,6 +35,8 @@ VS_SHA = "a80b36ccf51c5ca6ba0bcc9c3aafe8d8e1fe70fdcdd715f990c0ee74a772af4d"
 COMPUTE = ("cs_light_bin_c.bin", "cs_light_grid_c.bin")
 SHARED = ("vs_ui_v.bin", "ps_global_attenuation_p.bin")
 UI_NAME = "ps_ui_p.bin"
+WALK = "MapWalk"
+PRESETS = (*MODES, WALK)
 STOCK_UNITS = {
     "units.sprite": "ffd3c7fca44c8324ff7f6988fb015954a60cd1ad2b1bd81f69d2a3aed64866ad",
     "units.lowend.sprite": "8c81a16e24aab05799c3a037953e3162c545b86f57d291493c8f8aedf826726c",
@@ -61,7 +64,7 @@ def common_files():
 
 
 def hud(language, mode):
-    if mode == "Map":
+    if mode in ("Map", WALK):
         return {}
     compact = mode in ("Head", "Feet")
     with zipfile.ZipFile(FIXED / "fixed.zip") as z:
@@ -109,16 +112,62 @@ def compile_shared(native, work, sdk=core.SDK):
     (work / SHARED[1]).write_bytes(ga.build(native / SHARED[1]))
 
 
+def ui_source(language, mode):
+    # MapWalk is a release preset. The editor still has four display modes.
+    if mode != WALK:
+        return source(language, mode)
+    program, artwork = source(language, "Map", walking=True)
+    # The default walking export uses the configurable crown path and the
+    # editor's #FF1F0D status indicator. The four legacy presets keep their
+    # original rounded constants and packaged marker branches.
+    program = program.replace("#define PACKAGED_UI 1", "")
+    options = advanced.DEFAULT | dict(statusDetails=False, diagnosticAlpha=100, diagnostics=True)
+    color = "float3(1.0000000,0.1215686,0.0509804)"
+    return pixel_editor.diagnostics(program, options, lambda _s, _key: color), artwork
+
+
 def compile_ui(language, mode, native, assembler, work):
     folder = work / language / mode
     folder.mkdir(parents=True, exist_ok=True)
-    program, artwork = source(language, mode)
+    program, artwork = ui_source(language, mode)
     (folder / "ui.hlsl").write_text(program, encoding="utf-8", newline="\n")
     overlay = d3dcompile.compile_resolve(program)
     with TemporaryDirectory(dir=folder) as tmp:
         result = compile_package(checked(native / UI_NAME, STOCK_SHA), overlay, artwork,
                                  assembler, Path(tmp))
     (folder / UI_NAME).write_bytes(result)
+
+
+def compile_walk_bins(native, filters, assembler, work, sdk=core.SDK):
+    """Specialize one source-built walking template exactly as the editor does."""
+    stock = checked(native / COMPUTE[0], compute.NATIVE["bin"])
+    name, digest = compute.FILTERS["bin"]
+    ir = checked(filters / name, digest).decode().replace("\r", "")
+    widths = portable.caption_table(read(ASSETS / "zhCN/widths.hlsli"))
+    with TemporaryDirectory(dir=work) as tmp:
+        tmp = Path(tmp)
+        original, linked = compute.stage_ir("bin", ir, sdk, tmp, template=True, walking=True)
+        lighting.validate_captions(linked)
+        template = studio.monster_template(studio.layout_template(linked, widths, walking=True))
+        for lang in LANGUAGES:
+            folder = work / lang / WALK
+            folder.mkdir(parents=True, exist_ok=True)
+            titles = json.loads(read(ASSETS / lang / "layout.json"))["titles"]
+            sizes = portable.caption_table(read(ASSETS / lang / "widths.hlsli"))
+            layout = portable.monster_layout(template, titles, True)
+            program = portable.specialize(layout, (80, 80, 240), sizes, walking=True)
+            (tmp / "bin.ll").write_bytes(program)
+            output = folder / "cs_light_bin_c.cso"
+            subprocess.run([assembler, "assemble", tmp / "bin.ll", output, sdk], cwd=tmp, check=True)
+            final = compute.dump(sdk / "dxc.exe", output)
+            lighting.validate(final)
+            lighting.validate_captions(final)
+            lighting.require(lighting.resources(final) == lighting.resources(original), "Walk resource mismatch")
+            lighting.require("NumThreads=(8,4,16)" in final, "Unexpected walking group size")
+            lighting.require(0 < compute.shared_bytes(final) <= 32768, "Bad walking shared memory")
+            code = output.read_bytes()
+            core.feature_mask(code)
+            (folder / COMPUTE[0]).write_bytes(compute.envelope("bin", stock, code))
 
 
 def compile_all(native, assembler, work, jobs):
@@ -131,28 +180,30 @@ def compile_all(native, assembler, work, jobs):
             path.write_bytes(z.read(name))
             checked(path, digest)
         with ThreadPoolExecutor(max_workers=jobs) as pool:
-            tasks = []
+            tasks = [pool.submit(compile_walk_bins, native, Path(tmp), assembler, work)]
             for lang in LANGUAGES:
                 tasks.append(pool.submit(compute.build, native, Path(tmp), assembler,
                                          work / lang / "compute", language=lang))
-                for mode in MODES:
+                for mode in PRESETS:
                     tasks.append(pool.submit(compile_ui, lang, mode, native, assembler, work))
             for task in tasks:
                 task.result()
 
 
 def files_for(work, lang, mode):
-    if lang not in LANGUAGES or mode not in MODES:
+    if lang not in LANGUAGES or mode not in PRESETS:
         raise ValueError((lang, mode))
     data = common_files() | hud(lang, mode)
     data.update({SHADERS + n: (work / n).read_bytes() for n in SHARED})
     data.update({SHADERS + n: (work / lang / "compute" / n).read_bytes() for n in COMPUTE})
+    if mode == WALK:
+        data[SHADERS + COMPUTE[0]] = (work / lang / WALK / COMPUTE[0]).read_bytes()
     data[SHADERS + UI_NAME] = (work / lang / mode / UI_NAME).read_bytes()
     if any("/automap/" in key.lower() or "compose" in key.lower() for key in data):
         raise ValueError("Unexpected automap or compose override")
-    if mode == "Map":
+    if mode in ("Map", WALK):
         data.update(stock_units())
-    if len(data) != (155 if mode == "Map" else 158):
+    if len(data) != (155 if mode in ("Map", WALK) else 158):
         raise ValueError(f"Unexpected file count in {lang}/{mode}")
     if data["data/global/dataversionbuild.txt"] != b"95039":
         raise ValueError("Unexpected game build")
@@ -186,7 +237,7 @@ def package(work, out, lang, mode):
 
 def package_all(work, out):
     out.mkdir(parents=True, exist_ok=True)
-    packs = [package(work, out, lang, mode) for lang in LANGUAGES for mode in MODES]
+    packs = [package(work, out, lang, mode) for lang in LANGUAGES for mode in PRESETS]
     manifest = dict(version=VERSION, mod="D2RNav", packages=packs)
     (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n", encoding="utf8", newline="\n")
     (out / "SHA256SUMS").write_text("".join(f"{p['sha256']}  {p['file']}\n" for p in packs),

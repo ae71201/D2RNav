@@ -138,7 +138,18 @@ void locateAndPublish(){
  // that town while the waypoint streams in. Small connected walks still work.
  bool townGap=WF_BOTH(WF_BOTH(!candidates,townArea(last)),any(travel>16));
  if(WF_EITHER(!localStep,townGap))hit=false;
+#ifdef WF_WALK
+ // Losing the optional path must never discard an otherwise valid
+ // departure, measurement or player smoothing history.
+ bool rebuild=false;
+ [branch]if(hit&&(flags&0xff00u)){
+  rebuild=!walkRestore();
+  if(rebuild){walkWidth=0u;walkVariant=0u;}
+ }
+ [branch]if(!hit||rebuild){
+#else
  [branch]if(!hit){
+#endif
    // First resolve the bounds. In particular, a late station can change
    // the inferred layout before we decide whether this landing is possible.
    findArea(act);

@@ -230,6 +230,11 @@ void main(uint3 group : SV_GroupID, uint lane : SV_GroupIndex) {
     if(!lane){priorOk=1u;extraOK=uint(sid==1u&&height>=4u&&mayUseFarmStorage());extraPrior=extraOK;}
     GroupMemoryBarrierWithGroupSync();
     [branch]if(sid==2u){
+#ifdef WF_WALK
+        // A confirmed session exit retires the private graph as well as N.
+        // A transient loading frame on its own is not an exit.
+        if(!lane&&skipHistory==SKIP_WORLD)nav::walkDiscard();
+#endif
         if(!world||skipHistory==SKIP_WORLD)return;
         p3ReadN(lane,span,pitch,tick);
         nav::solve(lane);

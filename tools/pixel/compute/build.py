@@ -145,7 +145,7 @@ def envelope(stage, stock, code, *, extra_buffers=LIGHT_BUFFERS):
     return blob
 
 
-def stage_ir(stage, native, sdk, work, *, nav_only=False, template=False, language="zhCN"):
+def stage_ir(stage, native, sdk, work, *, nav_only=False, template=False, language="zhCN", walking=False):
     dxc = sdk / "dxc.exe"
     args = [dxc, "-T", "cs_6_0", "-E", "main", "-HV", "2021", "-O3", "-WX"]
     if language not in ("zhCN", "enUS", "koKR"):
@@ -158,6 +158,8 @@ def stage_ir(stage, native, sdk, work, *, nav_only=False, template=False, langua
     if template and not nav_only:
         args.append("-DMONSTER_LABEL_TEMPLATE")
     if stage == "bin":
+        if walking:
+            args.append("-DWF_WALK=1")
         source = work / "producer.hlsl"
         program = (HERE / "producer.hlsl").read_text(encoding="utf-8")
         source.write_text(
@@ -186,9 +188,9 @@ def dump(dxc, path):
     return subprocess.check_output([dxc, "-dumpbin", path]).decode().replace("\r", "")
 
 
-def compile_stage(stage, stock, native, sdk, assembler, work, *, nav_only=False, language="zhCN"):
+def compile_stage(stage, stock, native, sdk, assembler, work, *, nav_only=False, language="zhCN", walking=False):
     output = work / f"cs_light_{stage}_c.cso"
-    original, optimized = stage_ir(stage, native, sdk, work, nav_only=nav_only, language=language)
+    original, optimized = stage_ir(stage, native, sdk, work, nav_only=nav_only, language=language, walking=walking)
     linked = work / "linked.ll"
     linked.write_text(optimized, encoding="utf-8")
     subprocess.run([assembler, "assemble", linked, output, sdk], cwd=work, check=True)

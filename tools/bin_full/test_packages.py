@@ -20,6 +20,7 @@ VERSION = (ROOT / "VERSION").read_text("ascii").strip()
 UI = resources.SHADERS + "ps_ui_p.bin"
 BIN = resources.SHADERS + "cs_light_bin_c.bin"
 GRID = resources.SHADERS + "cs_light_grid_c.bin"
+WALK = "MapWalk"
 
 # Pins for the files committed in packages/. Promote these together with the
 # ZIPs and EXE report. Candidate builds have separate pins in pixel.verify.
@@ -29,6 +30,10 @@ COMMITTED_MAP = {
     "cs_light_bin_c.bin": "80faaf3d8cd3df2e3a56e2d7fe99b30da3f9aac4f0b2962a0bbd176c31a74562",
     "cs_light_grid_c.bin": "b03457d85a488131d8e87fd297aa6abd4a2916321577ac4fcf8a8f35f0fa4457",
     "ps_ui_p.bin": "766ba91af08a4fd54b89f8a50f488551fe79039d1046477103b4a82ccb7f7c8d",
+}
+COMMITTED_WALK = {
+    BIN: "a3c72f79534d5e31935d4ae28f6c297b4c3415099a366b60044e786ba63ac49f",
+    UI: "9ef1f1f5ca6b52829a72b7bd1e315e3cce2ce75b37dea33dbc9a5f551883534e",
 }
 COMMITTED_ICONS = {
     "data/hd/global/ui/automap/units.sprite": "ffd3c7fca44c8324ff7f6988fb015954a60cd1ad2b1bd81f69d2a3aed64866ad",
@@ -49,7 +54,7 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(self.manifest["mod"], "D2RNav")
         wanted = {f"D2RNav-{VERSION}-{lang}-{mode}.zip"
                   for lang in ("zhCN", "enUS", "koKR")
-                  for mode in ("Full", "Map", "Head", "Feet")}
+                  for mode in ("Full", "Map", "Head", "Feet", WALK)}
         self.assertCountEqual([item["file"] for item in self.entries], wanted)
         self.assertEqual({p.name for p in PACKS.glob("*.zip")}, wanted)
         sums = (PACKS / "SHA256SUMS").read_text("ascii").splitlines()
@@ -59,12 +64,15 @@ class PackageTests(unittest.TestCase):
                 self.check_archive(item)
 
     def check_archive(self, item):
-        mode, lang = item["mode"], item["language"]
+        preset, lang = item["mode"], item["language"]
+        walking = preset == WALK
+        mode = "Map" if walking else preset
+        reference = self.reference | COMMITTED_WALK if walking else self.reference
         compact = mode in ("Head", "Feet")
-        self.assertEqual(item["file"], f"D2RNav-{VERSION}-{lang}-{mode}.zip")
+        self.assertEqual(item["file"], f"D2RNav-{VERSION}-{lang}-{preset}.zip")
         path = PACKS / item["file"]
         self.assertEqual(sha256(path.read_bytes()).hexdigest(), item["sha256"])
-        expected = {k for k in self.reference if mode != "Map" or
+        expected = {k for k in reference if mode != "Map" or
                     not (k.startswith("data/global/ui/layouts/") or "navwatch_full" in k)}
         if mode == "Map":
             expected.update(COMMITTED_ICONS)
@@ -84,29 +92,43 @@ class PackageTests(unittest.TestCase):
                 elif k in COMMITTED_ICONS:
                     self.assertEqual(digest.hexdigest(), COMMITTED_ICONS[k], k)
                 elif k == UI:
-                    self.check_ui(raw, lang, mode)
-                    if lang=="zhCN" and mode=="Map":
-                        self.assertEqual(digest.hexdigest(), self.reference[k])
+                    self.check_ui(raw, lang, mode, walking=walking)
+                    if lang == "zhCN" and mode == "Map":
+                        self.assertEqual(digest.hexdigest(), reference[k])
                 elif k in (BIN, GRID) and lang != "zhCN":
                     # The same localized name widths drive both solver paths.
-                    self.assertNotEqual(digest.hexdigest(), self.reference[k])
+                    self.assertNotEqual(digest.hexdigest(), reference[k])
                 elif k.endswith("/d2rnavoverlayhd.json") and compact:
                     # Only the centered sprite origin changes in the compact panel.
                     panel = json.loads(raw)
                     rect = panel["children"][0]["fields"]["rect"]
                     self.assertEqual(rect, {"x": -3072, "y": -540})
                     rect["y"] = -1080
-                    self.assertEqual(sha256(json.dumps(panel).encode()).hexdigest(), self.reference[k])
+                    self.assertEqual(sha256(json.dumps(panel).encode()).hexdigest(), reference[k])
                 elif k.endswith(".sprite") and "navwatch_full" in k:
                     w, h = struct.unpack_from("<II", raw, 8)
                     self.assertEqual(len(raw), 40 + 4*w*h)
                     div = 2 if ".lowend." in k else 1
                     self.assertEqual((w, h), (6144 // div, (1080 if compact else 2160) // div))
                 else:
-                    self.assertEqual(digest.hexdigest(), self.reference[k], k)
+                    self.assertEqual(digest.hexdigest(), reference[k], k)
         self.assertEqual(tree.hexdigest(), item["tree"])
 
-    def check_ui(self, raw, lang, mode):
+    def test_walking_preset(self):
+        # Walking specializes the BIN solver and UI only. Even the Grid
+        # shader must be identical to the corresponding Map package.
+        for lang in ("zhCN", "enUS", "koKR"):
+            stem = f"D2RNav-{VERSION}-{lang}-"
+            with (
+                self.subTest(language=lang),
+                zipfile.ZipFile(PACKS / (stem + "Map.zip")) as flight,
+                zipfile.ZipFile(PACKS / (stem + WALK + ".zip")) as walk,
+            ):
+                self.assertEqual(walk.namelist(), flight.namelist())
+                changed = {name for name in walk.namelist() if walk.read(name) != flight.read(name)}
+                self.assertEqual(changed, {resources.PREFIX + key for key in (BIN, UI)})
+
+    def check_ui(self, raw, lang, mode, *, walking=False):
         for index in range(7):
             chunks = dict(gl.chunks(ui.code(raw,index)))
             self.assertIn(b"DXIL",chunks)
@@ -124,7 +146,7 @@ class PackageTests(unittest.TestCase):
             self.assertTrue(all(mask & (1 << slot) for slot in slots))
         # The archive itself is pinned above. Check the current source artwork
         # separately, including the updated Chinese glyph for Izual.
-        _, art = profiles.source(lang,mode)
+        _, art = profiles.source(lang, mode, walking=walking)
         if art:
             profile = dict(monster_labels.DEFAULT_PROFILE, language=lang)
             count = monster_labels.glyph_count(profile)
@@ -155,19 +177,22 @@ class PackageTests(unittest.TestCase):
 
 
     def check_desktop_parity(self, report, digest):
-        # Desktop parity reports pair a saved preset and a randomized
-        # source export for each language and mode, including ZIP digests.
+        # MapWalk is an extra preset for the Map display mode. Keep the
+        # twelve original randomized profiles as a separate flight check.
         self.assertIs(report["initialResetAndEmptyEqual"], True)
         self.assertIs(type(report["seed"]), int)
         packages = {(p["language"], p["mode"]): p for p in self.entries}
-        expected = [f"{kind}-{lang}-{mode}" for lang, mode in packages for kind in ("default", "random")]
+        expected = [f"default-{lang}-{mode}" for lang, mode in packages]
+        expected.extend(f"random-{lang}-{mode}" for lang, mode in packages if mode != WALK)
         self.assertCountEqual([row["case"] for row in report["checks"]], expected)
         for row in report["checks"]:
             with self.subTest(case=row["case"]):
-                kind, lang, mode = row["case"].split("-")
-                item = packages[lang, mode]
+                kind, lang, preset = row["case"].split("-")
+                item = packages[lang, preset]
+                mode = "Map" if preset == WALK else preset
                 profile = row["profile"]
                 self.assertEqual((profile["language"], profile["mode"]), (lang, mode))
+                self.assertIs(profile.get("walking", False), preset == WALK)
                 self.assertEqual(row["builder"], digest)
                 self.assertTrue(profile["navigation"] and profile["questTargets"])
                 files = 155 if mode == "Map" else 158
@@ -237,7 +262,8 @@ class PackageTests(unittest.TestCase):
             self.assertEqual(row["profile"]["contentScale"], 80)
             self.assertEqual(row["profile"].get("mapScale", 100), 100)
             self.assertEqual(row["exe"], item["tree"])
-            self.assertEqual(row["files"], 155 if item["mode"] == "Map" else 158)
+            self.assertIs(row["profile"].get("walking", False), item["mode"] == WALK)
+            self.assertEqual(row["files"], 155 if item["mode"] in ("Map", WALK) else 158)
         for key, row in checks.items():
             self.assertEqual(row["playerFiles"], 0, key)
             self.assertEqual(row["exe"], row["local"], key)

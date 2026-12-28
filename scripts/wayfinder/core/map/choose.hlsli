@@ -1,7 +1,7 @@
 #include "sites.hlsli"
 #include "snow_waypoint.hlsli"
 
-#ifdef WF_BIN_PACKET
+#if defined(WF_BIN_PACKET) && !defined(WF_WALK)
 #include "route_cache.hlsli"
 #endif
 
@@ -37,7 +37,12 @@ void resolveArea(uint act){
  if(act==1)identify();
  else if(!spider)otherActs(observedSite);
  bool field=WF_EITHER(WF_EITHER((WF_BOTH(area>=2,area<=7)),area==39),WF_EITHER((WF_BOTH(area>=41,area<=44)),(WF_BOTH(area==106,!(riverPin.x&&inside(riverPin,orig,span))))));
-#ifdef WF_BIN_PACKET
+#ifdef WF_WALK
+ // The city perimeter and the river still need their traversable cells
+ // when a landmark has already supplied the destination.
+ field=field||area==104u||area==106u;
+#endif
+#if defined(WF_BIN_PACKET) && !defined(WF_WALK)
  // Areas 28 and 107 modify their own bounds. 106 depends on a live river
  // observation. Geometry corrections to other fields belong in the key.
  bool eligible=WF_EITHER((WF_BOTH(WF_BOTH(mazeRequest,area!=28),area!=107)),(WF_BOTH(field,area!=106)));
@@ -59,13 +64,15 @@ void resolveArea(uint act){
   if(field)solveField(act==1,observedSite);
 #endif
   if(WF_EITHER(mazeRequest,spider)){
-#ifdef WF_BIN_PACKET
+#ifdef WF_WALK
+   if(!adaptiveInfo)
+#elif defined(WF_BIN_PACKET)
    if(!adaptive)
 #endif
    {if(act==1)loadWarps();else loadRoomRows();}
    if(spider)spiderTargets();else buildMaze(mazeRequest,act==1);
   }
-#ifdef WF_BIN_PACKET
+#if defined(WF_BIN_PACKET) && !defined(WF_WALK)
   if(eligible){
    if(adaptive){
     rules=sameLimit(roomLimit(1u<<firstbitlow(allowedRules),full),full);

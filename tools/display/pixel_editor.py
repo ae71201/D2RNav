@@ -104,6 +104,8 @@ def specialize(nw, t, s):
 """
     if s["mapScale"] != 100:
         header += f"#define MAP_SCALE {s['mapScale']/100:.4f}\n"
+    if s["walking"]:
+        header += f"#define WALK_LABELS {int(s['labels'])}\n"
     t = header + t[t.index("#ifndef CONTENT_SCALE"):]
     t = diagnostics(t, s, nw.color)
     for old, new in (
@@ -175,7 +177,7 @@ def compile_files(nw, s, z, folder, work, progress):
     stock = s["monsters"] and s["cowCache"] and list(cells)==layout["titles"]
     stock_layout = (s["rangeX"],s["rangeY"],s["bottom"])==(80,80,240) and widths.strip()==z.read(prefix+"widths.hlsli").decode().strip()
     for stage, key in (("bin",nw.BIN),("grid",nw.GRID)):
-        if stock and (stage=="grid" or stock_layout):
+        if stock and (stage=="grid" or (stock_layout and not s["walking"])):
             data = z.read("mod/"+key if lang=="zhCN" else prefix+Path(key).name)
         elif stage=="bin":
             data = nw.compile_bin(z,s,widths,work,nw.ASSETS,cells)
@@ -198,7 +200,8 @@ def compile_files(nw, s, z, folder, work, progress):
     progress("编译原版图标和导航")
     compact = lang=="koKR" or len(font)+len(markers)>62000
     program, art = profiles.assemble(mode,labels,widths,markers,font,table,monster_labels.glyph_count(s),
-                                     compact=compact,read_ui=read,draw_monsters=s["monsters"])
+                                     compact=compact,read_ui=read,draw_monsters=s["monsters"],
+                                     walking=s["walking"])
     reference = nw.effective(nw.settings(nw.package_settings(lang,mode)))
     if (s | {"namedBosses": True}) != reference:
         program = specialize(nw,program,s)

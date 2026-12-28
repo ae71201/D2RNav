@@ -2,28 +2,29 @@
 
 # D2RNav
 
-《暗黑破坏神 II：重制版》导航 MOD。支持 **Windows · 游戏构建 95039 · 高清画面**。无需打开地图即可查看目标方向和小站位置。
+《暗黑破坏神 II：重制版》导航 MOD。支持 **Windows · 游戏构建 95039 · 高清画面**。可以在小地图上看步行路线，也可以用全屏、头顶或脚下的箭头查看目标方向和小站位置。
 
 普通、噩梦和地狱共用一套推算。多个布局都符合落点时，优先保留地狱路线。高塔连续下楼时还会核对上一层离开的楼梯。若证据不足，普通和噩梦仍可能指错出口，普通怪物也可能暂用地狱免疫色。[三难度离线验证](docs/destinations.md)
 
 **交流反馈 QQ 群 1070676143** · [版本记录](docs/CHANGELOG.md) · [GitHub 发布页](https://github.com/gjy991229/D2RNav/releases) · [Gitee 国内下载](https://gitee.com/garyi7e/D2RNav/releases)
 
-## [4.4.0](VERSION) · 正式版 · 三语言四模式
+## [4.5.0](VERSION) · 正式版 · 三种语言，15 个标准包
 
-本次更新优化了地图生成、取种和界面绘制的着色器，缩短首次启动时的编译等待。针对部分 AMD 掌机的启动崩溃和箭头旁文字截断，已调整标签尺寸读取方式。[原报告人已确认两项问题均已解决](https://github.com/gjy991229/D2RNav/issues/1#issuecomment-8121446744)。已使用 4.4.0pre 标准包的玩家无需重新下载。
+新增 **MapWalk 小地图步行导航**。打开地图后，沿引导线寻找门洞、桥梁和楼梯。走错路或折返时，路线会随当前位置更新。想继续用箭头，选普通 **Map**。
 
-十二个标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。升级时请完整替换旧版模组目录，自定义包请用新版编辑器重新导出。
+**已安装 4.4.0 的 12 个原有标准包之一，继续使用原模式无需重新下载。** 要改用步行，直接下载对应语言的 MapWalk，或在 [4.5.0 编辑器](developer/D2RNavBuilder.exe) 中选择「小地图 → 布局 → 地图跟随 → 导航方式 → 步行」后重新导出。[步行导航说明](docs/walking.md)
 
-导航和怪物标记在游戏 UI 层绘制。怪物数据按可用的渲染路径读取，可在四档 VFX 光照间切换。短暂缺失的词缀会尝试补全。破免等实时变化仍可能更新显示。
+标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。导航和怪物标记在游戏 UI 层绘制。怪物数据按可用的渲染路径读取，可在四档 VFX 光照间切换。短暂缺失的词缀会尝试补全。破免等实时变化仍可能更新显示。
 
 按导航位置和文字语言**下载一个 ZIP** 即可，无需运行编辑器。简中包默认使用国服松岗译名。
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| 全屏 | [zhCN · Full](packages/D2RNav-4.4.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.4.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.4.0-koKR-Full.zip) |
-| 小地图 | [zhCN · Map](packages/D2RNav-4.4.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.4.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.4.0-koKR-Map.zip) |
-| 头顶 | [zhCN · Head](packages/D2RNav-4.4.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.4.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.4.0-koKR-Head.zip) |
-| 脚下 | [zhCN · Feet](packages/D2RNav-4.4.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.4.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.4.0-koKR-Feet.zip) |
+| 全屏 | [zhCN · Full](packages/D2RNav-4.5.0-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.0-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.0-koKR-Full.zip) |
+| 小地图 · 飞行 | [zhCN · Map](packages/D2RNav-4.5.0-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.0-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.0-koKR-Map.zip) |
+| **小地图 · 步行** | [zhCN · MapWalk](packages/D2RNav-4.5.0-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.0-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.0-koKR-MapWalk.zip) |
+| 头顶 | [zhCN · Head](packages/D2RNav-4.5.0-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.0-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.0-koKR-Head.zip) |
+| 脚下 | [zhCN · Feet](packages/D2RNav-4.5.0-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.0-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.0-koKR-Feet.zip) |
 
 ## 安装与切换
 
@@ -31,16 +32,17 @@
 2. 确认存在 `mods/D2RNav/D2RNav.mpq/modinfo.json`。其中 `.mpq` 是文件夹，保留松散文件。
 3. 启动参数统一为 `-mod D2RNav -txt`。更换版本、模式或语言时整体替换目录，避免混用不同包的文件。卸载时移走该目录并移除启动参数。
 
-仅 **Map** 随包附带原版 `units.sprite` 和 `units.lowend.sprite`。手动合并其他模组时，请让 Map 覆盖 `data/hd/global/ui/automap/` 下这两个同名文件。
+**Map 和 MapWalk** 随包附带原版 `units.sprite` 和 `units.lowend.sprite`。手动合并其他模组时，请用所选小地图包覆盖 `data/hd/global/ui/automap/` 下这两个同名文件。
 
-四种模式和编辑器导出的 `modinfo.json` 均保留 `"savepath": "../"`，与原版共享角色目录。更新前请备份存档。编辑器不会移动或转换存档。
+所有标准包和编辑器导出的 `modinfo.json` 均保留 `"savepath": "../"`，与原版共享角色目录。更新前请备份存档。编辑器不会移动或转换存档。
 
 ## 游戏显示
 
 - **全屏**在限定范围内指向画面外的目标，下方避开技能栏。目标进入视口后，菱形可越过指向边界对准目标。
 - **小地图**跟随原生地图位置与范围。中央、左上、右上三种位置均对导航标签和标记做了防抖处理。关图时导航和怪物标记一起隐藏。
+- **MapWalk** 只在小地图上使用引导线，不显示方向箭头。各个可见目标分别画线，远处目标的标签靠近路线与地图边缘的交点。长路线分段显示。临时封门、怪物和部分局部障碍仍需自行绕行。
 - **头顶、脚下**将方向与名称集中到人物附近。箭头指向目标，遇到墙壁仍需自行绕行。
-- 四种标准包的导航标签、箭头和怪物标记均按编辑器原尺寸的 80% 绘制，怪物投影比例保持 100%。
+- 标准包的导航标签、箭头和怪物标记均按编辑器原尺寸的 80% 绘制，怪物投影比例保持 100%。
 - 标准包为召唤者、尼拉塞克、罗达门特、衣卒尔和蓝·依森之书指路。衣卒尔和召唤者标记出生点，不跟踪移动和击杀。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航箭头与标签，保留区域入口与实时怪物标记。编辑器首次启动和重置时与标准包一致，可手动开启具名首领导航。
 - [第五幕红门首领](docs/destinations.md#第五幕红门首领)的导航指向出生点，靠近后由怪物标记显示实时位置。可在编辑器「目标管理 → 任务」中单独改名、改色或隐藏这三个导航目标。
 - 四种模式的小地图怪物标记随地图显示，包括位置、王冠、首领和词缀。绑定恶魔交给游戏原生显示。词缀和免疫均为空时不显示“无｜无”及其底板，保留皇冠和有效的光环名称。
@@ -52,7 +54,7 @@
 - 加载后可能需要等待定位。Pixel1024 标准包仅在异常时显示红点。编辑器启用详细状态后，还可用橙色表示尚未定位、蓝色表示暂无可画目标。四种模式均使用原版地图图标。
 - 反馈时请附包名、区域、分辨率和复现步骤。离线校验无法覆盖所有游戏场景和显卡组合。
 
-[十二包校验值](packages/SHA256SUMS) · [下载编辑器](developer/D2RNavBuilder.exe) · [编辑器与翻译说明](developer/README.md) · [项目构建与验证](docs/project.md)
+[15 个标准包校验值](packages/SHA256SUMS) · [下载编辑器](developer/D2RNavBuilder.exe) · [编辑器与翻译说明](developer/README.md) · [项目构建与验证](docs/project.md)
 
 
 ## 开源范围

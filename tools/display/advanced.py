@@ -268,6 +268,8 @@ def shapes(t, s, panel):
             t = patch(t, "edge.x + edge.y >= halfWidth + 11.", "!("+inside("edge","halfWidth")+")")
         else:
             t = patch(t, "e.x+e.y<hw+11.", inside("e","hw"))
+    if s.get("walking"):
+        return t
     if s["estimate"] == "solid":
         t = patch(t, "if (approximate) sdf", "if (false) sdf")
         if not panel:
@@ -352,7 +354,7 @@ float4 captionInk(uint id,float2 pos,float3 tint){{
                   a+b+paperAlpha*(1.-a-b));
 }}
 """
-    anchor = "float4 drawPanel(" if panel else "static const float magnify"
+    anchor = "float4 drawPanel(" if panel else ("float4 walkCaption(" if s.get("walking") else "static const float magnify")
     t = patch(t, anchor, helper+anchor)
     if panel:
         t = patch(t, "float glyph;", "float glyph=0.;")

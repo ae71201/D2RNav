@@ -12,6 +12,43 @@ from tools.display import navwatch as nw
 
 
 class ResolutionPreview(unittest.TestCase):
+    def test_walking_uses_free_segments_between_openings(self):
+        for dx, dy, near in ((-428, -120, False), (368, -253, False), (428, 60, False),
+                             (-186, 253, False), (86, 91, True), (120, -60, False)):
+            with self.subTest(endpoint=(dx, dy), near=near):
+                center = (213.25, 139.75)
+                end = (center[0] + dx, center[1] + dy)
+                points = preview._walking_path(*center, *end, near)
+                self.assertEqual(points[-1], end)
+                self.assertEqual(len(points), 2 if near else 4)
+                self.assertTrue(all(a != b for a, b in zip([center, *points], points)))
+                if not near:
+                    self.assertTrue(any(abs(abs(b[0]-a[0])-2*abs(b[1]-a[1])) > 1
+                                        for a, b in zip(points, points[1:])))
+
+    def test_walking_lines_use_target_style_and_follow_the_map(self):
+        profile = nw.editor_defaults(mode="Map") | dict(
+            walking=True, monsters=False, labels=False, hidden=[167, 92, 94],
+            targetColors={"81": "#AB1294"}, arrowTint=True, arrowColor="#BE1267")
+        for home in nw.SIDES:
+            opts = dict(width=1600, height=900, home=home, guides=False)
+            with self.subTest(home=home):
+                image = preview.render(profile, **opts)
+                colors = {rgb for _, rgb in image.getcolors(65536)}
+                self.assertIn((171, 18, 148), colors)
+                self.assertNotIn((190, 18, 103), colors)
+                flight_off = profile | dict(arrows=False, arrowShape="chevron")
+                self.assertIsNone(ImageChops.difference(image, preview.render(flight_off, **opts)).getbbox())
+                blank = preview.render(profile | dict(navigation=False), **opts)
+                bounds = ImageChops.difference(image, blank).getbbox()
+                self.assertGreater(bounds[2]-bounds[0], 110)
+                marked = preview.render(profile | dict(labels=True), **opts)
+                self.assertIsNotNone(ImageChops.difference(image, marked).getbbox())
+                for extra in (dict(hidden=[81, 167, 92, 94]), {"nav"+home.title(): False}):
+                    self.assertIsNone(ImageChops.difference(blank, preview.render(profile | extra, **opts)).getbbox())
+                closed = preview.render(profile, showmap=False, **opts)
+                self.assertIsNone(ImageChops.difference(closed, preview.scene(1600, 900)).getbbox())
+
     def test_fit_presets_and_resize(self):
         expected = {(1280, 720), (1280, 768), (1280, 800), (1600, 900), (1920, 1080), (1920, 1200),
                     (2560, 1440), (3440, 1440), (3840, 2160)}

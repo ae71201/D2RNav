@@ -331,6 +331,18 @@ class SettingsCanvas(tk.Canvas):
             )
         self.y += 40
 
+    def travel_mode(self):
+        self._text(self.left, self.y + 16, "导航方式")
+        for i, (key, title) in enumerate((("fly", "飞行"), ("walk", "步行"))):
+            x = self.right - 178 + i * 91
+            self._button(
+                key, (x, self.y, x + 87, self.y + 32), title,
+                lambda value=bool(i): self.editor.set("walking", value, True),
+                active=self.editor.s["walking"] == bool(i),
+                reset=lambda: self.editor.set("walking", False, True),
+            )
+        self.y += 40
+
     def switch(self, k, title):
         y, x = self.y + 14, self.right - 34
         self._text(self.left, y, title)

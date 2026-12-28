@@ -496,6 +496,8 @@ class PixelRelease(unittest.TestCase):
     def test_map_only_stock_icons(self):
         prefix = "data/hd/global/ui/automap/"
         icons = {"units.sprite": (560, 36), "units.lowend.sprite": (288, 18)}
+        self.assertNotIn("MapWalk", profiles.MODES)
+        self.assertEqual(release.PRESETS, (*profiles.MODES, "MapWalk"))
         with TemporaryDirectory() as temp:
             work = Path(temp)
             # Only the package layout matters here. Supply stub compiled shaders.
@@ -505,13 +507,21 @@ class PixelRelease(unittest.TestCase):
             (lang / "compute").mkdir(parents=True)
             for name in release.COMPUTE:
                 (lang / "compute" / name).touch()
-            for mode in profiles.MODES:
+            for mode in release.PRESETS:
                 with self.subTest(mode=mode):
                     (lang / mode).mkdir()
-                    (lang / mode / release.UI_NAME).touch()
+                    (lang / mode / release.UI_NAME).write_bytes(mode.encode())
+                    if mode == release.WALK:
+                        (lang / mode / release.COMPUTE[0]).write_bytes(b"walk")
                     files = release.files_for(work, lang.name, mode)
-                    expected = {prefix + name for name in icons} if mode == "Map" else set()
+                    expected = {prefix + name for name in icons} if mode in ("Map", release.WALK) else set()
                     self.assertEqual({p for p in files if "/automap/" in p}, expected)
+                    if mode == release.WALK:
+                        normal = release.files_for(work, lang.name, "Map")
+                        self.assertEqual(files.keys(), normal.keys())
+                        self.assertEqual({k for k in files if files[k] != normal[k]}, {
+                            release.SHADERS + release.COMPUTE[0], release.SHADERS + release.UI_NAME,
+                        })
                     for path in expected:
                         name = Path(path).name
                         self.assertEqual(files[path], (profiles.ASSETS / "automap" / name).read_bytes())
@@ -519,6 +529,7 @@ class PixelRelease(unittest.TestCase):
 
     def test_hud(self):
         self.assertEqual(release.hud("zhCN", "Map"), {})
+        self.assertEqual(release.hud("zhCN", release.WALK), {})
         for mode in ("Full", "Head", "Feet"):
             hud = release.hud("zhCN", mode)
             height = 2160 if mode == "Full" else 1080

@@ -51,3 +51,6 @@ uint roll(inout uint2 state) {
 uint2 newRoom(inout uint2 level){
     uint2 room=uint2(roll(level),666);roll(room);return room;
 }
+#ifdef WF_WALK
+#include "walk_graph.hlsli"
+#endif

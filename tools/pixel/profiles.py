@@ -80,9 +80,10 @@ def _compact_sprites(bank, glyphs, shader):
     return bytes(packed), shader
 
 
-def assemble(mode, labels, widths, markers, font, table_bytes, glyphs, *, compact=False, read_ui=None, draw_monsters=True):
+def assemble(mode, labels, widths, markers, font, table_bytes, glyphs, *, compact=False, read_ui=None,
+             draw_monsters=True, walking=False):
     """Return shader source and b7 data. HUD modes take their font from T10."""
-    if mode not in MODES:
+    if mode not in MODES or (walking and mode != "Map"):
         raise ValueError(mode)
     panel = mode in ("Head", "Feet")
     is_map = mode == "Map"
@@ -134,9 +135,19 @@ float reserveHeight(uint id){return runInfo(id)?15.:0.;}
     }
     files = ["settings", "transport", "markers", "targets", "panel" if panel else "edge"]
     sections = [marker_shader if name == "markers" else load(name + ".hlsli") for name in files]
-    sections.extend([labels, *defs, load("captions.hlsli"),
-                     load("panel_draw.hlsli" if panel else "pins.hlsli"),
-                     load("restore.hlsli"), load("overlay.hlsl")])
+    sections.extend([labels, *defs, load("captions.hlsli")])
+    if panel:
+        sections.append(load("panel_draw.hlsli"))
+    else:
+        sections.extend([load("pin_style.hlsli"), load("walk.hlsli" if walking else "pins.hlsli")])
+    overlay = load("overlay.hlsl")
+    if walking:
+        anchor = "uint mask=mapCaptionMask(base,delta,limit+23.,inkRatio);"
+        if overlay.count(anchor) != 1:
+            raise ValueError("Map mask entry changed")
+        overlay = overlay.replace(anchor, anchor + "\n                    mask|=walkLineMask(delta,zoom,limit);")
+        sections.insert(0, "#define WALK_LABELS 1")
+    sections.extend([load("restore.hlsli"), overlay])
     program = "\n".join(sections)
     for name, text in (("font", sampler),
                        ("hud", load("hud.hlsli")), ("widths", widths)):
@@ -148,11 +159,11 @@ float reserveHeight(uint id){return runInfo(id)?15.:0.;}
     return program, art
 
 
-def source(language, mode):
+def source(language, mode, *, walking=False):
     if language not in LANGUAGES:
         raise ValueError(language)
     folder = ASSETS / language
     layout = json.loads(read(folder / "layout.json"))
     return assemble(mode, read(folder / "labels.hlsli"), read(folder / "widths.hlsli"),
                     (folder / "markers.bin").read_bytes(), (folder / "labels.bin").read_bytes(),
-                    layout["tableBytes"], layout["glyphs"], compact=language == "koKR")
+                    layout["tableBytes"], layout["glyphs"], compact=language == "koKR", walking=walking)

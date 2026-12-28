@@ -18,6 +18,9 @@ float reserveHeight(uint f) {
     return float((captionH[(f >> 2) & 63u] >> ((f & 3u) * 8u)) & 255u);
 }
 #endif
+#ifdef WF_WALK
+#include "walk_captions.hlsli"
+#endif
 static const uint PIN_BIT = 1024;
 #ifdef MU_PUBLISH
 uint placeTargets(Guide g, float2 size,float2 units,uint viewID,float2 fullView,float reserve) {
@@ -31,6 +34,10 @@ uint placeTargets(Guide g, float2 size, float2 units, out uint4 fallbackScratch[
 #ifdef NAV_BUILDER
     limit*=EDGE_RANGE;
 #endif
+#ifdef WF_WALK
+    uint n=walkMarkers(g,limit,viewID);
+    placeWalkCaptions(g,n,viewID,limit);
+#else
     uint pending=g.valid, n=0;
     [loop]while(pending) {
         uint slot=firstbitlow(pending);
@@ -136,6 +143,7 @@ uint placeTargets(Guide g, float2 size, float2 units, out uint4 fallbackScratch[
         // Collision checks only read the widths of already placed captions.
         WORKSPACE[16*viewID+8+i].xyz=asuint(float3(centre,halfW));
     }
+#endif
     return n;
 }
 #undef WORKSPACE

@@ -128,6 +128,44 @@ class SettingsInteraction(unittest.TestCase):
                 e.history(False)
                 self.assertEqual(e.s["mode"], "Map")
 
+    def test_map_travel_selection_and_history(self):
+        e, c = self.editor, self.canvas
+        for mode in ("Full", "Head", "Feet"):
+            e.set("mode", mode, True)
+            self.assertNotIn("walk", c.controls)
+        e.set("mode", "Map", True)
+        self.assertFalse(e.s["walking"])
+        self.click("walk")
+        self.assertTrue(e.s["walking"])
+        self.assertNotIn("markerScale", c.controls)
+        self.click("navigation")
+        self.assertNotIn("walk", c.controls)
+        self.assertFalse(desktop.nw.effective(e.s)["walking"])
+        self.click("navigation")
+        self.assertTrue(e.s["walking"])
+        e.set("arrowSize", 122)
+        e.expanded = set(desktop.advanced.GROUPS)
+        e.tab("导航")
+        self.assertTrue({"walk", "fly", "corners", "font", "fontSize", "normalColor"} <=
+                        (set(c.controls) | set(c.combos)))
+        self.assertTrue((desktop.nw.FLIGHT_FIELDS | {"arrows"}).isdisjoint(c.controls))
+        self.click("restore.导航图形")
+        self.assertEqual(e.s["arrowSize"], 122)
+        e.set("mode", "Full", True)
+        self.assertFalse(e.s["walking"])
+        self.assertNotIn("walk", c.controls)
+        self.assertIn("arrows", c.controls)
+        e.history(False)
+        self.assertTrue(e.s["walking"])
+        self.click("fly")
+        self.assertFalse(e.s["walking"])
+        self.assertIn("arrowSize", c.controls)
+        self.assertEqual(e.s["arrowSize"], 122)
+        e.history(False)
+        self.assertTrue(e.s["walking"])
+        e.history(True)
+        self.assertFalse(e.s["walking"])
+
     def test_all_pages_and_dropdowns(self):
         e, c = self.editor, self.canvas
         e.expanded = set(desktop.advanced.GROUPS)

@@ -3,7 +3,7 @@
 import random
 import zipfile
 from functools import lru_cache
-from math import atan2, copysign, cos, sin
+from math import atan2, copysign, cos, hypot, sin
 
 from PIL import Image, ImageColor, ImageDraw, ImageFont
 from tools.pixel import profiles, sdf
@@ -254,6 +254,17 @@ def navigation_preview(s, showmap, home, guides, focus, area):
 def render(*args, **kwargs):
     """Return just the preview image for callers outside the editor."""
     return render_scene(*args, **kwargs)[0]
+
+
+def _walking_path(cx, cy, x, y, near):
+    """Sketch a route through two openings, preserving the clipped endpoint."""
+    dx, dy = x - cx, y - cy
+    points = [] if near else [(cx + .32*dx - .15*dy, cy + .32*dy + .13*dx),
+                              (cx + .63*dx + .06*dy, cy + .63*dy - .06*dx)]
+    points.append((x, y))
+    vx, vy = points[0][0]-cx, points[0][1]-cy
+    gap = min(.5, 9 / max(1, hypot(vx, vy)))
+    return [(cx + vx*gap, cy + vy*gap), *points]
 
 
 def render_scene(s, width, height, showmap=True, home="center", guides=True, focus=None, area=None,
@@ -513,6 +524,7 @@ def render_scene(s, width, height, showmap=True, home="center", guides=True, foc
         layout = "head" if mode in ("Head", "Feet") else "edge"
         text_widths = _widths(tuple(labels), lang, s["font"], s["fontSize"], layout)
 
+    walking_labels = []
     for j, (i, x, y) in enumerate(pts):
         col = s[
             "arrivedColor"
@@ -556,11 +568,15 @@ def render_scene(s, width, height, showmap=True, home="center", guides=True, foc
             pin = i == 94
             if pin and mode == "Map":
                 # A nearby pin belongs to the map, even on ultrawide screens.
-                dx, dy = -110*scale, 35*scale
+                # Keep its sample caption clear of the bend on the lower-left route.
+                dx, dy = (86*scale, 91*scale) if s["walking"] else (-110*scale, 35*scale)
             ratio = 1 if pin else max(abs(dx) / rx, abs(dy) / (ry if dy < 0 else floor))
             xx = cx + dx / ratio
             yy = cy + dy / ratio
             u = unit * content / (.9375 if mode == "Map" else 1)
+            if s["walking"]:
+                d.line(_walking_path(cx, cy, xx, yy, pin), fill=tint(col, nav_alpha),
+                       width=max(1, round(2*u)), joint="curve")
             if s["labels"]:
                 # The placement pass reserves the unscaled caption. Keep the
                 # near-edge gap even when the user reduces the text size.
@@ -577,8 +593,15 @@ def render_scene(s, width, height, showmap=True, home="center", guides=True, foc
                 safe_y = max(0, (cy if pin and mode == "Full" else ry) - 17*pitch)
                 tx = min(cx+safe_x, max(cx-safe_x, tx))
                 ty = min(cy+floor-17*pitch, max(cy-safe_y, ty))
-                plate(tx, ty, half*u, u, labels[i], col)
-            marker(xx, yy, atan2(dy, dx), col, pin, 1.2*u, i == 92)
+                if s["walking"]:
+                    walking_labels.append((tx, ty, half*u, u, labels[i], col))
+                else:
+                    plate(tx, ty, half*u, u, labels[i], col)
+            if not s["walking"]:
+                marker(xx, yy, atan2(dy, dx), col, pin, 1.2*u, i == 92)
+    # Keep every caption above every line, including crossings near a map edge.
+    for caption in walking_labels:
+        plate(*caption)
     if guides:
         y = h - 39 * k
         for j in range(8):

@@ -1,6 +1,6 @@
-# D2RNav 整合版编辑器 · 4.4.0 正式版
+# D2RNav 整合版编辑器 · 4.5.0 正式版
 
-本版使用 [Pixel1024](../tools/pixel/README.md) 的原版地图图标与 1024 个共用位置槽。仅 Map 导出原版 `units.sprite` 和 `units.lowend.sprite`，手动合并时请覆盖这两个同名文件。四种模式均保留原版最终合成着色器。点击底部「导出清单」可查看文件明细。[完整配置说明](../docs/editor-options.md)
+本版使用 [Pixel1024](../tools/pixel/README.md) 的原版地图图标与 1024 个共用位置槽。小地图的飞行和步行两种导出都包含原版 `units.sprite` 和 `units.lowend.sprite`，手动合并时请覆盖这两个同名文件。四种布局均保留原版最终合成着色器。点击底部「导出清单」可查看文件明细。[完整配置说明](../docs/editor-options.md)
 
 可在「关于」页复制作者邮箱 gjyi7e@gmail.com 或反馈 QQ 群号。
 
@@ -11,6 +11,21 @@
 ```json
 {"language":"zhCN","mode":"Map","contentScale":80,"namedBosses":false,"statusDetails":false}
 ```
+
+## 导出小地图步行导航
+
+1. 选择游戏文字和「小地图」。要从标准样式开始，先点「布局 → 套用当前语言和模式的标准包配置」。
+2. 在「布局 → 地图跟随 → 导航方式」选择「步行」。预览用示意路径显示线条和标签。目标筛选、配色、字体、标签大小和怪物显示沿用小地图设置，关闭标签可只显示线。
+3. 导出整个 `D2RNav` 目录。游戏内打开地图后即可看到路线。旧配置默认飞行，切换到全屏、头顶或脚下也会关闭步行。切回飞行时可继续使用原来的箭头设置。
+
+简中 **MapWalk** 标准包对应以下 JSON。配置中的 `mode` 仍为 `Map`，`MapWalk` 用于标识标准包文件名。详见[步行路径与适用范围](../docs/walking.md)。
+
+```json
+{"language":"zhCN","mode":"Map","walking":true,"contentScale":80,"namedBosses":false,"statusDetails":false}
+```
+
+## 布局与目标
+
 标准预设只隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航。召唤者、尼拉塞克、罗达门特、衣卒尔和蓝·依森之书归入任务目标，默认显示。若导入旧配置后仍看不到这些目标，请检查单项隐藏列表中的 154、155、157、163、169。怪物页的首领标记与名称独立控制。
 
 ![编辑器界面](preview.png)
@@ -24,7 +39,7 @@
 | 模式 | 导航位置 |
 | --- | --- |
 | Full | 全屏指向，底部默认预留 240 个 1080p 像素 |
-| Map | 跟随原生小地图，关图后隐藏 |
+| Map | 跟随原生小地图，可选飞行箭头或步行路线，关图后隐藏 |
 | Head | 头顶面板 |
 | Feet | 脚下面板 |
 
@@ -75,8 +90,8 @@
 
 自定义标签宽度或边界的编译发生在导出时。Map 将导航字体和怪物文字共同编入像素着色器。自定义名称过多或过长时，若提示着色器容量不足，请缩短名称、减少特殊怪物名称或切换 HUD 模式。所有导出的 `modinfo.json` 都保留 `"savepath": "../"`，使用与标准包相同的共享角色目录。
 
-[EXE 校验值](SHA256SUMS) · [4.4.0 导出一致性报告](validation-4.4.0.json) · [构建步骤](../docs/project.md)
+[EXE 校验值](SHA256SUMS) · [4.5.0 导出一致性报告](validation-4.5.0.json) · [构建与导出验证](../docs/project.md)
 
 ## 文件命名
 
-编辑器单独提供。十二个 ZIP 按 `D2RNav-4.4.0-zhCN-Full.zip` 格式命名。语言取 zhCN、enUS、koKR，模式取 Full、Map、Head、Feet。各包内均为 D2RNav 松散模组目录。
+编辑器单独提供，文件名为 `D2RNavBuilder.exe`。15 个标准 ZIP 的文件名由版本、语言和预设组成，例如 `D2RNav-4.5.0-zhCN-MapWalk.zip`。语言取 zhCN、enUS、koKR，预设取 Full、Map、MapWalk、Head、Feet。各包内均为 D2RNav 松散模组目录。继续使用 4.4.0 的 12 个原有标准包无需重下。

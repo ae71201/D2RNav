@@ -32,6 +32,9 @@ uint getBest(uint side){
  }
  return uint(anchorRoom);
 }
+#ifdef WF_WALK
+#include "walk_maze.hlsli"
+#endif
 #ifdef WF_BIN_PACKET
 #include "landing.hlsli"
 #endif
@@ -122,6 +125,10 @@ void buildMaze(uint info,bool firstAct){
      }
      if(WF_EITHER(distance<=bestDistance,(WF_BOTH(hell,!(leftOtherStair&&bestDistance==0))))){
       chosen=proposal;bestDistance=distance;
+#ifdef WF_WALK
+      walkMaze(walkLow,extent,walkLeaves);
+      walkInteriors(walkLow,walkLeaves,proposal,true);
+#endif
      }
      matched|=group;
     }
@@ -215,7 +222,14 @@ void buildMaze(uint info,bool firstAct){
     if(grow(k,dir,false)){chosenRoom=int(nroom)-1;break;}
    }
   }
-  if(chosenRoom<0)return;
+  if(chosenRoom<0){
+#ifdef WF_WALK
+   // A Glacial Trail layout may have no free parent for the final
+   // optional waypoint. Keep the actual exits and the existing room graph.
+   if(area==115u&&fam==1034u)break;
+#endif
+   return;
+  }
   WORK_AT(64+chosenRoom).y=special;
   turn=(turn+1)&3;
  }
@@ -243,6 +257,10 @@ void buildMaze(uint info,bool firstAct){
   uint steps=8*(nroom-1)+10*(cellsUsed-nroom);
   LOOP for(uint z=0;z<steps&&z<900;z+=stepOnce)roll(rng);
  }
+#ifdef WF_WALK
+ walkMaze(lo,extent,0);
+ walkInteriors(lo,0,0,false);
+#endif
  // Only these families choose between different warp files. All other
  // offsets are fixed once the special room and its direction are known.
 #ifdef WF_PIXEL_MAP
@@ -678,6 +696,11 @@ void beginIzual();
 void endIzual();
 static bool izualPending=false;
 #endif
+#ifdef WF_WALK
+void walkOuterSteppes();
+static uint walkCityBlock;
+static bool walkCityObserved;
+#endif
 #ifdef WF_PIXEL_MAP
 void shuffleInterior(uint n){
  // Multiplication by floor(2^32/48) needs only a single correction.
@@ -699,6 +722,10 @@ void shuffleInterior(uint n){
 void solveField(bool first,bool observedSite){
  initFields();
  fieldRng=levelRng(area);
+#ifdef WF_WALK
+ if(area==104u)walkOuterSteppes();
+ else
+#endif
 #ifdef WF_PIXEL_MAP
  if(izualPending)beginIzual();
  else if(first)setupField();
@@ -749,10 +776,14 @@ void solveField(bool first,bool observedSite){
  }
  // The wilderness and the shuffled layouts use the same border solver.
  LOOP for(uint j=0;j<(first?4:3);j+=stepOnce){
+#ifdef WF_WALK
+  borderSubs(first?j:area>=104u?j+1u:j==2u?3u:2u-j);
+#else
 #ifdef WF_PIXEL_MAP
   borderSubs(izualPending?j+1:first?j:j==2?3:area==106?j+1:2-j);
 #else
   borderSubs(first?j:j==2?3:area==106?j+1:2-j);
+#endif
 #endif
   if(WF_EITHER(!first,area==39))continue;
   if(WF_EITHER((WF_BOTH(j==0,(regionFlags&12))),(WF_BOTH(j==2,(regionFlags&16)))))river(j==0?W-2:W/2-1);
@@ -761,6 +792,7 @@ void solveField(bool first,bool observedSite){
 #endif
   if(j==0){
    features();
+#ifndef WF_WALK
    // Once the cave is stamped, the later substitutions cannot replace
    // it. Keep the middle river (flag 16) and all draws needed for the
    // stones, tower, cow portal or a still unobserved forest waypoint.
@@ -772,6 +804,7 @@ void solveField(bool first,bool observedSite){
     transitions();break;
    }
 #endif
+#endif
   }
 #ifdef WF_PIXEL_MAP
   if(WF_EITHER(finishEarly,j==2))transitions();
@@ -779,8 +812,13 @@ void solveField(bool first,bool observedSite){
 #else
   if(j==2)transitions();
 #endif
+#ifndef WF_WALK
   if(WF_BOTH(j==2,(WF_EITHER(WF_EITHER(area<4,area>6),(WF_BOTH(area==5,observedSite))))))break;
+#endif
  }
+#ifdef WF_WALK
+ if(area==104u)return;
+#endif
 #ifdef WF_PIXEL_MAP
  // All four placement streams consume a permutation before testing the
  // first footprint. Share the shuffle, fit and obstacle write. No pass
@@ -800,6 +838,9 @@ void solveField(bool first,bool observedSite){
   uint def=select(area==39u,50u,select(area==6u,163u,160u));
   uint kind=select(mesa,(pass+1u)>>1,(start+pass-1u)&3u);
   int w=1,h=1;
+#ifdef WF_WALK
+  if(area==106u&&pass==1u){w=3;h=3;}
+#endif
   if(mesa){
    w=select(kind==0u,3,select(kind<=2u,2,1));
    h=select(kind==0u,3,select(or(kind==1u,kind==3u),2,1));
@@ -843,6 +884,17 @@ void solveField(bool first,bool observedSite){
    if(!pass && desert){
     uint f=(advanceRng()+1u)&3u;
     int2 d=area==43?int2(18,22):area==44?int2(15,30):area==106?((f&1)?int2(17,22):int2(12,17)):f<2?int2(31,26):f==2?int2(26,32):int2(21,32);
+#ifdef WF_WALK
+    if(area==106u){
+     if(!walkCityObserved){
+      mark(107u,pos+d);mesaWaypoint(pos+d);
+     }
+     // The 3x3 city preset follows the lava warp, even if a live
+     // beacon already supplied the target. Only its fourth file
+     // closes an interior seam, below the central tile.
+     obstacle(x,y,1,1);stop=2u;break;
+    }
+#endif
     mark(select(area==41u,55u,select(area==42u,56u,select(area==43u,62u,select(area==44u,65u,107u)))),pos+d);
     if(area==106u)mesaWaypoint(pos+d);
     if(or(observedSite,area-42u>=3u))return;
@@ -850,6 +902,12 @@ void solveField(bool first,bool observedSite){
     stop=n+2u;
     if(n)start=advanceRng()&(n-1u);
    }else if(pass+1u==stop){
+#ifdef WF_WALK
+    if(area==106u){
+     if((advanceRng()&3u)==2u)walkCityBlock=uint((y+1)*W+x+1);
+     return;
+    }
+#endif
     if(mesa)mark(163u,pos+18);
     else markWaypoint(pos+19);
     return;
@@ -1292,6 +1350,9 @@ void otherActs(bool observedSite){
   return;
  }
  if(WF_BOTH(WF_BOTH(a==106,riverPin.x),inside(riverPin,orig,span))){
+#ifdef WF_WALK
+   walkCityObserved=true;
+#endif
    gate(105);
    mark(107,riverPin-orig);mesaWaypoint(riverPin-orig);return;
  }
@@ -1322,3 +1383,6 @@ void spiderTargets(){
   LOOP for(uint t=0;t<4;t+=stepOnce)roll(r);
  }
 }
+#ifdef WF_WALK
+#include "walk_outdoor.hlsli"
+#endif

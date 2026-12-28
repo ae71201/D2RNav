@@ -73,6 +73,31 @@ class Options(unittest.TestCase):
         self.assertTrue(set(nw.NAMED_BOSSES).isdisjoint(hidden))
         self.assertEqual(profile["hidden"], [81])
 
+    def test_walking_is_map_only_and_does_not_mutate_flight(self):
+        self.assertFalse(nw.editor_settings({"mode": "Map"})["walking"])
+        for value in (1, "true", None):
+            with self.assertRaises(ValueError):
+                nw.settings({"mode": "Map", "walking": value})
+        for mode in nw.MODES:
+            p = nw.settings(dict(mode=mode, walking=True))
+            self.assertEqual(p["walking"], mode == "Map")
+            self.assertEqual(nw.effective(p | dict(walking=True))["walking"], mode == "Map")
+        flight = nw.editor_defaults(mode="Map") | dict(
+            arrowShape="triangle", separateArrow=True, arrowSize=125, markerScale=85,
+            labels=False, arrowAlpha=0, diamondAlpha=0, normalColor="#135789", corners="round")
+        walking = nw.editor_settings(json.loads(json.dumps(flight | dict(walking=True))))
+        self.assertFalse(nw.effective(flight)["navigation"])
+        state = nw.effective(walking)
+        self.assertTrue(state["navigation"] and state["walking"])
+        self.assertFalse(state["arrows"])
+        for key in nw.FLIGHT_FIELDS:
+            self.assertEqual(state[key], nw.DEFAULT[key])
+        self.assertEqual((state["normalColor"], state["corners"]), ("#135789", "round"))
+        self.assertEqual(walking, flight | dict(walking=True))
+        for options in (dict(navigation=False), dict(navCenter=False, navLeft=False, navRight=False),
+                        dict(hiddenAreas=list(range(1, 137)))):
+            self.assertFalse(nw.effective(walking | options)["walking"])
+
     def test_layout_filters(self):
         no_map = dict(navCenter=False, navLeft=False, navRight=False)
         for mode in nw.MODES:
@@ -117,7 +142,7 @@ class Templates(unittest.TestCase):
     def test_each_setting_reaches_a_consumer(self):
         """Vary one field under its enabling switches. Ignore the profile itself."""
         contexts = {
-            "mode": {}, "monsterScale": dict(separateScale=True),
+            "mode": {}, "walking": dict(mode="Map"), "monsterScale": dict(separateScale=True),
             "separateScale": dict(monsterScale=84), "arrowSize": dict(separateArrow=True),
             "separateArrow": dict(arrowSize=75), "separateElite": dict(eliteDots=True,eliteDotSize=116),
             "eliteDotSize": dict(eliteDots=True,separateElite=True),
@@ -155,7 +180,7 @@ class Templates(unittest.TestCase):
                 fields = {k:s[k] for k in ("mode","font","fontSize","language","renames","navLocale")}
                 atlas,widths,hd = font(json.dumps(fields if s["navigation"] and s["labels"] else {}))
                 runs = nw.sprite(archive,atlas,None,hd,b"",navigation=False)
-                ui = pixel_editor.specialize(nw, profiles.source(s["language"], s["mode"])[0], s)
+                ui = pixel_editor.specialize(nw, profiles.source(s["language"], s["mode"], walking=s["walking"])[0], s)
                 layout = json.loads(archive.read("pixel/" + s["language"] + "/layout.json"))
                 artwork = pixel_editor.marker_data(nw, s, archive, layout)
                 sources,files = nw.file_plan(s,archive)
@@ -203,7 +228,8 @@ class Templates(unittest.TestCase):
                 shapes = [advanced.CHOICES[k] for k in ("corners","arrowShape","markerShape")]
                 cases = product(*([(False,True)]*4), *shapes, columns)
                 for labels,arrows,outline,shadow,corner,arrow,mark,cols in cases:
-                    s = {k:rng.choice((False,True)) if type(v) is bool else v for k,v in nw.DEFAULT.items()}
+                    s = {k:rng.choice((False,True)) if type(v) is bool and k!="walking" else v
+                         for k,v in nw.DEFAULT.items()}
                     s.update({k:rng.choice(lim) for k,lim in nw.RANGES.items()})
                     s.update(mode=mode, labels=labels, arrows=arrows, outline=outline, shadow=shadow,
                              corners=corner, arrowShape=arrow, markerShape=mark, columns=cols,

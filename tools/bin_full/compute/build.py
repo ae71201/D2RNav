@@ -76,7 +76,10 @@ def bin_tables(source):
 def navigation():
     """Use the tracked Wayfinder tables, map code and configured target IDs."""
     nav = HERE / "nav"
-    roots = (nav, core.SOURCE, core.SOURCE / "seed", core.SOURCE / "map", core.SOURCE.parent)
+    # Shared placement includes Pixel's caption helper under WF_WALK.
+    # This expander resolves includes before DXC evaluates those guards.
+    roots = (nav, core.SOURCE, core.SOURCE / "seed", core.SOURCE / "map", core.SOURCE.parent,
+             HERE.parents[1] / "pixel/compute/nav")
 
     def expand(text):
         def include(match):

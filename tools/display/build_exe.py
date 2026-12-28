@@ -127,6 +127,7 @@ def resources(folder):
             "pixel/ui/settings.hlsli", "mod/data/hd/shaders/vs_ui_v.bin",
             *("map/" + key for key in units.FILES),
             "bin_sizes", "bin_full.ll", "bin_only.ll", "grid_full.ll",
+            "walk_full.ll", "walk_only.ll", "pixel/ui/walk.hlsli", "pixel/ui/pin_style.hlsli",
             "position/data/global/excel/monstats.txt", "position/data/global/excel/base/monstats.txt",
             "bin_navigation.bin", "grid_navigation.bin", "ga_navigation.bin",
         }

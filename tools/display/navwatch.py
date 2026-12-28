@@ -41,6 +41,7 @@ LANGS = {"zhCN": "简体中文", "enUS": "English", "koKR": "한국어"}
 SIDES = {"center": "中央", "left": "左上", "right": "右上"}
 DEFAULT = dict(
     mode="Full",
+    walking=False,
     language="zhCN",
     rangeX=80,
     rangeY=80,
@@ -122,6 +123,10 @@ DEFAULT = dict(
     labelsByLocale={},
     targetColors={},
 )
+FLIGHT_FIELDS = {
+    "arrowTint", "arrowColor", "diamondTint", "diamondColor", "arrowShape", "markerShape",
+    "estimate", "stroke", "separateArrow", "arrowSize", "markerScale", "arrowAlpha", "diamondAlpha",
+}
 RANGES = {
     **advanced.RANGES,
     "diagnosticAlpha": (5, 100),
@@ -209,8 +214,15 @@ def effective(s):
     if s["navigation"] and hidden:
         # Reserved/blank slots do not create a consumer for the HUD.
         s["navigation"] &= any(text and i not in hidden for i, text in enumerate(label_table(s)))
-    s["navigation"] &= ((s["labels"] and bool(s["labelAlpha"] or s["plateAlpha"]))
-                        or (s["arrows"] and bool(s["arrowAlpha"] or s["diamondAlpha"])))
+    # Walking lines remain visible with both captions and flight markers off.
+    # Keep flight preferences in the saved profile, out of walking exports.
+    s["walking"] &= s["mode"] == "Map" and s["navigation"]
+    if s["walking"]:
+        s.update({key: DEFAULT[key] for key in FLIGHT_FIELDS})
+        s["arrows"] = False
+    else:
+        s["navigation"] &= ((s["labels"] and bool(s["labelAlpha"] or s["plateAlpha"]))
+                            or (s["arrows"] and bool(s["arrowAlpha"] or s["diamondAlpha"])))
     s["monsters"] &= any(s["mob"+k] for k in advanced.SIDES)
     for key, mask in zip(("affixes", "immunities", "auras"), FILTERS):
         s[key] = s[key] and bool(s[mask])
@@ -252,6 +264,8 @@ def settings(values):
             raise ValueError("颜色无效")
     if s["mode"] not in MODES or s["language"] not in LANGS:
         raise ValueError("模式或语言无效")
+    if s["mode"] != "Map":
+        s["walking"] = False
     for key, choices in advanced.CHOICES.items():
         if s[key] not in choices:
             raise ValueError("无效的外观设置 " + key)
@@ -754,6 +768,9 @@ SCENE_PREFIXES = ("data/global/tiles/", "data/hd/env/", "data/hd/objects/waypoin
 def required_inputs(s, archive):
     # Every selected stage needs a template, even when no loose file is copied.
     yield from ("ui.bin", "bin_sizes")
+    if s.get("walking"):
+        yield "walk_full.ll" if s["monsters"] else "walk_only.ll"
+        yield "pixel/ui/walk.hlsli"
     if "pixel/ui/settings.hlsli" in archive.NameToInfo:
         yield "mod/" + VS
         yield "pixel/ui/overlay.hlsl"
