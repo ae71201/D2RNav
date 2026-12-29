@@ -34,6 +34,12 @@ Choose **one ZIP** by navigation mode and language. Each includes monster marker
 
 To uninstall, remove the folder and the launch arguments. **Map and MapWalk** include the original `units.sprite` and `units.lowend.sprite`. If you merge mods manually, use the copies from your chosen package in `data/hd/global/ui/automap/`.
 
+### Startup FAQ
+
+- **Version mismatch warning.** Game builds can vary across servers. If only the build number differs, click **Continue** to play as usual. To hide the warning, open `mods\D2RNav\D2RNav.mpq\data\global\dataversionbuild.txt` in your game installation folder and replace the number with your current game build number.
+- **Crash on startup.** Update your graphics driver to the latest version and try again.
+- **Game window unresponsive on first launch.** Give the game time to compile shaders. This can take anywhere from a few seconds to several tens of seconds.
+
 ## Modes
 
 - **Full** points towards off-screen targets and marks visible targets with diamonds. It reserves space above the lower HUD.
