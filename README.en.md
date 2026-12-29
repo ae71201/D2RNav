@@ -43,7 +43,7 @@ To uninstall, remove the folder and the launch arguments. **Map and MapWalk** in
 
 The editor defaults and the standard packages use 80% scale for navigation labels, arrows and monster markers. Monster positions retain the original map projection.
 
-Standard packages show directions to the Summoner, Nihlathak, Radament, Izual and Lam Esen’s Tome. Izual and the Summoner are marked at their spawn points. They hide navigation arrows and labels only for Blood Raven, the Countess, Andariel, the Cow King and Mephisto. Area entrances and live monster markers remain visible. The editor uses the same settings on first launch and reset. You can enable named boss directions manually.
+Standard packages show directions to the Summoner, Nihlathak, Radament, Izual and Lam Esen’s Tome. Izual and the Summoner are marked at their spawn points. They hide navigation arrows and labels only for Blood Raven, the Countess, Andariel, the Cow King and Mephisto. Area entrances and live monster markers remain visible. The editor uses the same settings on first launch and reset. In the updated editor, open Targets → Hidden and uncheck any of these five bosses to restore its directions.
 
 Navigation points to the spawn locations of Lilith and Uber Izual. A marker for Uber Duriel appears only when the map seed confirms he spawns in the entrance room. Nearby monster markers still track live positions. In the editor, open **Targets** and select **Quest** to rename, recolor or hide each of these directions independently.
 

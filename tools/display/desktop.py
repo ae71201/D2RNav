@@ -31,6 +31,21 @@ VERSION = (Path(__file__).resolve().parent if getattr(sys, "frozen", False)
            else Path(__file__).resolve().parents[2]) / "VERSION"
 
 
+def export_status(s):
+    """Use export conditions independently of the simulated map and viewport."""
+    reasons = []
+    state = nw.effective(s, reasons=reasons)
+    notes = [tr(reason) for reason in reasons]
+    if s["monsters"]:
+        for key, title in (("names", "显示特殊怪物名称"), ("affixes", "强化词缀"),
+                           ("immunities", "免疫属性"), ("auras", "光环")):
+            if s[key] and not state[key]:
+                notes.append(tr("{name}（未选中任何项）", name=tr(title)))
+        if s["cowCache"] and not state["cowCache"]:
+            notes.append(tr("牛场缓存"))
+    return state, tr("导出时不生效：{items}", items=" / ".join(notes)) if notes else ""
+
+
 class MonsterNames(tk.Toplevel):
     """Edit one language as a single undoable change, independently of navigation."""
 
@@ -124,11 +139,13 @@ class MonsterNames(tk.Toplevel):
         self.select()
 
     def update_row(self, title):
-        shown = title not in self.draft["hiddenMonsterNames"]
+        enabled = self.draft["dangerNames" if title <= 3 else "bossNames"]
+        shown = enabled and title not in self.draft["hiddenMonsterNames"]
         value = monster_labels.name(self.draft, title)
         row = title - 1
         self.items.delete(row)
-        self.items.insert(row, f"  {tr('显示') if shown else tr('隐藏')}     {self.original[row]}    /    {value}")
+        status = tr("隐藏") if title in self.draft["hiddenMonsterNames"] else tr("显示" if enabled else "分类关闭")
+        self.items.insert(row, f"  {status}     {self.original[row]}    /    {value}")
         self.items.itemconfig(row, fg=("#ff998b" if title <= 3 else FG) if shown else MUTE)
 
     def select(self, *_):
@@ -401,6 +418,7 @@ class Editor:
         notes = frame(board)
         notes.pack(fill="x", padx=14, pady=11)
         button(notes, "还原预览", self.reset_preview, padx=8, pady=5).pack(side="right", padx=(5, 0))
+        self.export_note = label(notes, "", GOLD, 12, anchor="w", justify="left", wraplength=408)
         self.guide_text = label(notes, "", FG, 12, anchor="w", justify="left", wraplength=408)
         self.guide_text.pack(fill="x", pady=(0, 4))
         label(
@@ -534,6 +552,7 @@ class Editor:
                 labelsByLocale=s["labelsByLocale"],
                 colors=s["targetColors"],
                 hidden=s["hidden"],
+                disabledGroups=[kind for key, kind in targets.GROUP_KINDS.items() if not s[key]],
                 normal=s["normalColor"],
                 boss=s["bossNavColor"] if s["bossNavTint"] else s["goalColor"],
                 quest=s["goalColor"],
@@ -608,7 +627,9 @@ class Editor:
             )
 
     def standard(self):
-        self.replace(nw.editor_defaults(self.s["language"], self.s["mode"]), previous_font="auto")
+        preset = nw.editor_defaults(self.s["language"], self.s["mode"])
+        preset["walking"] = self.s["walking"]
+        self.replace(preset, previous_font="auto")
 
     def show_files(self):
         try:
@@ -621,8 +642,8 @@ class Editor:
         dialog.transient(self.root)
         dialog.grab_set()
         dialog.geometry("790x550")
-        state = nw.effective(self.s)
-        details = []
+        state, note = export_status(self.s)
+        details = [note] if note else []
         if nw.HUD_FILES.isdisjoint(files):
             details.append(tr("不覆盖导航 HUD 和面板图集"))
         if not state["monsters"]:
@@ -842,9 +863,17 @@ class Editor:
         if self.actual_size:
             guide = "原始像素 · 拖动平移，再点 1:1 返回适应窗口。"
         self.guide_text.configure(text=tr(guide))
+        state, note = export_status(s)
+        if note:
+            self.export_note.configure(text=note)
+            self.export_note.pack(fill="x", before=self.guide_text, pady=(0, 4))
+        else:
+            self.export_note.pack_forget()
         summary = tr("{mode}    /    隐藏 {hidden}    /    改名 {edited}",
-                     mode=tr(nw.MODES[s["mode"]]), hidden=len(active["hidden"]), edited=len(s["renames"]))
+                     mode=tr(nw.MODES[s["mode"]]), hidden=len(set(state["hidden"]).intersection(targets.IDS)), edited=len(s["renames"]))
         self.summary.configure(text=summary)
+        for key in ("contentScale", "markerScale", "dotSize"):
+            self.scroll.itemconfigure("linked-" + key, text=tr("未开启单独调整，实际使用 {value}%。", value=s[key]))
         if self.active == "怪物" and "titleScale" in self.scroll.sliders:
             self.scroll.itemconfigure("effective-scale", text=self.scale_hint())
 
@@ -940,6 +969,12 @@ class Editor:
                 self.scroll.color(key, name)
             else:
                 self.scroll.slide(key, name, row[5] if len(row) > 5 else "%")
+                parent = {"monsterScale": ("separateScale", "contentScale"),
+                          "arrowSize": ("separateArrow", "markerScale"),
+                          "eliteDotSize": ("separateElite", "dotSize")}.get(key)
+                if parent and not self.s[parent[0]]:
+                    self.scroll.hint(tr("未开启单独调整，实际使用 {value}%。", value=self.s[parent[1]]),
+                                     tags="linked-" + parent[1])
             if key == "titleScale":
                 self.scroll.hint(self.scale_hint(), tags="effective-scale")
         if title in ("导航区域", "定位提示位置"):
@@ -948,8 +983,11 @@ class Editor:
             count = len(self.s["hiddenAreas"])
             self.scroll.action("areas", tr("单独隐藏区域…  已选 {count} 个", count=count), self.areas)
             self.scroll.hint("按当前所在区域过滤。整幕关闭时仍保留单独选择。")
+        if title in ("标记与文字", "文字效果", "怪物文字与底板"):
+            self.scroll.hint("独立颜色仅在对应选项开启后生效。")
         if title == "标记独立配色":
             self.scroll.hint("仅覆盖图形颜色，文字保留目标配色。")
+            self.scroll.hint("独立颜色仅在对应选项开启后生效。")
         if title == "标记独立着色":
             self.scroll.hint("全局覆盖开启时三个标记统一使用上方自定义颜色。关闭全局覆盖后可分别开启。")
         if title == "免疫圆点配色":
@@ -1053,6 +1091,10 @@ class Editor:
                 if key == "arrows" and self.s["walking"]:
                     continue
                 self.scroll.switch(key, title)
+                if key == "namedBosses" and self.s[key]:
+                    count = len(set(self.s["hidden"]).intersection(nw.NAMED_BOSSES))
+                    if count:
+                        self.scroll.hint(tr("目标管理中已单独隐藏 {count} 个具名首领，取消勾选即可恢复。", count=count))
             if not self.s["walking"] and not self.s["labels"] and not self.s["arrows"]:
                 self.scroll.hint("文字和标记都已关闭，导出时自动移除导航。")
             self.options("导航分类")
@@ -1150,6 +1192,7 @@ class Editor:
             self.scroll.hint("投影比例影响怪物与地图的对齐，默认 100%。")
             self.scroll.group("自定义配色")
             self.scroll.switch("markerTint", "覆盖原有标记配色")
+            self.scroll.hint("以下颜色仅用于开启全局或对应独立着色的标记。")
             for k, t in [("dot", "普通怪物"), ("crown", "精英王冠"), ("boss", "首领")]:
                 self.scroll.color(k + "Color", t)
             self.options("标记独立着色")

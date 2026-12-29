@@ -38,7 +38,7 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.5.1/developer/D2RNavBui
 
 - 标准包和编辑器标准预设共用 [NAMED_BOSSES](../scripts/wayfinder/core/captions.py)。仅隐藏血鸦、女伯爵、安达莉尔、母牛之王和墨菲斯托的导航。召唤者（154）、尼拉塞克（155）、罗达门特（157）、衣卒尔（163）和蓝·依森之书（169）归入任务目标，默认指路。区域入口、小站和实时怪物标记独立控制。
 - [第五幕红门](destinations.md#第五幕红门首领)的莉莉丝（170）、超级督瑞尔（171）和超级衣卒尔（172）也归入任务目标。超级督瑞尔仅在能确定出生于入口房间时指路。136 区保持无目标。
-- 编辑器首次启动、重置和空 JSON 导出均使用简中 Full 标准预设。复现标准 ZIP 时，在对应语言和模式中加入 `"contentScale": 80, "statusDetails": false, "namedBosses": false`，等效的单项隐藏列表为 `[141, 142, 143, 145, 166]`。MapWalk 的编辑器配置另设 `"mode": "Map", "walking": true`。修改默认名单后须同步重建 15 个标准包和编辑器，复查标准预设的导出结果。
+- 编辑器首次启动、重置和空 JSON 导出均使用简中 Full 标准预设。复现标准 ZIP 时，在对应语言和模式中加入 `"contentScale": 80, "statusDetails": false, "hidden": [141, 142, 143, 145, 166]`，保留 `"namedBosses": true`。MapWalk 的编辑器配置另设 `"mode": "Map", "walking": true`。修改默认名单后须同步重建 15 个标准包和编辑器，复查标准预设的导出结果。
 
 - 导航由 BIN 计算。低、中、高 VFX 通常走 Grid 怪物表，极高通常走 BIN。导航段与怪物段独立传输，UI 使用 T44 或 T48 中相应的有效结果。
 - 三个 HUD 模式各有 158 项。键鼠、手柄使用独立 HUD 入口与同一个导航层。Map 和 MapWalk 各有 155 项，省略三个 HUD 布局及两份全屏字体图集，另带原版 `units.sprite` 和 `units.lowend.sprite`，供合并时覆盖同名文件。四种布局的怪物标记随原生地图开关。各模式按[落点距离与难度](destinations.md)选择布局，不覆盖楼梯预设。

@@ -26,6 +26,8 @@ TARGET_HINTS = {
 }
 IDS = tuple(dict.fromkeys((*SAMPLES, *(i for i, v in enumerate(styles.NAMES) if v))))
 KINDS = {"quest": "任务", "boss": "首领", "normal": "普通目标", "waypoint": "小站"}
+GROUP_KINDS = {"namedBosses": "boss", "waypoints": "waypoint", "questTargets": "quest",
+               "ordinaryTargets": "normal"}
 VIEWS = ("全部目标", "预览示例", "已隐藏", "已修改", "翻译匹配", "需手动核对")
 MODES = {"Full": "全屏", "Map": "小地图", "Head": "头顶", "Feet": "脚下", "head": "头顶", "feet": "脚下", "edge": "边缘"}
 
@@ -69,6 +71,7 @@ class Reference:
 class TargetDraft:
     def __init__(self, style):
         self.style = deepcopy(style)
+        self.group_hidden = {i for i in IDS if self.category(i) in style.get("disabledGroups", ())}
         self.keys = {int(k): " / ".join(v) for k, v in translations.keys().items()}
         self.search_text = {
             i: " ".join((f"{i:03}", KINDS[self.category(i)], tr(KINDS[self.category(i)]), self.keys.get(i, ""),
@@ -87,8 +90,7 @@ class TargetDraft:
     def category(self, i):
         if self.style["mode"] not in ("Full", "Map", "Head", "Feet"):
             return styles.category(i)
-        return {"namedBosses": "boss", "waypoints": "waypoint", "questTargets": "quest",
-                "ordinaryTargets": "normal"}[advanced.category(i)]
+        return GROUP_KINDS[advanced.category(i)]
 
     def color(self, i):
         return self.style["colors"].get(str(i), self.style[self.category(i)])
@@ -114,7 +116,7 @@ class TargetDraft:
     def reset(self, i):
         self.set_name(i, "")
         self.style["colors"].pop(str(i), None)
-        self.hide([i], False)
+        self.hide([i], self.style["mode"] in ("Full", "Map", "Head", "Feet") and i in advanced.NAMED_BOSSES)
 
     def glyph_count(self):
         return len(set("".join(self.name(i) for i in IDS)))
@@ -144,7 +146,7 @@ class TargetDraft:
                 continue
             info = self.matches.get(i)
             if not (view == 0 or (view == 1 and i in SAMPLES)
-                    or (view == 2 and i in self.style["hidden"]) or (view == 3 and self.changed(i))
+                    or (view == 2 and (i in self.style["hidden"] or i in self.group_hidden)) or (view == 3 and self.changed(i))
                     or (view == 4 and info) or (view == 5 and info and info.warning)):
                 continue
             if (not query or query in self.search_text[i] or query in self.name(i).casefold()
@@ -366,6 +368,12 @@ class TargetWindow(tk.Toplevel):
         self.view.pack(side="left", padx=8)
         self.counts = _label(bar, fg=SUB)
         self.counts.pack(side="right")
+        disabled = self.model.style.get("disabledGroups", [])
+        if disabled:
+            note = _label(frame, fg=GOLD, wraplength=620, justify="left")
+            note.configure(text=tr("导航中已关闭以下分类，取消单项隐藏后仍不显示：{groups}",
+                                   groups=" / ".join(tr(KINDS[k]) for k in disabled)))
+            note.pack(fill="x", pady=(0, 6))
         style = ttk.Style(self)
         style.configure("Targets.Treeview", background=PANEL, fieldbackground=PANEL,
                         foreground=INK, rowheight=34, font=(FONT, -13), borderwidth=0,
@@ -504,7 +512,8 @@ class TargetWindow(tk.Toplevel):
         m = self.model
         hidden = m.style["hidden"]
         self.counts.configure(text=tr("{shown} / {total}  ·  已隐藏 {hidden}",
-                                      shown=len(self.shown), total=len(IDS), hidden=len(hidden)))
+                                      shown=len(self.shown), total=len(IDS),
+                                      hidden=len((set(hidden) | m.group_hidden).intersection(IDS))))
         n = sum(i in hidden for i in self.shown)
         self.tree.heading("#0", image=self.ticks[0 if not n else 1 if n == len(self.shown) else 2])
         error = m.problem()
@@ -542,8 +551,8 @@ class TargetWindow(tk.Toplevel):
         translation = "—" if not info else tr(info.warning) or info.text
         hidden = i in m.style["hidden"]
         return {
-            "image": self.ticks[int(hidden)],
-            "tags": ("hidden" if hidden else "changed" if m.changed(i) else "",),
+            "image": self.ticks[1 if hidden else 2 if i in m.group_hidden else 0],
+            "tags": ("hidden" if hidden or i in m.group_hidden else "changed" if m.changed(i) else "",),
             "values": (f"{i:03}", base_names(m.style)[i], tr(KINDS[m.category(i)]),
                        m.keys.get(i, tr("手动设置")), translation[:60], m.name(i)),
         }
@@ -591,7 +600,10 @@ class TargetWindow(tk.Toplevel):
         self.selection = i
         self.filling = True
         try:
-            self.category.configure(text=f"{i:03}  /  {tr(KINDS[m.category(i)])}")
+            category = tr(KINDS[m.category(i)])
+            if i in m.group_hidden:
+                category += "  /  " + tr("分类关闭")
+            self.category.configure(text=f"{i:03}  /  {category}")
             title = base_names(m.style)[i]
             self.heading.configure(text=title)
             self.key.configure(text=m.keys.get(i, tr("手动设置")))

@@ -47,6 +47,30 @@ class TargetLanguages(unittest.TestCase):
         self.root.update()
         return window
 
+    def test_default_checkmarks_and_group_exclusions(self):
+        for lang in ("zh", "en", "ko"):
+            profile = desktop.nw.editor_defaults()
+            self.style = desktop.Editor.target_style(SimpleNamespace(s=profile))
+            w = self.window(lang)
+            w.view.current(2)
+            w.refresh()
+            self.assertEqual(sorted(w.shown), list(desktop.nw.NAMED_BOSSES))
+            self.assertTrue(all(w._values(i)["image"] is w.ticks[1] for i in w.shown))
+            w._toggle_shown()
+            self.assertEqual(w.shown, [])
+            w.commit()
+            self.assertEqual(w.on_apply.call_args.args[0]["hidden"], [])
+            profile.update(namedBosses=False, hidden=[141])
+            self.style = desktop.Editor.target_style(SimpleNamespace(s=profile))
+            w = self.window(lang)
+            w.view.current(2)
+            w.refresh()
+            self.assertEqual(sorted(w.shown), list(desktop.nw.NAMED_BOSSES))
+            self.assertIs(w._values(141)["image"], w.ticks[1])
+            self.assertIs(w._values(142)["image"], w.ticks[2])
+            w.commit()
+            self.assertEqual(w.on_apply.call_args.args[0]["hidden"], [141])
+
     def test_categories_and_independent_resets(self):
         for lang in ("zh", "en", "ko"):
             with self.subTest(lang=lang):

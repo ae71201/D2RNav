@@ -1,6 +1,9 @@
 """UI copy for the target manager. Game names and imported strings stay untouched."""
 
 MESSAGES = {
+    "导航中已关闭以下分类，取消单项隐藏后仍不显示：{groups}": (
+        "Disabled in Navigation even when unchecked here: {groups}",
+        "개별 숨김을 해제해도 내비게이션에서 꺼진 분류는 표시되지 않습니다: {groups}"),
     "目标管理": ("Targets", "목표 관리"),
     "任务": ("Quest", "퀘스트"),
     "首领": ("Boss", "우두머리"),

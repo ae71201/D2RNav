@@ -174,8 +174,7 @@ def package_settings(lang, mode):
 
 
 def editor_defaults(lang="zhCN", mode="Full"):
-    # Keep the group switch reversible without adding per-target overrides.
-    return settings(package_settings(lang, mode) | dict(hidden=[], namedBosses=False))
+    return settings(package_settings(lang, mode))
 
 
 def editor_settings(values):
@@ -199,37 +198,47 @@ def monster_profile(s, name):
     return result
 
 
-def effective(s):
+def effective(s, *, reasons=None):
     s = s.copy()
+
+    def disable(key, reason):
+        if s[key] and reasons is not None:
+            reasons.append(reason)
+        s[key] = False
     for extension in advanced.EXTENSIONS:
         extension.resolve(s)
     if not all(s[k] for k in ("namedBosses", "questTargets", "ordinaryTargets", "waypoints")):
         s["hidden"] = sorted(set(s["hidden"]).union(i for i in range(1, 173) if not s[advanced.category(i)]))
-    s["navigation"] &= (s["mode"] != "Map" or any(s["nav"+k] for k in advanced.SIDES))
+    if s["mode"] == "Map" and not any(s["nav"+k] for k in advanced.SIDES):
+        disable("navigation", "未选择地图导航位置")
     areas = advanced.hidden_areas(s)
     if not s["town"]:
         areas.update((1, 40, 75, 103, 109))
-    s["navigation"] &= len(areas) < 136
+    if len(areas) >= 136:
+        disable("navigation", "所有导航区域均已关闭")
     hidden = set(s["hidden"])
     if s["navigation"] and hidden:
         # Reserved/blank slots do not create a consumer for the HUD.
-        s["navigation"] &= any(text and i not in hidden for i, text in enumerate(label_table(s)))
+        if not any(text and i not in hidden for i, text in enumerate(label_table(s))):
+            disable("navigation", "所有导航目标均已隐藏")
     # Walking lines remain visible with both captions and flight markers off.
     # Keep flight preferences in the saved profile, out of walking exports.
     s["walking"] &= s["mode"] == "Map" and s["navigation"]
     if s["walking"]:
         s.update({key: DEFAULT[key] for key in FLIGHT_FIELDS})
         s["arrows"] = False
-    else:
-        s["navigation"] &= ((s["labels"] and bool(s["labelAlpha"] or s["plateAlpha"]))
-                            or (s["arrows"] and bool(s["arrowAlpha"] or s["diamondAlpha"])))
-    s["monsters"] &= any(s["mob"+k] for k in advanced.SIDES)
+    elif not ((s["labels"] and (s["labelAlpha"] or s["plateAlpha"]))
+              or (s["arrows"] and (s["arrowAlpha"] or s["diamondAlpha"]))):
+        disable("navigation", "导航文字、底板和标记均不可见")
+    if not any(s["mob"+k] for k in advanced.SIDES):
+        disable("monsters", "未选择怪物显示位置")
     for key, mask in zip(("affixes", "immunities", "auras"), FILTERS):
         s[key] = s[key] and bool(s[mask])
     s["names"] &= any(monster_labels.widths(s))
-    s["monsters"] &= any(s[k] for k in (
+    if not any(s[k] for k in (
         "dots", "crowns", "bosses", "names", "family", "auras", "affixes", "immunities"
-    ))
+    )):
+        disable("monsters", "没有可显示的怪物标记或文字")
     s["cowCache"] &= s["monsters"] and s["dots"]
     return s
 

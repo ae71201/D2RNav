@@ -198,8 +198,11 @@ class PackageTests(unittest.TestCase):
                 files = 155 if mode == "Map" else 158
                 if kind == "default":
                     self.assertTrue(profile["monsters"])
-                    self.assertFalse(profile["namedBosses"] or profile["statusDetails"])
-                    self.assertEqual(profile["hidden"], [])
+                    self.assertFalse(profile["statusDetails"])
+                    # The shipped 4.5.1 builder used the group switch. New builds must expose every checkmark.
+                    legacy = digest == "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e"
+                    self.assertIs(profile["namedBosses"], not legacy)
+                    self.assertEqual(profile["hidden"], [] if legacy else list(NAMED_BOSSES))
                     self.assertEqual((profile["contentScale"], profile["mapScale"]), (80, 100))
                     self.assertEqual(row["exeTree"], item["tree"])
                     self.assertEqual(row["standardTree"], item["tree"])

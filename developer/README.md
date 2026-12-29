@@ -8,10 +8,10 @@
 
 在 Windows x64 上直接运行 [D2RNavBuilder.exe](D2RNavBuilder.exe)。默认导出导航与小地图怪物显示，关闭「启用小地图怪物」可单独导出导航。两种配置都使用 D2RNav 模组名。
 
-首次启动和「重置」都使用简中 Full 标准配置。导航与怪物大小为 80%，关闭具名首领导航，定位提示仅报告异常。要保留当前语言和模式并恢复标准设置，请点击「布局 → 套用当前语言和模式的标准包配置」。该操作会重置其他自定义项，可撤销。命令行传入空对象 `{}` 可导出简中 Full 标准包。非空旧配置继续使用原有缺省值。命令行复现简中 Map 时可以使用以下配置。
+首次启动和「重置」都使用简中 Full 标准配置。导航与怪物大小为 80%，在「目标管理」中默认勾选隐藏 5 个具名首领，取消勾选即可逐项恢复，定位提示仅报告异常。要保留当前语言和模式并恢复标准设置，请点击「布局 → 套用当前语言和模式的标准包配置」。该操作保留小地图的步行或飞行选择，重置其他自定义项，可撤销。命令行传入空对象 `{}` 可导出简中 Full 标准包。非空旧配置继续使用原有缺省值。命令行复现简中 Map 时可以使用以下配置。
 
 ```json
-{"language":"zhCN","mode":"Map","contentScale":80,"namedBosses":false,"statusDetails":false}
+{"language":"zhCN","mode":"Map","contentScale":80,"hidden":[141,142,143,145,166],"statusDetails":false}
 ```
 
 ## 导出小地图步行导航
@@ -23,7 +23,7 @@
 简中 **MapWalk** 标准包对应以下 JSON。配置中的 `mode` 仍为 `Map`，`MapWalk` 用于标识标准包文件名。详见[步行路径与适用范围](../docs/walking.md)。
 
 ```json
-{"language":"zhCN","mode":"Map","walking":true,"contentScale":80,"namedBosses":false,"statusDetails":false}
+{"language":"zhCN","mode":"Map","walking":true,"contentScale":80,"hidden":[141,142,143,145,166],"statusDetails":false}
 ```
 
 ## 布局与目标

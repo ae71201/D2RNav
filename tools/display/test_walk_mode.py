@@ -10,6 +10,18 @@ from tools.pixel import profiles
 
 
 class WalkingMode(TestCase):
+    def test_unchecking_boss_reaches_each_renderer(self):
+        for mode, walk in (("Map", True), ("Map", False), ("Full", False),
+                           ("Head", False), ("Feet", False)):
+            source, _ = profiles.source("zhCN", mode, walking=walk)
+            profile = nw.editor_defaults(mode=mode) | dict(walking=walk)
+            for target in nw.NAMED_BOSSES:
+                hidden = [i for i in profile["hidden"] if i != target]
+                ui = pixel_editor.specialize(nw, source, nw.effective(profile | dict(hidden=hidden)))
+                words = ui.split("static const uint omitted[6]={")[1].split("};")[0]
+                mask = sum(int(v.rstrip("u")) << (32*j) for j, v in enumerate(words.split(",")))
+                self.assertEqual(mask, sum(1 << i for i in hidden))
+
     def test_chest_filters_are_independent_in_every_layout(self):
         for mode, walk in (("Map", True), ("Map", False), ("Full", False),
                            ("Head", False), ("Feet", False)):

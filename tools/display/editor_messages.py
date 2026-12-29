@@ -1,6 +1,19 @@
 """Editor labels and messages in English and Korean, keyed by the Chinese UI text."""
 
 MESSAGES = {
+    "未选择地图导航位置": ('Navigation has no map position selected', '지도 안내 위치가 선택되지 않음'),
+    "所有导航区域均已关闭": ('All navigation areas are disabled', '모든 안내 지역 꺼짐'),
+    "所有导航目标均已隐藏": ('All navigation targets are hidden', '모든 안내 목표 숨김'),
+    "导航文字、底板和标记均不可见": ('Navigation labels, plates and markers are all invisible', '안내 글자, 배경, 표식이 모두 보이지 않음'),
+    "没有可显示的怪物标记或文字": ('No monster markers or text selected', '표시할 괴물 표식 또는 글자 없음'),
+    "未选择怪物显示位置": ('No monster map position selected', '괴물 표시 위치가 선택되지 않음'),
+    "{name}（未选中任何项）": ('{name} (nothing selected)', '{name} (선택 항목 없음)'),
+    "导出时不生效：{items}": ('Inactive on export: {items}', '내보낼 때 적용되지 않음: {items}'),
+    "分类关闭": ('Group off', '분류 꺼짐'),
+    "目标管理中已单独隐藏 {count} 个具名首领，取消勾选即可恢复。": ('Uncheck the {count} hidden named bosses in Targets to show them.', '목표 관리에서 숨긴 고유 우두머리 {count}개의 체크를 해제하면 표시됩니다.'),
+    "未开启单独调整，实际使用 {value}%。": ('Linked size in use: {value}%.', '개별 조정 꺼짐. 실제 적용 크기 {value}%.'),
+    "独立颜色仅在对应选项开启后生效。": ('Custom colors apply only when their options are enabled.', '각 옵션을 켜야 개별 색상이 적용됩니다.'),
+    "以下颜色仅用于开启全局或对应独立着色的标记。": ('Colors below apply only with global or individual marker overrides enabled.', '전체 또는 개별 색상 설정을 켠 표식에만 아래 색상이 적용됩니다.'),
     "关于": ("About", "정보"),
     "导航与怪物标记编辑器": ("Navigation and monster marker editor", "길 안내 및 괴물 표식 편집기"),
     "查看新版": ("Latest release", "최신 버전"),

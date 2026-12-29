@@ -48,6 +48,40 @@ class SettingsInteraction(unittest.TestCase):
         self.canvas.event_generate(f"<ButtonRelease-{button}>", x=x, y=y)
         self.root.update_idletasks()
 
+    def test_visible_export_conditions(self):
+        e = self.editor
+        e.set("mode", "Map", True)
+        e.set("walking", True, True)
+        e.standard()
+        self.assertTrue(e.s["walking"])
+        self.assertEqual(desktop.export_status(e.s)[1], "")
+        for changes, key in [
+            (dict(navCenter=False, navLeft=False, navRight=False), "navigation"),
+            (dict(hiddenAreas=list(range(1, 137))), "navigation"),
+            (dict(hidden=list(range(1, 173))), "navigation"),
+            (dict(walking=False, arrows=False, labels=False), "navigation"),
+            (dict(mobCenter=False, mobLeft=False, mobRight=False), "monsters"),
+            (dict(affixMask=0), "affixes"), (dict(immuneMask=0), "immunities"),
+            (dict(auraMask=0), "auras"), (dict(dots=False), "cowCache"),
+            (dict(bossNames=False, dangerNames=False), "names"),
+        ]:
+            profile = e.s | changes
+            state, message = desktop.export_status(profile)
+            self.assertFalse(state[key])
+            self.assertTrue(message)
+            self.assertEqual(state, desktop.nw.effective(profile))
+        e.set("namedBosses", False, True)
+        e.set("hidden", [], True)
+        draft = desktop.targets.TargetDraft(e.target_style())
+        self.assertEqual(sorted(draft.filter("", 2)), list(desktop.nw.NAMED_BOSSES))
+        self.assertEqual(draft.style["hidden"], [])
+        e.set("immuneMask", 0, True)
+        e.preview()
+        self.assertTrue(e.export_note.winfo_manager())
+        e.standard()
+        e.preview()
+        self.assertFalse(e.export_note.winfo_manager())
+
     def test_scroll_controls(self):
         e, c = self.editor, self.canvas
         e.tab("怪物")

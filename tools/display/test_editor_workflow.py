@@ -270,7 +270,7 @@ class Workflow(unittest.TestCase):
             win.attributes("-alpha", 0)
             self.root.update()
             self.assertIn(ui.tr("关于"), win.title())
-            self.assertTrue(win.names)
+            self.assertTrue({"zane", "mdk", "L*n", "*冰", "*💭", "*通", "*念"} <= set(win.names))
             self.assertEqual(len(set(win.names)), len(win.names))
             contacts = [w["text"] for w in win.email_button.master.winfo_children()
                         if isinstance(w, tk.Label)]

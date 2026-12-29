@@ -4,7 +4,7 @@
   "checks": [
     {
       "case": "default-enUS-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "walking": false,
@@ -13,7 +13,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -83,7 +83,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -167,7 +173,7 @@
     },
     {
       "case": "default-enUS-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "walking": false,
@@ -176,7 +182,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -246,7 +252,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -330,7 +342,7 @@
     },
     {
       "case": "default-enUS-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "walking": false,
@@ -339,7 +351,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -409,7 +421,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -493,7 +511,7 @@
     },
     {
       "case": "default-enUS-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": false,
@@ -502,7 +520,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -572,7 +590,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -656,7 +680,7 @@
     },
     {
       "case": "default-enUS-MapWalk",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": true,
@@ -665,7 +689,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -735,7 +759,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -819,7 +849,7 @@
     },
     {
       "case": "default-koKR-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "walking": false,
@@ -828,7 +858,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -898,7 +928,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -982,7 +1018,7 @@
     },
     {
       "case": "default-koKR-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "walking": false,
@@ -991,7 +1027,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1061,7 +1097,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1145,7 +1187,7 @@
     },
     {
       "case": "default-koKR-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "walking": false,
@@ -1154,7 +1196,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1224,7 +1266,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1308,7 +1356,7 @@
     },
     {
       "case": "default-koKR-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": false,
@@ -1317,7 +1365,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1387,7 +1435,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1471,7 +1525,7 @@
     },
     {
       "case": "default-koKR-MapWalk",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": true,
@@ -1480,7 +1534,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1550,7 +1604,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1634,7 +1694,7 @@
     },
     {
       "case": "default-zhCN-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "walking": false,
@@ -1643,7 +1703,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1713,7 +1773,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1797,7 +1863,7 @@
     },
     {
       "case": "default-zhCN-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "walking": false,
@@ -1806,7 +1872,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -1876,7 +1942,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -1960,7 +2032,7 @@
     },
     {
       "case": "default-zhCN-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "walking": false,
@@ -1969,7 +2041,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -2039,7 +2111,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -2123,7 +2201,7 @@
     },
     {
       "case": "default-zhCN-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": false,
@@ -2132,7 +2210,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -2202,7 +2280,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -2286,7 +2370,7 @@
     },
     {
       "case": "default-zhCN-MapWalk",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "walking": true,
@@ -2295,7 +2379,7 @@
         "rangeY": 80,
         "bottom": 240,
         "navigation": true,
-        "namedBosses": false,
+        "namedBosses": true,
         "diagnostics": true,
         "statusDetails": false,
         "searchingColor": "#FFA600",
@@ -2365,7 +2449,13 @@
         "dotColor": "#00FFFF",
         "crownColor": "#FFD34D",
         "bossColor": "#FF7340",
-        "hidden": [],
+        "hidden": [
+          141,
+          142,
+          143,
+          145,
+          166
+        ],
         "hiddenAreas": [],
         "arrowTint": false,
         "arrowColor": "#FFCF80",
@@ -2449,7 +2539,7 @@
     },
     {
       "case": "random-enUS-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "language": "enUS",
@@ -2632,7 +2722,7 @@
     },
     {
       "case": "random-enUS-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "language": "enUS",
@@ -2815,7 +2905,7 @@
     },
     {
       "case": "random-enUS-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "language": "enUS",
@@ -2998,7 +3088,7 @@
     },
     {
       "case": "random-enUS-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "language": "enUS",
@@ -3181,7 +3271,7 @@
     },
     {
       "case": "random-koKR-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "language": "koKR",
@@ -3364,7 +3454,7 @@
     },
     {
       "case": "random-koKR-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "language": "koKR",
@@ -3547,7 +3637,7 @@
     },
     {
       "case": "random-koKR-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "language": "koKR",
@@ -3730,7 +3820,7 @@
     },
     {
       "case": "random-koKR-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "language": "koKR",
@@ -3913,7 +4003,7 @@
     },
     {
       "case": "random-zhCN-Feet",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Feet",
         "language": "zhCN",
@@ -4096,7 +4186,7 @@
     },
     {
       "case": "random-zhCN-Full",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Full",
         "language": "zhCN",
@@ -4279,7 +4369,7 @@
     },
     {
       "case": "random-zhCN-Head",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Head",
         "language": "zhCN",
@@ -4462,7 +4552,7 @@
     },
     {
       "case": "random-zhCN-Map",
-      "builder": "6899055eaabd53498bf120cc8a7e25362c004fee7b48fd60937447ff942acf3e",
+      "builder": "9304b4bd2649f2841a86bbb45ece3afdac6074403104923d473bcc55a95fefee",
       "profile": {
         "mode": "Map",
         "language": "zhCN",

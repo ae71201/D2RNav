@@ -15,7 +15,8 @@ class FilePlan(unittest.TestCase):
         for mode in nw.MODES:
             for lang in nw.LANGS:
                 package = nw.package_settings(lang, mode)
-                editor = dict(mode=mode, language=lang, namedBosses=False, contentScale=80)
+                editor = nw.editor_defaults(lang, mode)
+                self.assertEqual(editor, nw.settings(package))
                 self.assertEqual(nw.effective(nw.settings(editor))["hidden"], package["hidden"])
                 expected = (reference - nw.HUD_FILES) | nw.UNITS if mode == "Map" else reference
                 self.assertEqual(nw.planned_files(editor), expected)

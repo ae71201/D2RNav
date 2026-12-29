@@ -28,10 +28,11 @@ class TargetEditorTests(unittest.TestCase):
                 Editor.standard(editor)
                 actual = editor.replace.call_args.args[0]
                 self.assertEqual(actual, initial | dict(language=lang, mode=mode))
-                self.assertFalse(actual["namedBosses"])
-                self.assertEqual(actual["hidden"], [])
+                self.assertTrue(actual["namedBosses"])
+                self.assertEqual(actual["hidden"], [141, 142, 143, 145, 166])
                 standard = nw.settings(nw.package_settings(lang, mode))
-                self.assertEqual(nw.effective(actual), nw.effective(standard | dict(namedBosses=False)))
+                self.assertEqual(actual, standard)
+                self.assertEqual(nw.effective(actual), actual)
         self.assertEqual(nw.settings({"mode": "Map"})["contentScale"], 100)
 
     def setUp(self):
@@ -69,7 +70,14 @@ class TargetEditorTests(unittest.TestCase):
                     Editor.standard(editor)
                     preset = editor.replace.call_args.args[0]
                     self.assertEqual(effective(preset)["hidden"], [141, 142, 143, 145, 166])
-                    self.assertEqual(effective(preset | {"namedBosses": True})["hidden"], [])
+                    editor.s = preset
+                    draft = ui.TargetDraft(Editor.target_style(editor))
+                    self.assertEqual(sorted(draft.filter("", 2)), preset["hidden"])
+                    draft.hide([141], False)
+                    Editor.accept_targets(editor, draft.style)
+                    self.assertEqual(effective(editor.replace.call_args.args[0])["hidden"], [142, 143, 145, 166])
+                    draft.reset(141)
+                    self.assertEqual(draft.style["hidden"], preset["hidden"])
 
     def test_reset_presets_and_language_cycle(self):
         from navwatch import DEFAULT, MODES
