@@ -57,6 +57,91 @@ Pixel1024 uses the original automap icons. The standard preset shows a red dot o
 
 Red borders mark Dolls, Souls and Moon Lords. The editor lets you rename or hide individual labels, change colors, or export navigation alone. The Cow King name is hidden by default. A confirmed King has a red boss marker with gold horns. Empty modifier and immunity columns disappear together, leaving the crown and any named aura visible. Ordinary followers use regular dots. In the Secret Cow Level, hollow rings mark where ordinary cows were last seen as you walked or teleported away. Positions persist off screen, refresh on return, and clear on loading or leaving the area. A ring cannot confirm whether a cow is still alive or at that location.
 
+<details>
+<summary><strong>怪物标签说明 · Monster Label Guide · 괴물 표식 안내</strong></summary>
+
+**Monster type (aura) ｜ Modifiers ｜ Immunities**
+
+- 简中 `恶(审)|诅电|火冰`
+- English `D(Cv)|CuLt|FiCo`
+- 한국어 `악(선)|저번|화냉`
+
+All three examples describe a demon with Conviction, Cursed and Lightning Enchanted, immune to fire and cold. Read the last two fields from left to right. In `Lt|Fi`, the monster is lightning enchanted and immune to fire. In `Fi|Lt`, the roles are reversed.
+
+The type and parenthesized aura appear only when available. Multiple entries in a field run together. A single empty modifier or immunity field shows `无`, `–` or `무`. If both are empty, both fields and their separators disappear. Immunities may change during combat.
+
+### Monster types
+
+The four groups below Demon have their own labels. Other demons use `D`.
+
+| English Name | 简中 | English | 한국어 |
+|---|:---:|:---:|:---:|
+| Demon | 恶 | D | 악 |
+| Dark Spearwoman / Vile Lancer / Dark Lancer / Black Lancer / Flesh Lancer | 枪 | Sp | 창 |
+| Balrog / Pit Lord / Venom Lord | 翅 | W | 날 |
+| Blunderbore / Gorebelly / Mauler / Urdar | 兽 | B | 야 |
+| Flesh Spawner / Stygian Hag / Grotesque | 母 | M | 모 |
+
+### Auras
+
+| English Name | 简中 | English | 한국어 |
+|---|:---:|:---:|:---:|
+| Fanaticism | 狂 | Fa | 광 |
+| Conviction | 审 | Cv | 선 |
+| Concentration | 专 | Cn | 집 |
+
+### Monster modifiers
+
+| English Name | 简中 | English | 한국어 |
+|---|:---:|:---:|:---:|
+| Cursed | 诅 | Cu | 저 |
+| Multiple Shots | 多 | MS | 다 |
+| Stone Skin | 石 | St | 돌 |
+| Lightning Enchanted | 电 | Lt | 번 |
+| Fire Enchanted | 火 | Fi | 화 |
+| Cold Enchanted | 冰 | Co | 냉 |
+
+### Immunities
+
+| English Name | 简中 | English | 한국어 |
+|---|:---:|:---:|:---:|
+| Immune to Physical | 物 | Ph | 물 |
+| Immune to Magic | 魔 | Mg | 마 |
+| Immune to Lightning | 电 | Lt | 번 |
+| Immune to Fire | 火 | Fi | 화 |
+| Immune to Cold | 冰 | Co | 냉 |
+| Immune to Poison | 毒 | Po | 독 |
+
+### Special monster names
+
+The first three labels have red borders. The Cow King label is hidden by default. “Clone” distinguishes Baal’s double from Baal.
+
+| English Name | 简中 | English | 한국어 |
+|---|:---:|:---:|:---:|
+| Undead Stygian Doll | 冥 | Doll | 뼈우상 |
+| Burning Soul | 鬼 | Soul | 영혼 |
+| Moon Lord | 月 | Moon | 달군주 |
+| Andariel | 安 | Andariel | 안다리엘 |
+| Duriel | 督 | Duriel | 두리엘 |
+| Mephisto | 墨 | Mephisto | 메피스토 |
+| Diablo | 波 | Diablo | 디아블로 |
+| Baal | 巴 | Baal | 바알 |
+| Izual | 衣 | Izual | 이주알 |
+| Blood Raven | 鸦 | Raven | 핏빛큰까마귀 |
+| Griswold | 格 | Griswold | 그리스월드 |
+| Radament | 罗 | Radament | 라다먼트 |
+| The Summoner | 召 | Summoner | 소환사 |
+| Nihlathak | 尼 | Nihlathak | 니흘라탁 |
+| The Smith | 铁 | Smith | 대장장이 |
+| Hephasto The Armorer | 海 | Hephasto | 헤파스토 |
+| The Cow King | 牛 | CowKing | 젖소왕 |
+| Baal (Clone) | 分 | Clone | 바알분신 |
+| Talic | 塔 | Talic | 탈릭 |
+| Madawc | 马 | Madawc | 마도크 |
+| Korlic | 科 | Korlic | 콜릭 |
+
+</details>
+
 [Package hashes](packages/SHA256SUMS) · [Windows editor](developer/D2RNavBuilder.exe) · [Editor guide in Chinese](developer/README.md) · [Build notes](docs/project.md)
 
 
