@@ -57,8 +57,10 @@ Pixel1024 uses the original automap icons. The standard preset shows a red dot o
 
 Red borders mark Dolls, Souls and Moon Lords. The editor lets you rename or hide individual labels, change colors, or export navigation alone. The Cow King name is hidden by default. A confirmed King has a red boss marker with gold horns. Empty modifier and immunity columns disappear together, leaving the crown and any named aura visible. Ordinary followers use regular dots. In the Secret Cow Level, hollow rings mark where ordinary cows were last seen as you walked or teleported away. Positions persist off screen, refresh on return, and clear on loading or leaving the area. A ring cannot confirm whether a cow is still alive or at that location.
 
+## 怪物标签说明 · Monster Label Guide · 괴물 표식 안내
+
 <details>
-<summary><strong>怪物标签说明 · Monster Label Guide · 괴물 표식 안내</strong></summary>
+<summary>展开示例与对照表 · Show examples and tables · 예시 및 대조표 보기</summary>
 
 **Monster type (aura) ｜ Modifiers ｜ Immunities**
 
