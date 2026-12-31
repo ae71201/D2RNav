@@ -271,7 +271,7 @@ class Editor:
         self.previous_font = "auto"
         self.past = []
         self.future = []
-        self.expanded = set()
+        self.expanded = {"步行引导线"}
         self.preview_area = None
         self.preview_status = None
         self.active = "布局"
@@ -1078,6 +1078,8 @@ class Editor:
                 return
             if mode == "Map":
                 self.scroll.travel_mode()
+                if self.s["walking"]:
+                    self.options("步行引导线")
             self.scroll.group("目标显示")
             for key, title in [
                 ("labels", "目标文字"),

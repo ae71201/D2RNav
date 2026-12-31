@@ -103,7 +103,7 @@ class DisplayMatrix(unittest.TestCase):
                        dict(font="../msyh.ttc"), dict(labels=caption_set(typeface.MAX_GLYPHS+1)),
                        dict(colors={"0": "#000000"}), dict(colors={"1": "not a color"}),
                        dict(labels={"167": "A"*(typeface.MAX_CHARS+1)}), dict(labels={"167": " "}),
-                       dict(labels={"146": "X"}), dict(labels={"999": "X"})]
+                       dict(labels={"138": "X"}), dict(labels={"999": "X"})]
             for key, (low, high) in limits.items():
                 invalid.extend({key: val} for val in (low-1, high+1, True, "1", 1.5, float("nan")))
             invalid.extend({key: 1} for key in styles.SWITCHES)

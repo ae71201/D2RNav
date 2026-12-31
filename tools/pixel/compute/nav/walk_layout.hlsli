@@ -97,10 +97,8 @@ void publishWalkPaths(uint lane){
  if(off+count>56u)return;
  int2 hero=unpack(packet[12])-unpack(packet[24]);
  float2 fine=float2(int(fraction<<28)>>28,int(fraction<<24)>>28)/16.;
- uint rank=countbits(mask&((1u<<lane)-1u));
  [branch]if(cells[859]!=0u){
   cells[768u+lane]=projectChannels(lane,off,count,hero,fine);
-  InterlockedOr(packet[123],1u<<rank);
   return;
  }
  float2 a=0.;
@@ -115,7 +113,6 @@ void publishWalkPaths(uint lane){
   if(outside)break;
   a=b;
  }
- InterlockedOr(packet[123],1u<<rank);
 }
 // For crowded rooms only: identical visible prefixes may use the same
 // read-only vertex interval. Labels, endpoints and target IDs stay separate.
@@ -192,5 +189,8 @@ uint walkMarkers(Guide g,float2 limit,uint viewID){
   lookup[viewID*16u+8u+n]=uint4(0,0,0,bits);
   n++;
  }
+ // Both views keep the same paths, even when clipping different prefixes.
+ // Publish the dense record mask once, after dropping all empty paths.
+ if(viewID==1u)packet[123]=(1u<<n)-1u;
  return n;
 }

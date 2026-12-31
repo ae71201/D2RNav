@@ -19,6 +19,52 @@ def packet(seed, area, *points):
 
 
 class MapTargetTests(unittest.TestCase):
+    def test_act1_quest_positions_and_exits(self):
+        packets = []
+        for area, phase, seed, raw, *_ in maps.bin_act1_quests():
+            site, tree, cave, cloister, jail, smith = maps.ACT1_QUESTS[seed]
+            points = {5: [(10, *cave), (146, *tree), (167, *site)],
+                      27: [(167, *cloister)], 28: [(29, *jail), (147, *smith)]}
+            if phase == "return":
+                self.assertEqual(struct.unpack_from("<I", raw, 4)[0], 1)
+            packets.append(packet(seed, area, *points.get(area, [])))
+        counts = maps.check_act1_quests(packets)
+        self.assertEqual((counts["return"], counts["barracks"]), (4, 4))
+        for n in packets:
+            if n[23] in (5, 28):
+                n[29] += 1
+                with self.assertRaises(AssertionError):
+                    maps.check_act1_quests(packets)
+                n[29] -= 1
+
+    def test_glacial_trail_keeps_exits_without_inventing_a_waypoint(self):
+        packets, arrivals = [], {}
+        for area, phase, seed, raw, *_ in maps.bin_glacial_trail():
+            site, _, targets = maps.GLACIAL_TRAILS[seed]
+            self.assertEqual(struct.unpack_from("<I", raw)[0], phase == "start")
+            if area == 115:
+                self.assertEqual([r for _, _, r in struct.iter_unpack("<3f", raw[20:])], [25])
+                points = [(t, *xy) for t, xy in targets.items()]
+                if phase == "arrival":
+                    source = packets[-1][23]
+                    x, y = targets[source]
+                    self.assertEqual(struct.unpack_from("<ff", raw, 8), (2*x+1, 2*y+1))
+                    arrivals[seed] = len(packets)
+            else:
+                points = [(167, *site)] if phase == "waypoint" else []
+            packets.append(packet(seed, area, *points))
+        self.assertEqual(maps.check_glacial_trail(packets)["arrival"], 15)
+        for seed, index in arrivals.items():
+            original = packets[index]
+            targets = maps.GLACIAL_TRAILS[seed][2]
+            exits = [(t, *targets[t]) for t in (113, 116, 117)]
+            wrong_site = exits if 167 in targets else exits + [(167, 10294, 7419)]
+            for wrong in ([], exits[:-1], wrong_site, exits + exits[:1]):
+                packets[index] = packet(seed, 115, *wrong)
+                with self.assertRaises(AssertionError):
+                    maps.check_glacial_trail(packets)
+            packets[index] = original
+
     def test_lower_kurast_keeps_both_camps(self):
         row = next(r for r in maps.layouts() if r["seed"] == 1444183459)
         row = dict(row, gates={})

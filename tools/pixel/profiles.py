@@ -40,6 +40,39 @@ def compact_ink(packed, count, width, height):
     return bytes(a | b << 2 | c << 4 | d << 6 for a, b, c, d in zip(*[iter(ink)] * 4)), w, h
 
 
+def _pack_row_pairs(starts, bitmap, count, width, height):
+    """Store only occupied row pairs, with no extra lookup in glyphColumn."""
+    # The common crop still pads short glyphs to the tallest one. Keep the
+    # pitch, baseline and 2-bit samples intact. Each start holds the first
+    # pair (12 bits), pair count (4), y bearing (5) and x position (11).
+    pixels = bytes((b >> shift) & 3 for b in bitmap for shift in (0, 2, 4, 6))
+    stride = width * height
+    pair = 2 * width
+    ink = bytearray()
+    spans = []
+    for i in range(count):
+        tile = pixels[i*stride:(i+1)*stride].rstrip(b"\0")
+        first = len(ink) // pair
+        size = (len(tile) + pair - 1) // pair
+        if not 1 <= size <= 15 or first >= 4096:
+            return None
+        spans.append(first | (size << 12))
+        ink.extend(tile.ljust(size * pair, b"\0"))
+    table = bytearray()
+    for word, in struct.iter_unpack("<I", starts):
+        if word != 0xffffffff:
+            # Leave the padding sentinel strictly to the right of all text.
+            if word >> 14 >= 2047:
+                return None
+            word = ((word >> 9) << 16) | spans[word & 511]
+        table.extend(struct.pack("<I", word))
+    ink.extend(bytes(-len(ink) % 64))
+    if len(ink) // 4 >= len(bitmap):
+        return None
+    table.extend(a | b << 2 | c << 4 | d << 6 for a, b, c, d in zip(*[iter(ink)] * 4))
+    return bytes(table)
+
+
 def _compact_sprites(bank, glyphs, shader):
     """Repack only oversized Map profiles. Preserve every sampled byte."""
     # circle() only reads the first row of each tint. The seven diamonds
@@ -109,6 +142,13 @@ def assemble(mode, labels, widths, markers, font, table_bytes, glyphs, *, compac
             font = starts + bitmap
         if markers and len(markers) + len(font) > 62000:
             markers, marker_shader = _compact_sprites(markers, glyphs, marker_shader)
+            # The linker also needs room for FXC's immediate constants.
+            # Keep ordinary presets on their original fixed-stride sampler.
+            if compact and font and len(markers) + len(font) > 62000:
+                shorter = _pack_row_pairs(starts, bitmap, count, w, h)
+                if shorter is not None:
+                    font = shorter
+                    defs.append("#define INK_ROW_PAIRS 1")
             # Recover adaptive.edge_sizes from the same adjusted widths.
             # The BIN layout still uses its original precomputed table.
             widths = """

@@ -23,6 +23,64 @@ def editor_program(s):
 
 
 class EditorArtwork(unittest.TestCase):
+    def test_paired_rows_preserve_every_start_and_texel(self):
+        folder = profiles.ASSETS / "zhCN"
+        import json
+        size = json.loads((folder / "layout.json").read_bytes())["tableBytes"]
+        bank = (folder / "labels.bin").read_bytes()
+        starts = bank[:size]
+        count = max(v & 511 for v, in struct.iter_unpack("<I", starts) if v != 0xffffffff) + 1
+        bitmap, w, h = profiles.compact_ink(bank[size:], count, 22, 24)
+        small = profiles._pack_row_pairs(starts, bitmap, count, w, h)
+        self.assertEqual(len(small) % 16, 0)
+        self.assertLess(len(small), size + len(bitmap))
+
+        def unpack(data):
+            return bytes((b >> s) & 3 for b in data for s in (0, 2, 4, 6))
+
+        before, after = unpack(bitmap), unpack(small[size:])
+        for pos in range(0, size, 4):
+            old, = struct.unpack_from("<I", starts, pos)
+            new, = struct.unpack_from("<I", small, pos)
+            if old == 0xffffffff:
+                self.assertEqual(new, old)
+                continue
+            self.assertEqual(old >> 9, new >> 16)
+            start = (old & 511) * w * h
+            offset, length = (new & 4095) * 2*w, ((new >> 12) & 15) * 2*w
+            self.assertEqual(after[offset:offset+length].ljust(w*h, b"\0")[:w*h],
+                             before[start:start+w*h])
+            self.assertFalse(any(after[offset+w*h:offset+length]))
+
+    @unittest.skipUnless(sys.platform == "win32", "Windows D3D11 required")
+    def test_full_names_keep_navigation_pixels(self):
+        from tools.display import render
+
+        self.addCleanup(render.close)
+        names = {str(i): text for i, text in enumerate(monster_labels.ORIGINAL["zhCN"], 1)}
+
+        def sample(s):
+            program, art = editor_program(s)
+            self.assertEqual("#define INK_ROW_PAIRS 1" in program, bool(s["monsterLabels"]))
+            rows = ",".join("uint4(%du,%du,%du,%du)" % row
+                            for row in struct.iter_unpack("<4I", art))
+            sampler = program[program.index("#define ADAPTIVE_TEXT"):program.index("static const float paperAlpha")]
+            code = f"static const uint4 prismRows[{len(art)//16}]={{{rows}}};\n" + sampler + """
+float4 main(float4 p:SV_Position):SV_Target {
+    uint id=uint(p.y/34.)*4u+uint(p.x/400.);
+    float2 q=fmod(p.xy,float2(400.,34.))-float2(200.,17.);
+    return float4(textCoverage(id,q),textCoverage(id,q+.375),textCoverage(id,q-.25),1.);
+}"""
+            return render.render_rgb(nw.d3dcompile.compile_resolve(code), "edge", "boss",
+                                     1600, 1496, background="flat")
+
+        for size, hidden in ((21, [17]), (24, [])):
+            s = nw.editor_defaults(mode="Map") | dict(fontSize=size)
+            original = sample(s)
+            self.assertIsNotNone(original.getbbox())
+            large = sample(s | dict(monsterLabels={"zhCN": names}, hiddenMonsterNames=hidden))
+            self.assertEqual(large.tobytes(), original.tobytes())
+
     def test_geometry_indicator(self):
         for mode in nw.MODES:
             for diagnostics in (False, True):

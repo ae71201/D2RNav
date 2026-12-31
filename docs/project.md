@@ -1,10 +1,17 @@
-# D2RNav 4.5.1 · 构建与验证
+# D2RNav · 构建与验证
 
 [安装](../README.md) · [自定义工具](../developer/README.md) · [中文 Full 基线](../tools/bin_full/README.md) · [历史 Grid 回放](../tools/grid/README.md)
 
 根目录 VERSION 决定包名和编辑器显示的版本号。生成 15 个本地 ZIP 和 Windows 编辑器不会创建标签、上传文件或安装模组。目标为 D2R 3.4.95039 高清模式。普通、噩梦和地狱共用一套推算，低难度的实机取种仍待验证。
 
-4.5.1 为正式版，包含库拉斯特下层超级箱导航与 MapWalk 启动兼容性修复。Windows 文件版本和产品版本显示根目录 VERSION 中的完整版本号，正式版不设置预发布标记。标准包和编辑器导出均使用 `-mod D2RNav -txt`。三种语言各提供五个预设，包括 [MapWalk 步行包](walking.md)。
+仓库中的 [标准包](../packages/manifest.json)和 [EXE](../developer/D2RNavBuilder.exe) 均为 4.5.2 正式版。启动参数为 `-mod D2RNav -txt`，三种语言各提供五个预设，包括 [MapWalk 步行包](walking.md)。
+
+| 标准预设每包文件数 | Full、Head、Feet | Map、MapWalk | 三语 15 包合计 |
+| --- | ---: | ---: | ---: |
+| 4.5.1 | 158 | 155 | 2,352 |
+| 4.5.2 | 160 | 155 | 2,370 |
+
+4.5.2 的三种 HUD 布局各增加两张原版地图图集。两种小地图布局的文件数不变，着色器内容有更新。验证时请使用同批 EXE、ZIP、清单和校验值。
 
 ## 本地复建
 
@@ -14,19 +21,22 @@
 
 ```powershell
 & (uv python find 3.12) -B -m tools.grid.bundle
+python -B tools/test_config.py
+python -B tools/display/test_translations.py
 python -B -m unittest tools.bin_full.test_build tools.bin_full.compute.test_portable tools.bin_full.compute.test_destinations tools.bin_full.ui.test_units tools.pixel.test_release tools.pixel.test_affix_render
 python -B -m unittest tools.grid.test_room_replay tools.grid.test_map_targets tools.grid.test_render_inputs tools.pixel.test_wave8_geometry tools.pixel.test_immunity
 python -B -m unittest tools.display.test_editor_workflow tools.display.test_target_languages tools.display.test_preview_resolution tools.display.test_size_ranges tools.display.test_caption_fonts tools.pixel.test_editor_artwork
 python -B -m unittest tools.display.test_monster_labels tools.display.test_advanced tools.display.test_file_plan tools.display.test_settings_canvas tools.display.test_desktop_targets tools.display.test_adaptive_atlas
 python -B -m unittest tools.display.test_walk_mode tools.pixel.test_walk_fixed tools.pixel.test_walk_portals tools.pixel.test_walk_outdoor
-& (uv python find 3.12) -B -m tools.pixel.release --jobs 3
-& (uv python find 3.12) -B -m tools.pixel.verify
-python -B tools/display/build_exe.py --output artifacts/v4.5.1/developer
-python -B -m tools.grid.check_builder --exe artifacts/v4.5.1/developer/D2RNavBuilder.exe --packages artifacts/v4.5.1/pixel/packages --out artifacts/v4.5.1/developer/validation-4.5.1.json --seed 95039
+$stage = "artifacts/candidate-$(Get-Date -Format yyyyMMdd-HHmmss)"
+& (uv python find 3.12) -B -m tools.pixel.release --out "$stage/pixel" --jobs 3
+& (uv python find 3.12) -B -m tools.pixel.verify --out "$stage/pixel"
+python -B tools/display/build_exe.py --output "$stage/developer"
+python -B -m tools.grid.check_builder --exe "$stage/developer/D2RNavBuilder.exe" --packages "$stage/pixel/packages" --out "$stage/developer/validation.json" --seed 95039
 ```
 
 1. [bundle](../tools/grid/bundle.py) 从固定输入生成 `artifacts/grid/studio/render.zip`。保留整合和纯导航两套 BIN、Grid、全局衰减以及 UI 模板。直接重建时无需提取旧发行包。
-2. [Pixel1024](../tools/pixel/README.md) 独立生成三种语言各五份预设，输出在 `artifacts/v4.5.1/pixel/packages`。`tools.pixel.verify` 核对文件、布局和着色器，另核对每种语言的 MapWalk 与 Map 只有 `cs_light_bin_c.bin`、`ps_ui_p.bin` 两个文件内容不同。编辑器内置模板、资源和计算程序，导出时编译像素着色器。
+2. [Pixel1024](../tools/pixel/README.md) 独立生成三种语言各五份预设，输出在 `$stage/pixel/packages`。`tools.pixel.verify` 核对文件、布局和着色器，另核对每种语言的 MapWalk 与 Map 只有 `cs_light_bin_c.bin`、`ps_ui_p.bin` 两个文件内容不同。编辑器内置模板、资源和计算程序，导出时编译像素着色器。
 3. [check_builder](../tools/grid/check_builder.py) 在隔离目录运行 EXE。标准预设逐项对照独立 ZIP，自定义配置与相同 JSON 的源码导出逐项对照，覆盖三语言自定义怪物名称、颜色、边框和词缀缩放。目录哈希使用排序后的相对路径、零字节和逐文件 SHA-256 原始摘要，忽略 ZIP 压缩参数及时间戳。
 4. 正式发布前，将校验通过的 15 个 ZIP、manifest.json 和 SHA256SUMS 一起替换到 `packages`。将 `D2RNavBuilder.exe`、它的独立 SHA256SUMS 和版本对应的验证 JSON 放入 `developer`。调整 Map 或 MapWalk 内容时，核对 [verify.py](../tools/pixel/verify.py) 的 `REFERENCE`、`WALK_REFERENCE` 和 [test_packages.py](../tools/bin_full/test_packages.py) 的 `COMMITTED_MAP`、`COMMITTED_WALK`，同步核对文件清单、图集校验值及编辑器报告计数。运行 `python -B -m unittest tools.bin_full.test_packages` 复查仓库中的实际文件。此项只需要 Python 标准库。开发时单独更新候选基线，保持已发布包及其校验值不变。
 
@@ -41,7 +51,7 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.5.1/developer/D2RNavBui
 - 编辑器首次启动、重置和空 JSON 导出均使用简中 Full 标准预设。复现标准 ZIP 时，在对应语言和模式中加入 `"contentScale": 80, "statusDetails": false, "hidden": [141, 142, 143, 145, 166]`，保留 `"namedBosses": true`。MapWalk 的编辑器配置另设 `"mode": "Map", "walking": true`。修改默认名单后须同步重建 15 个标准包和编辑器，复查标准预设的导出结果。
 
 - 导航由 BIN 计算。低、中、高 VFX 通常走 Grid 怪物表，极高通常走 BIN。导航段与怪物段独立传输，UI 使用 T44 或 T48 中相应的有效结果。
-- 三个 HUD 模式各有 158 项。键鼠、手柄使用独立 HUD 入口与同一个导航层。Map 和 MapWalk 各有 155 项，省略三个 HUD 布局及两份全屏字体图集，另带原版 `units.sprite` 和 `units.lowend.sprite`，供合并时覆盖同名文件。四种布局的怪物标记随原生地图开关。各模式按[落点距离与难度](destinations.md)选择布局，不覆盖楼梯预设。
+- 三个 HUD 模式各有 160 项。键鼠、手柄使用独立 HUD 入口与同一个导航层。Map 和 MapWalk 各有 155 项，省略三个 HUD 布局及两份全屏字体图集。所有模式均带原版 `units.sprite` 和 `units.lowend.sprite`，供合并时覆盖同名文件。四种布局的怪物标记随原生地图开关。各模式按[落点距离与难度](destinations.md)选择布局，不覆盖楼梯预设。
 - 关闭怪物时不生成怪物表和特效。专用 BIN 和全局衰减只发布导航，Grid 仅处理原生照明并过滤导航信号。所有导出都已移除八份角色定义。
 - 只显示普通点时仍保留精英判定信号，用于排除普通灯半径的精英。仅保留首领标记或特殊名称时，通过 [position_data](../tools/bin_full/resources.py) 复原并核对原生 95039 主表和 base，移除所有模组技能后再应用外观映射和灯光编码。环境单位不获得怪物灯和技能。普通牛独占编码 174，牛王仍是 160。编码 0 继续供其他战斗目标使用。
 - [牛场位置缓存](../tools/pixel/compute/monster/cow.hlsli)复用导航区域 39 和本次进入时间。牛王类中未确认精英品质的随从按普通牛更新位置。怪物和导航都须在各自的有效帧内，其他地图不显示历史坐标。原有词缀补偿只使用实时位置。
@@ -51,7 +61,15 @@ python -B -m tools.grid.check_builder --exe artifacts/v4.5.1/developer/D2RNavBui
 
 ## 离线验证边界
 
-4.5.1 的标准包复核以当前 [manifest.json](../packages/manifest.json) 和 [SHA256SUMS](../packages/SHA256SUMS) 为准。步行版分开检查地图连通性、实际路线、标签显示和导出结果。离线通道检查不覆盖全部动态障碍、驱动或游戏内走位，详见[步行导航](walking.md)。
+### 4.5.2 正式版
+
+[4.5.2 编辑器报告](../developer/validation-4.5.2.json)记录 59 组导出对照。三语 15 个标准预设共 2,370 个文件，EXE 导出的相对路径和内容均与独立 ZIP 一致。另有 44 组配置覆盖空对象 `{}`、旧配置、各模式标准设置、目标筛选、名称、配色及资源裁剪。空配置与简中 Full 一致。标准包见 [manifest.json](../packages/manifest.json) 和 [SHA256SUMS](../packages/SHA256SUMS)。
+
+发布包与回放使用的候选包逐一核对 SHA-256。飞行和步行各回放 360 帧，包含原有地图目标 274 帧、第一幕任务 36 帧和冰河路径 50 帧。以上为离线验证，尚未进入游戏实测。
+
+### 4.5.1 历史验证
+
+4.5.1 的标准包复核以该版本标签中的清单为准。步行版分开检查地图连通性、实际路线、标签显示和导出结果。离线通道检查不覆盖全部动态障碍、驱动或游戏内走位，详见[步行导航](walking.md)。
 
 [4.5.1 编辑器报告](../developer/validation-4.5.1.json)记录了 27 组比对。三种语言的 15 个标准预设共 2,352 个文件，EXE 导出的目录哈希和按发布流程重打的 ZIP 哈希均与独立构建相同。另用 12 组旧版自定义配置比对 EXE 与源码导出的目录，全部一致。空配置仍导出简中 Full。
 

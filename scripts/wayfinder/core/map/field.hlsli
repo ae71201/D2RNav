@@ -1184,13 +1184,12 @@ void finishOutdoor(bool observedSite){
 // Each pass consumes a full 64-cell permutation even when its search succeeds early.
 // 0 = waypoint, 1 = shrines, 2 = roadside test, 3 = unconstrained placement.
 void finishOutdoor(bool observedSite){
- // Dark Wood's roads only advance the waypoint roll. In 4 and 6 the
- // following stones/tower still depend on that same stream.
- bool forest=WF_EITHER(WF_EITHER(area==4,area==6),(WF_BOTH(area==5,!observedSite)));
+ // The stones, Inifuss tree and tower follow the waypoint and shrine rolls.
+ bool forest=area-4u<3u;
  if(forest)roads();
  if(WF_EITHER(forest,area==39)){
   uint def=area==39?50:area==6?163:160;
-  LOOP for(uint passId=forest?0:3;passId<=(area==5?0:3);passId+=stepOnce){
+  LOOP for(uint passId=forest?0:3;passId<=3;passId+=stepOnce){
    if(passId==1)advanceRng();
    if(WF_BOTH(passId==2,area!=4))continue;
 #ifdef WF_PIXEL_MAP
@@ -1220,7 +1219,7 @@ void finishOutdoor(bool observedSite){
      int ax=x,ay=y;
      if(road){ax+=int(aroundX(k));ay+=int(aroundY(k));}
      if(fitsAt(ax,ay,def,0)){
-      placeExit(ax,ay,def);
+      if(area==5)mark(146,int2(ax,ay)*40+22);else placeExit(ax,ay,def);
       found=true;
       break;
      }

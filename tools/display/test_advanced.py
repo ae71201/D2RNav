@@ -143,6 +143,9 @@ class Templates(unittest.TestCase):
         """Vary one field under its enabling switches. Ignore the profile itself."""
         contexts = {
             "mode": {}, "walking": dict(mode="Map"), "monsterScale": dict(separateScale=True),
+            "walkLineStyle": dict(mode="Map", walking=True),
+            "walkLineWidth": dict(mode="Map", walking=True),
+            "walkLineAlpha": dict(mode="Map", walking=True),
             "separateScale": dict(monsterScale=84), "arrowSize": dict(separateArrow=True),
             "separateArrow": dict(arrowSize=75), "separateElite": dict(eliteDots=True,eliteDotSize=116),
             "eliteDotSize": dict(eliteDots=True,separateElite=True),

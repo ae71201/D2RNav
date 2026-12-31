@@ -138,6 +138,41 @@ def check_map_targets(packets):
     return dict(counts)
 
 
+# World positions from d2-map: Dark Wood waypoint, tree (object 30), cave,
+# Outer Cloister waypoint, jail stairs and Smith (NPC 754). All four forges.
+ACT1_QUESTS = {
+    0: ((16099, 5589), (15982, 5392), (15934, 5351), (15154, 4919), (15029, 4538), (15069, 4459)),
+    1: ((15419, 5829), (15382, 5872), (15346, 5704), (15159, 4934), (14774, 5073), (14723, 5027)),
+    2: ((14979, 6029), (15102, 5952), (14906, 5984), (15159, 4934), (14819, 4708), (14779, 4947)),
+    460262953: ((15619, 5709), (15582, 5672), (15496, 5709), (15129, 4954), (15354, 4858), (15420, 5076)),
+}
+
+
+def bin_act1_quests():
+    for seed, (site, _, cave, cloister, jail, _) in ACT1_QUESTS.items():
+        yield 103, "start", seed, struct.pack("<I", 1) + _start(seed)[4:], 1, .016, ()
+        for area, phase, (x, y) in (
+            (5, "waypoint", site), (5, "walk", (site[0]+22, site[1])), (5, "door", cave),
+            (10, "passage", (7650, 8150)), (5, "return", cave), (27, "waypoint", cloister),
+            (27, "walk", (15120, 4919)), (28, "barracks", jail),
+        ):
+            lights = [(2*x+3, 2*y-2, 25)]
+            if phase == "waypoint":
+                lights.append((2*x, 2*y, 305.625))
+            yield area, phase, seed, frame(2*x+1, 2*y+1, lights), 1, .016, ()
+
+
+def check_act1_quests(packets):
+    counts = Counter()
+    for (area, phase, seed, *_), n in zip(bin_act1_quests(), packets, strict=True):
+        site, tree, cave, cloister, jail, smith = ACT1_QUESTS[seed]
+        row = dict(seed=seed, gates={}, waypoints={"5": site, "27": cloister},
+                   targets={"5-146": tree, "5-10": cave, "28-147": smith, "28-29": jail})
+        _check(row, area, phase, n)
+        counts[phase] += 1
+    return dict(counts)
+
+
 # Reported Hell seed. Stairs and waypoint come from d2-map, not the shader.
 HALLS = dict(seed=0x73A47C5B, targets={
     "121-122": (10057, 13210),
@@ -163,6 +198,58 @@ def _harrogath(seed):
                     primary=room_replay.room_tiles(7, seed, "P", data["7P"][1][0]),
                     guard=room_replay.room_tiles(7, seed, "G", data["7G"][1][0])))
     return 109, "start", seed, struct.pack("<I", 1) + raw[4:], 1, .016, ()
+
+
+# d2-map world coordinates. The three exits exist even when the last
+# waypoint room cannot be placed. The final seed has a real waypoint.
+# Each row holds the Act V waypoint in 113, doors into 115 (from 113,
+# 116, 117), and the complete expected set of targets inside 115.
+GLACIAL_TRAILS = {
+    417601353: ((10024, 5139), ((10435, 5305), (10025, 8841), (10152, 10222)),
+                {113: (10375, 7406), 116: (10021, 7343), 117: (10200, 7535)}),
+    706445396: ((10214, 5099), ((10059, 5105), (10130, 8821), (10737, 9632)),
+                {113: (10455, 7406), 116: (10181, 7343), 117: (10200, 7535)}),
+    3788196644: ((10024, 5139), ((10435, 5065), (10005, 8955), (10737, 9632)),
+                 {113: (10455, 7406), 116: (10021, 7503), 117: (10360, 7535)}),
+    3895159962: ((10104, 5534), ((10219, 5000), (10025, 8841), (10152, 10222)),
+                 {113: (10090, 7355), 116: (10211, 7678), 117: (10195, 7465)}),
+    173535982: ((10339, 5094), ((10280, 5295), (10045, 8965), (10737, 9632)),
+                {113: (10295, 7486), 116: (10101, 7423), 117: (10120, 7775), 167: (10294, 7419)}),
+}
+
+
+def bin_glacial_trail():
+    """Enter via 113, then return via 116 and 117 without a beacon in 115."""
+    for seed, (site, doors, targets) in GLACIAL_TRAILS.items():
+        yield _harrogath(seed)
+
+        def visit(area, phase, point):
+            x, y = point
+            lights = [(2*x+3, 2*y-2, 25)]
+            if phase == "waypoint":
+                lights.append((2*x, 2*y, 309.625))
+            return area, phase, seed, frame(2*x+1, 2*y+1, lights), 1, .016, ()
+
+        yield visit(113, "waypoint", site)
+        for area, door in zip((113, 116, 117), doors, strict=True):
+            if area != 113:
+                yield visit(115, "leave", targets[area])
+            yield visit(area, "door", door)
+            yield visit(115, "arrival", targets[area])
+
+
+def check_glacial_trail(packets):
+    counts = Counter()
+    for (area, phase, seed, *_), n in zip(bin_glacial_trail(), packets, strict=True):
+        site, _, targets = GLACIAL_TRAILS[seed]
+        row = dict(seed=seed, gates={}, waypoints={"113": site},
+                   targets={f"115-{t}": xy for t, xy in targets.items()})
+        _check(row, area, phase, n)
+        if area == 115:
+            # No spurious waypoint, duplicate exit or stale slot.
+            assert ((n[9] >> 8) & 255).bit_count() == len(targets), (seed, phase, n[9])
+        counts[phase] += 1
+    return dict(counts)
 
 
 def bin_harrogath_portals():

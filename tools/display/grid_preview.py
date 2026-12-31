@@ -267,6 +267,25 @@ def _walking_path(cx, cy, x, y, near):
     return [(cx + vx*gap, cy + vy*gap), *points]
 
 
+def _walking_dashes(path, unit):
+    """Carry the dash phase across corners, including very short segments."""
+    dash = advanced.WALK_DASH * unit
+    period = dash + advanced.WALK_GAP * unit
+    start = 0.
+    for (x, y), (bx, by) in zip(path, path[1:]):
+        dx, dy = bx-x, by-y
+        length = hypot(dx, dy)
+        if not length:
+            continue
+        while start < length:
+            a, b = max(0., start)/length, min(start+dash, length)/length
+            yield [(x+a*dx, y+a*dy), (x+b*dx, y+b*dy)]
+            if start+dash > length:
+                break
+            start += period
+        start -= length
+
+
 def render_scene(s, width, height, showmap=True, home="center", guides=True, focus=None, area=None,
                  status=None, *, resolution=None, monster_focus=None):
     """Draw the selected game resolution and return its effective settings.
@@ -575,8 +594,19 @@ def render_scene(s, width, height, showmap=True, home="center", guides=True, foc
             yy = cy + dy / ratio
             u = unit * content / (.9375 if mode == "Map" else 1)
             if s["walking"]:
-                d.line(_walking_path(cx, cy, xx, yy, pin), fill=tint(col, nav_alpha),
-                       width=max(1, round(2*u)), joint="curve")
+                path = _walking_path(cx, cy, xx, yy, pin)
+                strokes = _walking_dashes(path, unit) if s["walkLineStyle"] == "dashed" else (path,)
+                alpha = nav_alpha*s["walkLineAlpha"]/100
+                # Preserve the original preview at 100%. Give fractional widths
+                # partial pixel coverage even on a one-pixel corner-map route.
+                whole, part = divmod(max(1, round(2*u))*s["walkLineWidth"], 100)
+                color = tint(col, alpha)
+                fringe = tint(col, alpha*part/100) if part else None
+                for stroke in strokes:
+                    if fringe:
+                        d.line(stroke, fill=fringe, width=whole+1, joint="curve")
+                    if whole:
+                        d.line(stroke, fill=color, width=whole, joint="curve")
             if s["labels"]:
                 # The placement pass reserves the unscaled caption. Keep the
                 # near-edge gap even when the user reduces the text size.

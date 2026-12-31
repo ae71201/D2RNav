@@ -98,8 +98,10 @@ class TargetEditorTests(unittest.TestCase):
         d = self.draft
         self.assertEqual(d.filter("", 0)[:len(ui.SAMPLES)], list(ui.SAMPLES))
         self.assertEqual(d.filter("", 1), list(ui.SAMPLES))
-        self.assertEqual(len(d.filter("", 0)), 167)
+        self.assertEqual(len(d.filter("", 0)), 169)
         self.assertEqual(d.filter("莉莉丝", 0), [170])
+        self.assertEqual(d.filter("Tree of Inifuss", 0), [146])
+        self.assertEqual(d.filter("The Smith", 0), [147])
         self.assertEqual(d.filter("Super Chest", 0), [148, 149])
         self.assertEqual(d.filter("Uber Duriel", 0), [171])
         self.assertEqual(d.filter("우버 이주알", 0), [172])

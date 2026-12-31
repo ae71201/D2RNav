@@ -40,12 +40,11 @@ def check_files(folder, settings, reference):
     assert files == planned, files ^ planned
     players = [p for p in files if p.lower().startswith("data/hd/character/player/")]
     assert not players, players
-    # The reference comes from Full, which does not include Map's stock icons.
-    icons = stock_units() if s["mode"] == "Map" else {}
+    icons = stock_units()
     assert files & renderer.UNITS == icons.keys() and renderer.VS in files
     for key, raw in icons.items():
         assert (folder / key).read_bytes() == raw, key
-    available = reference.keys() | icons.keys()
+    available = reference.keys()
     assert files <= available, files - available
     assert (folder / renderer.BUILD_FILE).read_bytes() == renderer.BUILD_BYTES
     assert (folder / "modinfo.json").read_bytes() == renderer.MODINFO_BYTES

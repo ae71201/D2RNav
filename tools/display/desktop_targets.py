@@ -37,12 +37,6 @@ def _language(key):
     return tr(LANGUAGES[key]) if key in ("compact", "sgCN") else LANGUAGES[key]
 
 
-def _valid(text):
-    return (0 < len(text) <= typeface.MAX_CHARS and text == text.strip()
-            and text.isprintable() and "ÿc" not in text
-            and not any(unicodedata.category(c).startswith("M") for c in text))
-
-
 @dataclass
 class Reference:
     values: list = field(default_factory=list)
@@ -59,7 +53,7 @@ class Reference:
             return "译名冲突"
         if not self.text:
             return "缺少译文"
-        if not _valid(self.text):
+        if not typeface.valid_name(self.text):
             return "超过长度限制" if len(self.text) > typeface.MAX_CHARS else "需改写"
         return "共用键" if self.shared else ""
 
@@ -123,7 +117,7 @@ class TargetDraft:
 
     def problem(self):
         for i in IDS:
-            if not _valid(self.name(i)):
+            if not typeface.valid_name(self.name(i)):
                 return tr("编号 {id} 的名称无效，请填写 1–{limit} 个独立字符", id=i, limit=typeface.MAX_CHARS)
         if self.glyph_count() > typeface.MAX_GLYPHS:
             return tr("已超出字库容量，请减少不同字符")

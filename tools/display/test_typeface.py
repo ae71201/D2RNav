@@ -18,7 +18,7 @@ from scripts.wayfinder.particle.typeface import atlas as shipped_atlas
 # The original four-cell renderer has a 231-glyph limit. Keep exercising
 # its exact rows independently of the current default adaptive atlas.
 LEGACY_NAMES = styles.NAMES.copy()
-LEGACY_NAMES[148:150] = ["", ""]
+LEGACY_NAMES[146:150] = [""] * 4
 
 
 class TypefaceTests(unittest.TestCase):

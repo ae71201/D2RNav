@@ -27,13 +27,13 @@ WALK = "MapWalk"
 COMMITTED_MAP = {
     "vs_ui_v.bin": "52c46f29d600246738d86ed073f056fbca1750657a83ad27a69361655c331612",
     "ps_global_attenuation_p.bin": "2ac864b8d197d83955dced772bd32528385d55fedc9c53561da21ce034e24a67",
-    "cs_light_bin_c.bin": "7297126df8d497f8751cdf3ab94bd2a7c15d41a6b6f5a5edbdb1db0587570fcf",
+    "cs_light_bin_c.bin": "533ca9e3708ad1bb4f4e324fe7b799f3dcd72a5ad64f04a12990dadbd7c889e2",
     "cs_light_grid_c.bin": "b03457d85a488131d8e87fd297aa6abd4a2916321577ac4fcf8a8f35f0fa4457",
-    "ps_ui_p.bin": "4aba9a9e4e910af13d62c757621afcb9191394f5208bc7f5add38efa833072e6",
+    "ps_ui_p.bin": "205a5481270f17c15846b3c91537502b8c5dc1a255f55281131306c62db746ba",
 }
 COMMITTED_WALK = {
-    BIN: "7c844da3f4049dfdc937e125ef6b2ee21df0a6960c1aa717e34ed692af604079",
-    UI: "2f4bb34bd1540a9947399cc67622a6384cee710f63c64d5a74bd7080b896ebff",
+    BIN: "3895a096f28c46fc6e3784e840cd17b2467c7b026754daa8af49fcf08fbbdc7a",
+    UI: "f766b010ab8348db1c055c33becffe57d04342569ed23be392196c7c6abaa90d",
 }
 COMMITTED_ICONS = {
     "data/hd/global/ui/automap/units.sprite": "ffd3c7fca44c8324ff7f6988fb015954a60cd1ad2b1bd81f69d2a3aed64866ad",
@@ -46,7 +46,7 @@ class PackageTests(unittest.TestCase):
     def setUpClass(cls):
         cls.manifest = json.loads((PACKS / "manifest.json").read_bytes())
         cls.entries = cls.manifest["packages"]
-        cls.reference = {k:v for k,v in resources.read_json("manifest.json").items() if "/automap/" not in k}
+        cls.reference = resources.read_json("manifest.json") | COMMITTED_ICONS
         cls.reference.update({resources.SHADERS+name:digest for name,digest in COMMITTED_MAP.items()})
 
     def test_matrix(self):
@@ -74,9 +74,8 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(sha256(path.read_bytes()).hexdigest(), item["sha256"])
         expected = {k for k in reference if mode != "Map" or
                     not (k.startswith("data/global/ui/layouts/") or "navwatch_full" in k)}
-        if mode == "Map":
-            expected.update(COMMITTED_ICONS)
-        self.assertEqual(len(expected), 155 if mode == "Map" else 158)
+        self.assertTrue(COMMITTED_ICONS.keys() <= expected)
+        self.assertEqual(len(expected), 155 if mode == "Map" else 160)
         self.assertFalse(any(k.lower().startswith("data/hd/character/player/") for k in expected))
         tree = sha256()
         with zipfile.ZipFile(path) as archive:
@@ -89,8 +88,6 @@ class PackageTests(unittest.TestCase):
                     self.assertEqual(json.loads(raw), {"name": "D2RNav", "savepath": "../"})
                 elif k == BUILD_FILE:
                     self.assertEqual(raw, BUILD_BYTES)
-                elif k in COMMITTED_ICONS:
-                    self.assertEqual(digest.hexdigest(), COMMITTED_ICONS[k], k)
                 elif k == UI:
                     self.check_ui(raw, lang, mode, walking=walking)
                     if lang == "zhCN" and mode == "Map":
@@ -195,7 +192,7 @@ class PackageTests(unittest.TestCase):
                 self.assertIs(profile.get("walking", False), preset == WALK)
                 self.assertEqual(row["builder"], digest)
                 self.assertTrue(profile["navigation"] and profile["questTargets"])
-                files = 155 if mode == "Map" else 158
+                files = 155 if mode == "Map" else 160
                 if kind == "default":
                     self.assertTrue(profile["monsters"])
                     self.assertFalse(profile["statusDetails"])
@@ -219,7 +216,7 @@ class PackageTests(unittest.TestCase):
                     self.assertTrue(all(len(group) == 1 for group in edits))
                     self.assertEqual(set().union(*edits), portals)
                     if not profile["monsters"]:
-                        files = 133 if mode == "Map" else 136
+                        files = 133 if mode == "Map" else 138
                 self.assertEqual(row["files"], files)
 
     def test_editor_report(self):
@@ -252,21 +249,22 @@ class PackageTests(unittest.TestCase):
         self.assertEqual(checks["Full"]["exe"], checks[f"D2RNav-{VERSION}-zhCN-Full.zip"]["exe"])
         self.assertEqual(checks["all-hidden"]["exe"], checks["no-monsters-Full"]["exe"])
         for key in ("only-positions", "positions-lightning"):
-            self.assertEqual(checks[key]["files"], 155, key)
-        self.assertEqual(checks["positions-head"]["files"], 158)
-        self.assertEqual(checks["only-names"]["files"], 142)
+            self.assertEqual(checks[key]["files"], 157, key)
+        self.assertEqual(checks["positions-head"]["files"], 160)
+        self.assertEqual(checks["only-names"]["files"], 144)
         self.assertEqual(checks["only-bosses-map"]["files"], 139)
         self.assertEqual(checks["positions-map"]["files"], 155)
         self.assertEqual(checks["only-elite"]["files"], 152)
         self.assertEqual(checks["no-monsters-Map"]["files"], 133)
         for item in self.entries:
             row = checks[item["file"]]
+            self.assertTrue(row["profile"].get("namedBosses", True))
             self.assertEqual(row["profile"]["hidden"], list(NAMED_BOSSES))
             self.assertEqual(row["profile"]["contentScale"], 80)
             self.assertEqual(row["profile"].get("mapScale", 100), 100)
             self.assertEqual(row["exe"], item["tree"])
             self.assertIs(row["profile"].get("walking", False), item["mode"] == WALK)
-            self.assertEqual(row["files"], 155 if item["mode"] in ("Map", WALK) else 158)
+            self.assertEqual(row["files"], 155 if item["mode"] in ("Map", WALK) else 160)
         for key, row in checks.items():
             self.assertEqual(row["playerFiles"], 0, key)
             self.assertEqual(row["exe"], row["local"], key)

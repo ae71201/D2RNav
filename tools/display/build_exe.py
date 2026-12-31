@@ -106,6 +106,7 @@ def resources(folder):
     )
     for key in (
         "VERSION",
+        "config/targets.json",
         "config/locales/zhCN.json",
         "config/locales/sgCN.json",
         "tools/display/translation_keys.json",

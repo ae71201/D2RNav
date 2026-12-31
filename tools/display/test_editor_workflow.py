@@ -334,6 +334,42 @@ class Workflow(unittest.TestCase):
             e.change_lang(None)
         self.assertEqual(e.s["language"], locale)
 
+    def test_invalid_names_do_not_replace_project_or_history(self):
+        e = self.editor
+        e.set("renames", {"81": "原名"})
+        e.set("rangeX", 56)
+        e.history(False)
+        before = deepcopy((e.s, e.past, e.future, e.previous_font))
+        over_budget = {str(i): "".join(chr(0x5200+i*40+j) for j in range(40))
+                       for i in range(1, 10)}
+        with TemporaryDirectory() as tmp:
+            path = Path(tmp) / "invalid.json"
+            with patch.object(desktop.filedialog, "askopenfilename", return_value=str(path)):
+                for edits in ({"81": "x"*41}, {"138": "空位"}, {"1": " A"}, {"2": "a\u0301"},
+                              {"20": "ÿc1"}, {"1": ""}, {"1": 42}, over_budget):
+                    for change in (dict(renames=edits), dict(labelsByLocale={"enUS": edits}),
+                                   dict(labelsByLocale={"sgCN": edits})):
+                        with self.subTest(change=change):
+                            path.write_text(json.dumps(change), encoding="utf8")
+                            with self.assertRaises(ValueError):
+                                e.load()
+                            self.assertEqual((e.s, e.past, e.future, e.previous_font), before)
+                # An active override must not conceal a malformed stored name.
+                for value in (None, "x"*41):
+                    bad = dict(renames={"81": "Town"}, labelsByLocale={"sgCN": {"81": value}})
+                    path.write_text(json.dumps(bad), encoding="utf8")
+                    with self.assertRaises(ValueError):
+                        e.load()
+                    self.assertEqual((e.s, e.past, e.future, e.previous_font), before)
+                good = dict(renames={"81": "x"*40}, labelsByLocale={"enUS": {"81": "Town"}})
+                path.write_text(json.dumps(good), encoding="utf8")
+                e.load()
+                self.assertEqual(e.s["renames"], good["renames"])
+                self.switch_game_language("enUS")
+                self.assertEqual(e.s["renames"], {"81": "Town"})
+                self.switch_game_language("zhCN")
+                self.assertEqual(e.s["renames"], good["renames"])
+
     def test_game_font_round_trip(self):
         e = self.editor
         for original in ("auto", "yahei-bold"):

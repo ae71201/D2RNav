@@ -200,12 +200,42 @@ class SettingsInteraction(unittest.TestCase):
         e.history(True)
         self.assertFalse(e.s["walking"])
 
+    def test_walking_line_controls_are_independent(self):
+        e, c = self.editor, self.canvas
+        e.set("mode", "Map", True)
+        e.tab("导航")
+        self.assertNotIn("步行引导线", c.sections)
+        self.click("walk")
+        style = c.combos["walkLineStyle"]
+        self.assertEqual(style.current(), 0)
+        self.assertIn("walkLineWidth", c.controls)
+        self.assertIn("walkLineAlpha", c.controls)
+        style.current(1)
+        style.event_generate("<<ComboboxSelected>>")
+        e.set("walkLineWidth", 175)
+        e.set("walkLineAlpha", 40)
+        e.set("labelAlpha", 73)
+        self.click("fly")
+        self.assertNotIn("walkLineWidth", c.controls)
+        self.assertNotIn("walkLineAlpha", c.controls)
+        self.click("walk")
+        self.assertEqual(e.s["walkLineWidth"], 175)
+        self.assertEqual((e.s["walkLineStyle"], e.s["walkLineAlpha"]), ("dashed", 40))
+        self.click("restore.步行引导线")
+        self.assertEqual(e.s["walkLineWidth"], 100)
+        self.assertEqual((e.s["walkLineStyle"], e.s["walkLineAlpha"]), ("solid", 100))
+        self.assertEqual(e.s["labelAlpha"], 73)
+        e.history(False)
+        self.assertEqual(e.s["walkLineWidth"], 175)
+        self.assertEqual((style.current(), e.s["walkLineAlpha"]), (1, 40))
+
     def test_all_pages_and_dropdowns(self):
         e, c = self.editor, self.canvas
         e.expanded = set(desktop.advanced.GROUPS)
         seen = set()
-        for mode in desktop.nw.MODES:
-            e.s.update(mode=mode, eliteDots=True)
+        for mode in ("MapWalk", *desktop.nw.MODES):
+            walking = mode == "MapWalk"
+            e.s.update(mode="Map" if walking else mode, walking=walking, eliteDots=True)
             for title in ("布局", "导航", "怪物"):
                 e.tab(title)
                 self.root.update_idletasks()

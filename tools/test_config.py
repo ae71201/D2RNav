@@ -81,7 +81,10 @@ class NavigationTests(unittest.TestCase):
     def test_locale_is_partial(self):
         base = cfg.labels()
         self.assertEqual((base[1], base[6], base[94], base[167]), ("萝格营地", "黑色荒地", "残破神殿", "传送点"))
-        self.assertEqual(sum(bool(t) for t in base), 165)
+        self.assertEqual(sum(bool(t) for t in base), 169)
+        self.assertEqual(base[146:150], ["艾尼弗斯之树", "铁匠", "超级箱×2", "超级箱×1"])
+        edited = cfg.labels(self.override({146: "树", 147: "铁匠位置"}))
+        self.assertEqual(edited[146:150], ["树", "铁匠位置", *base[148:150]])
         self.assertEqual((base[163], base[169]), ("衣卒尔", "蓝·依森之书"))
         self.assertEqual(base[170:173], ["莉莉丝", "超级督瑞尔", "超级衣卒尔"])
         self.assertGreater(len(set("".join(base))), 256)
@@ -91,7 +94,7 @@ class NavigationTests(unittest.TestCase):
         self.assertEqual([i for i, pair in enumerate(zip(base, translated)) if pair[0] != pair[1]], [167])
 
     def test_invalid_inputs(self):
-        for obj in ({0: "X"}, {146: "X"}, {173: "X"}, {167: "A"*41}, {1: True}, {1: ""}):
+        for obj in ({0: "X"}, {173: "X"}, {167: "A"*41}, {1: True}, {1: ""}):
             with self.assertRaises(ValueError):
                 cfg.labels(self.override(obj))
         for obj in ({0: []}, {40: [47, 47, 47]}, {40: [True]}, {40: [21]}):

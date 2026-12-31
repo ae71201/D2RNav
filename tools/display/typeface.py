@@ -82,13 +82,17 @@ def korean_available():
     return (SYSTEM / KOREAN_FILE).is_file()
 
 
+def valid_name(text):
+    return (isinstance(text, str) and 0 < len(text) <= MAX_CHARS and text == text.strip()
+            and text.isprintable() and "ÿc" not in text
+            and not any(unicodedata.category(c).startswith("M") for c in text))
+
+
 def validate_names(names):
     if not isinstance(names, (list, tuple)) or len(names) != LABEL_COUNT:
         raise ValueError(f"目标名称表须有 {LABEL_COUNT} 个槽位")
     for i, name in enumerate(names):
-        if (not isinstance(name, str) or len(name) > MAX_CHARS or not name.isprintable()
-                or name != name.strip() or (i in (0, 146, 147) and name)
-                or any(unicodedata.category(c).startswith("M") for c in name)):
+        if name != "" and (i == 0 or not valid_name(name)):
             raise ValueError(f"目标 {i} 的名称无效。每项最多 {MAX_CHARS} 个独立字符，保留槽须留空")
     count = len(set("".join(names)))
     if not 1 <= count <= MAX_GLYPHS:

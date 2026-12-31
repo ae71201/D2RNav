@@ -11,14 +11,14 @@ from tools.display import navwatch as nw
 @unittest.skipUnless((nw.ASSETS / "render.zip").exists(), "Build the renderer bundle first")
 class FilePlan(unittest.TestCase):
     def test_standard_profiles(self):
-        reference = (set(resources.read_json("manifest.json")) - nw.UNITS) | {nw.VS}
+        reference = set(resources.read_json("manifest.json")) | {nw.VS}
         for mode in nw.MODES:
             for lang in nw.LANGS:
                 package = nw.package_settings(lang, mode)
                 editor = nw.editor_defaults(lang, mode)
                 self.assertEqual(editor, nw.settings(package))
                 self.assertEqual(nw.effective(nw.settings(editor))["hidden"], package["hidden"])
-                expected = (reference - nw.HUD_FILES) | nw.UNITS if mode == "Map" else reference
+                expected = reference - nw.HUD_FILES if mode == "Map" else reference
                 self.assertEqual(nw.planned_files(editor), expected)
 
     def test_navigation_only(self):
@@ -29,29 +29,32 @@ class FilePlan(unittest.TestCase):
                 files = nw.planned_files(dict(mode=mode, monsters=False, diagnostics=status))
                 expected = core.copy()
                 expected.add(nw.VS)
-                expected.update(nw.UNITS if mode == "Map" else nw.HUD_FILES)
+                expected.update(nw.UNITS)
+                if mode != "Map":
+                    expected.update(nw.HUD_FILES)
                 self.assertEqual(files, expected)
 
-    def test_map_uses_stock_icons(self):
+    def test_all_modes_use_stock_icons(self):
         from tools.pixel.release import stock_units
 
         with ZipFile(nw.ASSETS / "render.zip") as archive:
             icons = stock_units()
             self.assertEqual(icons.keys(), nw.UNITS)
-            for cache in (True, False):
-                s = nw.effective(nw.settings(dict(mode="Map", cowCache=cache)))
+            for mode, cache in product(nw.MODES, (True, False)):
+                s = nw.effective(nw.settings(dict(mode=mode, cowCache=cache)))
                 sources, _ = nw.file_plan(s, archive)
                 for key, raw in icons.items():
                     self.assertEqual(archive.read(sources[key]), raw)
             archive.NameToInfo.pop("map/data/hd/global/ui/automap/units.lowend.sprite")
-            with self.assertRaisesRegex(ValueError, "缺少渲染资源"):
-                nw.file_plan(s, archive)
+            for mode in nw.MODES:
+                with self.assertRaisesRegex(ValueError, "缺少渲染资源"):
+                    nw.file_plan(nw.effective(nw.settings(dict(mode=mode))), archive)
 
     def test_scene_consumers(self):
         bare = dict(navigation=False, diagnostics=False, cowCache=False, classColors=False)
         files = nw.planned_files(bare)
         self.assertTrue(nw.HUD_FILES.isdisjoint(files))
-        self.assertTrue(nw.UNITS.isdisjoint(files))
+        self.assertTrue(nw.UNITS <= files)
         self.assertIn(nw.VS,files)
         self.assertFalse(any("waypoint_portals" in k or "/env/" in k or "/tiles/" in k for k in files))
         for option in ("diagnostics", "cowCache", "classColors"):
@@ -101,13 +104,11 @@ class FilePlan(unittest.TestCase):
                         with self.assertRaises(ValueError):
                             nw.file_plan(s, z)
                         continue
-                    expected = fixed.copy()
+                    expected = fixed | nw.UNITS
                     if nav or diag or (mobs and dots):
                         expected.update(scene)
                     if nav and mode!="Map":
                         expected.update(hud)
-                    if mode == "Map":
-                        expected.update(nw.UNITS)
                     if mobs:
                         expected.update(position)
                         if full:
@@ -136,3 +137,32 @@ class FilePlan(unittest.TestCase):
         self.assertIn("sgCN",raw["labelsByLocale"])
         profile["hidden"].append(81)
         self.assertNotIn(81,nw.settings({})["hidden"])
+
+    def test_intersection_of_areas_and_destinations(self):
+        for mode in (*nw.MODES, "MapWalk"):
+            walk = mode == "MapWalk"
+            base = nw.editor_defaults(mode="Map" if walk else mode) | dict(walking=walk)
+            for area, ids in ((5, {6, 10, 146, 167}), (28, {27, 29, 147}),
+                              (32, {31, 33, 167}), (59, {55}), (79, {78, 80, 148, 149, 167}),
+                              (73, set()), (108, set()), (132, set()), (136, set())):
+                with self.subTest(mode=mode, area=area):
+                    s = base | dict(hiddenAreas=[i for i in range(1, 137) if i != area],
+                                    hidden=sorted(ids))
+                    reasons = []
+                    state = nw.effective(s, reasons=reasons)
+                    self.assertFalse(state["navigation"] or state["walking"])
+                    self.assertTrue(reasons)
+                    self.assertEqual(nw.planned_files(s), nw.planned_files(s | dict(navigation=False)))
+                    for shown in ids:
+                        visible = s | dict(hidden=sorted(ids - {shown}))
+                        self.assertTrue(nw.effective(visible)["navigation"])
+                        self.assertEqual(nw.effective(visible)["walking"], walk)
+                    self.assertEqual(s["hidden"], sorted(ids))
+
+        # Act and category switches combine with explicit area and target lists.
+        s = nw.editor_defaults() | dict(act2=False, act3=False, act4=False, act5=False,
+                                        hiddenAreas=list(range(1, 39)))
+        self.assertFalse(nw.effective(s)["navigation"])  # Cow King hidden by default
+        self.assertTrue(nw.effective(s | dict(hidden=[]))["navigation"])
+        self.assertFalse(nw.effective(s | dict(hidden=[], namedBosses=False))["navigation"])
+        self.assertFalse(nw.effective(s | dict(hiddenAreas=list(range(2, 40)), town=False))["navigation"])

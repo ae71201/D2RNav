@@ -1,18 +1,20 @@
 # Pixel1024 标准包发布构建
 
-目标游戏版本为 3.4.95039。构建沿用根目录 VERSION、标准目录 D2RNav/D2RNav.mpq、存档路径 ../ 和启动参数 `-mod D2RNav -txt`。这是独立的本地构建入口，不会修改编辑器、已有发行包或游戏安装。4.5.1 每种语言提供五份预设，共 15 个 ZIP。所有包使用同一模组名，安装时只选一份，切换时整体替换目录。
+目标游戏版本为 3.4.95039。构建沿用根目录 VERSION、标准目录 D2RNav/D2RNav.mpq、存档路径 ../ 和启动参数 `-mod D2RNav -txt`。这是独立的本地构建入口，不会修改编辑器、已有发行包或游戏安装。4.5.2 每种语言提供五份预设，共 15 个 ZIP。所有包使用同一模组名，安装时只选一份，切换时整体替换目录。
+
+下表为 4.5.2 的文件清单。[与同批 EXE 比对](../../docs/project.md#本地复建)
 
 | 模式 | 导航位置 | 关闭地图时 | 文件数 |
 |---|---|---|---:|
 | Map | 中央或左、右小地图，飞行箭头 | 同时隐藏怪物和导航 | 155 |
 | MapWalk | 中央或左、右小地图，步行引导线 | 同时隐藏怪物和导航 | 155 |
-| Full | HUD 屏幕方向和边缘 | 保留导航 | 158 |
-| Head | 角色上方，Y 为 0.347 | 保留导航 | 158 |
-| Feet | 角色下方，Y 为 0.597 | 保留导航 | 158 |
+| Full | HUD 屏幕方向和边缘 | 保留导航 | 160 |
+| Head | 角色上方，Y 为 0.347 | 保留导航 | 160 |
+| Feet | 角色下方，Y 为 0.597 | 保留导航 | 160 |
 
 所有标准包均包含原版图标投影、实时怪物、免疫和词缀、1024 个共用位置槽及亮紫色历史圈。牛场仅缓存普通牛的位置。牛王和王冠怪只保留实时显示，离开后不生成历史圈。实时点优先，超容量时无法保证所有历史点都能保留。正常定位不显示状态码，异常保留红点。所有包都保留原版最终合成，不增加游戏绘制命令。
 
-Map 与 MapWalk 随包提供 95039 原版 `data/hd/global/ui/automap/units.sprite` 和 `units.lowend.sprite`。手动合并时用所选包覆盖这两个同名文件，其他地图贴图保持不变。标准包与编辑器共用 [assets/automap](assets/automap) 中的两张原图，构建时校验 SHA-256。
+所有模式随包提供 95039 原版 `data/hd/global/ui/automap/units.sprite` 和 `units.lowend.sprite`。手动合并时用所选包覆盖这两个同名文件，其他地图贴图保持不变。标准包与编辑器共用 [assets/automap](assets/automap) 中的两张原图，构建时校验 SHA-256。
 
 ## MapWalk 与 Map
 
@@ -49,7 +51,7 @@ python -B -m tools.pixel.release --jobs 3
 python -B -m tools.pixel.verify
 ```
 
-默认输出到 `artifacts/v<版本号>/pixel`，编译和验收可使用相同的 `--out` 指向新的临时目录。shaders 内有各语言和预设展开后的 ui.hlsl，packages 内有 zhCN、enUS、koKR 各 5 个 ZIP、manifest.json 和 SHA256SUMS。验收会核对输入、目录结构、压缩包内容、着色器签名和简中 Map 的固定基线。改动基线时应先复测，再更新 [verify.py](verify.py) 的指纹。
+默认输出到 `artifacts/v<版本号>/pixel`，编译和验收可使用相同的 `--out` 指向新的临时目录。shaders 内有各语言和预设展开后的 ui.hlsl，packages 内有 zhCN、enUS、koKR 各 5 个 ZIP、manifest.json 和 SHA256SUMS。验收会核对输入、目录结构、压缩包内容、着色器签名、简中 Map 和三语 MapWalk 的固定基线。改动基线时应先复测，再更新 [verify.py](verify.py) 的指纹。
 
 ## 给编辑器适配者
 

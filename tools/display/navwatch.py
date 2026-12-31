@@ -18,7 +18,7 @@ from tools.bin_full.compute.portable import compile_bin, compile_grid
 from tools.display import advanced, monster_labels
 from tools.bin_full.ui import modes, units
 from tools.bin_full.ui.build import link
-from scripts.wayfinder.core.captions import NAMED_BOSSES, omitted_words
+from scripts.wayfinder.core.captions import CONFIG, NAMED_BOSSES, omitted_words, read_table
 from scripts.wayfinder.mod_metadata import BUILD_BYTES, BUILD_FILE, MODINFO_BYTES
 
 if __package__:
@@ -198,6 +198,14 @@ def monster_profile(s, name):
     return result
 
 
+@lru_cache(maxsize=1)
+def area_targets():
+    """Possible destinations, independent of the current seed and display order."""
+    rows = read_table(CONFIG / "targets.json")
+    return tuple((area, frozenset(t[0] if isinstance(t, list) else t for t in row) - {0})
+                 for area, row in rows.items() if row)
+
+
 def effective(s, *, reasons=None):
     s = s.copy()
 
@@ -217,19 +225,21 @@ def effective(s, *, reasons=None):
     if len(areas) >= 136:
         disable("navigation", "所有导航区域均已关闭")
     hidden = set(s["hidden"])
-    if s["navigation"] and hidden:
-        # Reserved/blank slots do not create a consumer for the HUD.
-        if not any(text and i not in hidden for i, text in enumerate(label_table(s))):
-            disable("navigation", "所有导航目标均已隐藏")
+    if s["navigation"] and (areas or hidden):
+        if not any(area not in areas and not ids.issubset(hidden) for area, ids in area_targets()):
+            disable("navigation", "所选区域没有可显示的导航目标" if areas else "所有导航目标均已隐藏")
     # Walking lines remain visible with both captions and flight markers off.
     # Keep flight preferences in the saved profile, out of walking exports.
     s["walking"] &= s["mode"] == "Map" and s["navigation"]
     if s["walking"]:
         s.update({key: DEFAULT[key] for key in FLIGHT_FIELDS})
         s["arrows"] = False
-    elif not ((s["labels"] and (s["labelAlpha"] or s["plateAlpha"]))
-              or (s["arrows"] and (s["arrowAlpha"] or s["diamondAlpha"]))):
-        disable("navigation", "导航文字、底板和标记均不可见")
+    else:
+        for key, _, default, *_ in advanced.GROUPS["步行引导线"]:
+            s[key] = default
+        if not ((s["labels"] and (s["labelAlpha"] or s["plateAlpha"]))
+                or (s["arrows"] and (s["arrowAlpha"] or s["diamondAlpha"]))):
+            disable("navigation", "导航文字、底板和标记均不可见")
     if not any(s["mob"+k] for k in advanced.SIDES):
         disable("monsters", "未选择怪物显示位置")
     for key, mask in zip(("affixes", "immunities", "auras"), FILTERS):
@@ -293,37 +303,35 @@ def settings(values):
         raise ValueError("区域编号需在 1–136 之间")
     if any(type(i) != int or not 0 < i < 173 for i in s["hidden"]):
         raise ValueError("目标编号错误")
-    if any(
-        k not in {str(i) for i in range(1, 173)} or not isinstance(v, str) or not v
-        for k, v in s["renames"].items()
-    ):
-        raise ValueError("目标名称无效")
     ids = {str(i) for i in range(1, 173)}
     if any(
         k not in ids or not isinstance(v, str) or not re.fullmatch("#[0-9a-fA-F]{6}", v)
         for k, v in s["targetColors"].items()
     ):
         raise ValueError("目标颜色无效")
-    if s["navLocale"] or s["labelsByLocale"]:
-        from desktop_common import LANGUAGES
+    if s["renames"] or s["navLocale"] or s["labelsByLocale"]:
+        from desktop_common import LANGUAGES, base_names
 
         if s["navLocale"] and s["navLocale"] not in LANGUAGES:
             raise ValueError("导航语言无效")
-        for locale, edits in s["labelsByLocale"].items():
-            if (
-                locale not in LANGUAGES
-                or not isinstance(edits, dict)
-                or any(
-                    k not in ids or not isinstance(v, str) or not v
-                    for k, v in edits.items()
-                )
-            ):
+        active = s["navLocale"] or ("sgCN" if s["language"] == "zhCN" else s["language"])
+        bank = s["labelsByLocale"]
+        for locale, edits in bank.items():
+            # Check the original values even when renames will override them.
+            if (locale not in LANGUAGES or not isinstance(edits, dict)
+                    or any(not typeface.valid_name(v) for v in edits.values())):
                 raise ValueError("翻译配置无效")
         # The translation bank stores inactive locales. Move the active one
         # into the editable table once so deleting an override stays deleted.
-        active = s["navLocale"] or ("sgCN" if s["language"] == "zhCN" else s["language"])
-        if active in s["labelsByLocale"]:
-            s["renames"] = s["labelsByLocale"].pop(active) | s["renames"]
+        if active in bank:
+            s["renames"] = bank.pop(active) | s["renames"]
+        # Check the resolved budget separately for each language, including
+        # inactive translations, before a load can replace the project.
+        for locale, edits in (bank | {active: s["renames"]}).items():
+            base = base_names({"locale": locale})
+            if any(k not in ids or not base[int(k)] or not v for k, v in edits.items()):
+                raise ValueError("目标名称无效")
+            typeface.validate_names([edits.get(str(i), name) for i, name in enumerate(base)])
     return s
 
 
@@ -821,8 +829,7 @@ def file_plan(s, archive):
     sources = {GA: "mod/" + GA if s["monsters"] else "ga_navigation.bin"}
     if pixel:
         sources[VS] = "mod/" + VS
-        if s["mode"] == "Map":
-            sources.update((name, "map/" + name) for name in UNITS)
+        sources.update((name, "map/" + name) for name in UNITS)
     elif s["monsters"] or s["diagnostics"] or (s["navigation"] and s["mode"] == "Map"):
         sources.update((name, "mod/" + name) for name in UNITS)
     # Pixel's live tint reads difficulty from N, even with map arrows disabled.
@@ -881,6 +888,7 @@ def export(values, destination, progress=lambda _: None):
 
             render_inputs.verify(archive)
             names.cache_clear()
+            area_targets.cache_clear()
         s = effective(s)
         root = Path(tmp) / "D2RNav/D2RNav.mpq"
         progress("准备 D2RNav 资源")

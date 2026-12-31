@@ -14,6 +14,13 @@ def read(*entries):
 
 
 class TranslationTests(unittest.TestCase):
+    def test_act1_quest_keys_and_korean_names(self):
+        rows = read({"Key": "Inifuss", "koKR": "이니푸스의 나무"},
+                    {"Key": "The Smith", "koKR": "대장장이"})["rows"]
+        self.assertEqual([row["ids"] for row in rows], [[146], [147]])
+        self.assertEqual([row["values"]["koKR"] for row in rows],
+                         styles.LOCALIZED["koKR"][146:148])
+
     def test_songgang_tables(self):
         result = translations.read(json.dumps({
             "Ruined Temple": {"Key": "Ruined Temple", "zhCN": "毁灭的神庙", "sgCN": "残破神殿"},

@@ -46,7 +46,7 @@ class HiddenTests(unittest.TestCase):
                 self.assertEqual(styles.imported(legacy), base)
             self.assertEqual(styles.imported(dict(legacy, hidden=[94])), dict(base, hidden=[94]))
             for bad in (None, 1, "1", {}, [True], [1.0], ["1"], [[1]], [0], [-1],
-                        [137], [146], [173], [256], [94, 1, 94]):
+                        [137], [138], [173], [256], [94, 1, 94]):
                 with self.subTest(mode=mode, bad=bad), self.assertRaises(ValueError):
                     styles.validate(styles.imported(dict(legacy, hidden=bad)))
 

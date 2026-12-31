@@ -8,11 +8,13 @@
 
 **交流反馈 QQ 群 1070676143** · [版本记录](docs/CHANGELOG.md) · [GitHub 发布页](https://github.com/gjy991229/D2RNav/releases) · [Gitee 国内下载](https://gitee.com/garyi7e/D2RNav/releases)
 
-## [4.5.1](VERSION) · 正式版 · 三种语言，15 个标准包
+## [4.5.2](VERSION) · 正式版 · 三种语言，15 个标准包
 
-**库拉斯特下层新增超级箱导航。** 每处火堆附近有两栋目标房屋，分别标注「超级箱×2」和「超级箱×1」。遇到两处火堆时，两组都会显示。五种导航方式都支持。在 [4.5.1 编辑器](developer/D2RNavBuilder.exe) 中可以分别关闭两种标记，原有「箱子」设置保持独立。
+**15 个标准包均已更新。** 请整体替换旧目录，使用自定义配置的玩家请用 [4.5.2 编辑器](developer/D2RNavBuilder.exe) 重新导出。
 
-**MapWalk 修复部分设备启动闪退的问题。** 如果使用 4.5.0 步行包遇到闪退，请整体换用新版。使用自定义配置的玩家请用新版编辑器重新导出。[步行导航说明](docs/walking.md)
+- 五种预设都新增黑暗森林的艾尼弗斯之树和军营的铁匠出生点。铁匠移动后标记不跟随。冰河路径未生成小站时，仍显示三个出入口。[目标与译名](docs/destinations.md#当前源码的目标与通道)
+- [小地图步行](docs/walking.md)可在编辑器中调整实线或虚线、粗细和不透明度。个别目标缺少路径时，其余路线仍能显示。
+- [编辑器](developer/README.md)修复了简中小地图在「管理特殊怪物名称 → 全部用原名」后导出失败的问题。导入配置前会检查各语言的自定义目标名称。区域和目标筛选后没有可显示目标时，导出会省去导航 HUD。
 
 标准包和自定义编辑器均采用相机定位和五幕取种，保留游戏原有的八职业 JSON。导航和怪物标记在游戏 UI 层绘制。怪物数据按可用的渲染路径读取，可在四档 VFX 光照间切换。短暂缺失的词缀会尝试补全。破免等实时变化仍可能更新显示。
 
@@ -20,11 +22,11 @@
 
 | Mode | 简体中文 · zhCN | English · enUS | 한국어 · koKR |
 |---|---|---|---|
-| 全屏 | [zhCN · Full](packages/D2RNav-4.5.1-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.1-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.1-koKR-Full.zip) |
-| 小地图 · 飞行 | [zhCN · Map](packages/D2RNav-4.5.1-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.1-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.1-koKR-Map.zip) |
-| **小地图 · 步行** | [zhCN · MapWalk](packages/D2RNav-4.5.1-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.1-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.1-koKR-MapWalk.zip) |
-| 头顶 | [zhCN · Head](packages/D2RNav-4.5.1-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.1-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.1-koKR-Head.zip) |
-| 脚下 | [zhCN · Feet](packages/D2RNav-4.5.1-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.1-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.1-koKR-Feet.zip) |
+| 全屏 | [zhCN · Full](packages/D2RNav-4.5.2-zhCN-Full.zip) | [enUS · Full](packages/D2RNav-4.5.2-enUS-Full.zip) | [koKR · Full](packages/D2RNav-4.5.2-koKR-Full.zip) |
+| 小地图 · 飞行 | [zhCN · Map](packages/D2RNav-4.5.2-zhCN-Map.zip) | [enUS · Map](packages/D2RNav-4.5.2-enUS-Map.zip) | [koKR · Map](packages/D2RNav-4.5.2-koKR-Map.zip) |
+| **小地图 · 步行** | [zhCN · MapWalk](packages/D2RNav-4.5.2-zhCN-MapWalk.zip) | [enUS · MapWalk](packages/D2RNav-4.5.2-enUS-MapWalk.zip) | [koKR · MapWalk](packages/D2RNav-4.5.2-koKR-MapWalk.zip) |
+| 头顶 | [zhCN · Head](packages/D2RNav-4.5.2-zhCN-Head.zip) | [enUS · Head](packages/D2RNav-4.5.2-enUS-Head.zip) | [koKR · Head](packages/D2RNav-4.5.2-koKR-Head.zip) |
+| 脚下 | [zhCN · Feet](packages/D2RNav-4.5.2-zhCN-Feet.zip) | [enUS · Feet](packages/D2RNav-4.5.2-enUS-Feet.zip) | [koKR · Feet](packages/D2RNav-4.5.2-koKR-Feet.zip) |
 
 ## 安装与切换
 
@@ -32,7 +34,7 @@
 2. 确认存在 `mods/D2RNav/D2RNav.mpq/modinfo.json`。其中 `.mpq` 是文件夹，保留松散文件。
 3. 启动参数统一为 `-mod D2RNav -txt`。更换版本、模式或语言时整体替换目录，避免混用不同包的文件。卸载时移走该目录并移除启动参数。
 
-**Map 和 MapWalk** 随包附带原版 `units.sprite` 和 `units.lowend.sprite`。手动合并其他模组时，请用所选小地图包覆盖 `data/hd/global/ui/automap/` 下这两个同名文件。
+五种预设和编辑器导出均附带原版 `units.sprite` 和 `units.lowend.sprite`。手动合并其他模组时，请用所选包中的文件覆盖 `data/hd/global/ui/automap/` 下这两个同名文件。
 
 所有标准包和编辑器导出的 `modinfo.json` 均保留 `"savepath": "../"`，与原版共享角色目录。更新前请备份存档。编辑器不会移动或转换存档。
 

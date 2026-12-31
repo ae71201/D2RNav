@@ -2,22 +2,22 @@
 
 本目录供维护导航数据和从源码构建 MOD 时使用。游戏不会读取这里的目标表或译名表。安装[成品 MOD](../README.md)时无需复制本目录。
 
-只需改样式、使用长译名或按编号隐藏目标时，可直接用[开发者样式生成器](../developer/README.md)。两种入口的配置格式和适用范围不同。
+构建当前三语 15 个标准包及配套 EXE 请按[本地复建](../docs/project.md#本地复建)操作。只需改样式、使用长译名或按编号隐藏目标时，可直接用[整合版编辑器](../developer/README.md)。下文的 `tools/build.py` 是旧版三模式入口。
 
 | 入口 | 目标设置 | 译名限制 |
 | --- | --- | --- |
 | 源码构建 `tools/build.py` | `--targets` 按区域筛选和排序 | `--locale` 使用编号到译名的映射，单项 1–40 字符，全表最多 320 种字符 |
-| 样式生成器 EXE | 在目标管理中按编号隐藏，影响当前模式下所有区域的同编号目标 | 单项 1–40 字符，全表最多 320 种字符。用 `.display.json` 保存样式 |
+| 整合版编辑器 EXE | 在目标管理中按编号隐藏，影响所有区域的同编号目标 | 单项 1–40 字符，每套译名最多 320 种字符。配置保存为 `.json` |
 
-## 从源码生成
+## 旧版三模式构建
 
-复制[目标示例](examples/visible.json)与[译名示例](examples/labels.json)，按需编辑。两个文件可单独使用。准备好[源码构建环境](../docs/project.md#常用命令)后，在仓库根目录运行以下命令。
+复制[目标示例](examples/visible.json)与[译名示例](examples/labels.json)，按需编辑。两个文件可单独使用。准备好旧版构建环境后，在仓库根目录运行以下命令。
 
 ```powershell
 python -B tools/build.py all --targets config/examples/visible.json --locale config/examples/labels.json
 ```
 
-三种模式的自定义包写入 `artifacts/build/all/`，不会覆盖 `packages/`。也可以把 `all` 换成 `edge`、`head` 或 `feet`。目标和字形在构建时编进着色器，修改后需要重建并替换相应模式的文件。`tools/build.py` 不能直接读取生成器的 `.display.json`。
+三种模式的自定义包写入 `artifacts/build/all/`，不会覆盖 `packages/`。也可以把 `all` 换成 `edge`、`head` 或 `feet`。目标和字形在构建时编进着色器，修改后需要重建并替换相应模式的文件。`tools/build.py` 不能直接读取整合版编辑器的配置或旧版生成器的 `.display.json`。
 
 ## 选择目标
 
@@ -38,7 +38,7 @@ python -B tools/build.py all --targets config/examples/visible.json --locale con
 
 ## 维护地图数据
 
-在 [targets.json](targets.json) 中维护 1 至 136 区的逻辑顺序，每区最多八项。数字表示由地图算法求坐标的目标，`[编号, x, y]` 表示固定坐标，单位为相对区域原点的子格。`0` 是保留空位，`167` 是小站。给新固定点分配空闲标签时，同时更新 [sgCN.json](locales/sgCN.json)、简中短名和[生成器的各语言表](../tools/display/locales/)。编号 0 和 146 至 149 保留。只想隐藏某项时请使用 `--targets`，删除基础表内的出口会使定位失去相应证据。
+在 [targets.json](targets.json) 中维护 1 至 136 区的逻辑顺序，每区最多八项。数字表示由地图算法求坐标的目标，`[编号, x, y]` 表示固定坐标，单位为相对区域原点的子格。`0` 是保留空位，`167` 是小站。146 至 149 依次为艾尼弗斯之树、铁匠、超级箱×2 和超级箱×1，均可单独改名或隐藏。给新固定点分配空闲标签时，同时更新 [sgCN.json](locales/sgCN.json)、简中短名和[生成器的各语言表](../tools/display/locales/)。有对应游戏字符串的目标还需添加[翻译键](../tools/display/translation_keys.json)。只想隐藏某项时请使用 `--targets`，删除基础表内的出口会使定位失去相应证据。
 
 [迷宫](maze_waypoints.json)和[丛林](jungle_waypoints.json)的表按房间预设编号给出站点局部偏移。动态出口、随机房间及任务条件仍由地图算法求解，新增动态目标还需要相应的坐标来源。构建器会生成目标表和固定点分支，无需手工拼接十六进制槽位。
 

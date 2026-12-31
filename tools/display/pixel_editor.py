@@ -106,6 +106,13 @@ def specialize(nw, t, s):
         header += f"#define MAP_SCALE {s['mapScale']/100:.4f}\n"
     if s["walking"]:
         header += f"#define WALK_LABELS {int(s['labels'])}\n"
+        if s["walkLineStyle"] == "dashed":
+            header += f"#define WALK_DASH_PERIOD {advanced.WALK_DASH + advanced.WALK_GAP}.0\n"
+            header += f"#define WALK_GAP {advanced.WALK_GAP}.0\n"
+        if s["walkLineWidth"] != 100:
+            header += f"#define WALK_LINE_WIDTH {s['walkLineWidth']/100:.4f}\n"
+        if s["walkLineAlpha"] != 100:
+            header += f"#define WALK_LINE_ALPHA {s['walkLineAlpha']/100:.4f}\n"
     t = header + t[t.index("#ifndef CONTENT_SCALE"):]
     t = diagnostics(t, s, nw.color)
     for old, new in (

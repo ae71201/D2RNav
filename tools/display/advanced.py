@@ -36,6 +36,7 @@ SIDES = ("Center", "Left", "Right")
 ACTS = ((1, 39), (40, 74), (75, 102), (103, 108), (109, 136))
 GOALS = {20, 25, 37, 100, 102, 108, 131, 132}
 PALETTE = ("physical", "magic", "fire", "lightning", "cold", "poison")
+WALK_DASH, WALK_GAP = 12, 7  # Map units, shared by the preview and pixel shader.
 
 
 def sides(prefix):
@@ -43,6 +44,7 @@ def sides(prefix):
 
 
 CHOICES = {
+    "walkLineStyle": {"solid": "实线", "dashed": "虚线"},
     "corners": {"cut": "切角", "round": "圆角", "square": "直角"},
     "arrowShape": {"classic": "经典", "triangle": "三角", "chevron": "折线"},
     "markerShape": {"diamond": "菱形", "circle": "圆环", "cross": "十字"},
@@ -50,6 +52,11 @@ CHOICES = {
 }
 
 GROUPS = {
+    "步行引导线": (
+        ("walkLineStyle", "线条样式", "solid"),
+        ("walkLineWidth", "线条粗细", 100, 50, 200),
+        ("walkLineAlpha", "线条不透明度", 100, 5, 100),
+    ),
     "标记独立配色": (
         ("arrowTint", "自定义箭头颜色", False),
         ("arrowColor", "箭头颜色", "#FFCF80"),

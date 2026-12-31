@@ -429,7 +429,7 @@ class PixelRelease(unittest.TestCase):
                     folder / "widths.hlsli").split("};")[0])]
                 # The atlas assigns glyphs in order of first visible use.
                 alphabet = list(dict.fromkeys("".join(names).replace(" ", "")))
-                for i in (148, 149, 170, 171, 172):
+                for i in (146, 147, 148, 149, 170, 171, 172):
                     self.assertEqual(widths[i], (15 << 8) | (6 + ((runs[i] >> 15) + 1) // 2))
                     pos, count = (runs[i] & 2047) * 16, (runs[i] >> 11 & 15) * 4
                     letters = [v & 511 for v in struct.unpack_from(f"<{count}I", font[:table], pos)
@@ -447,7 +447,7 @@ class PixelRelease(unittest.TestCase):
         letters = [a & 511 for a, in struct.iter_unpack("<I", starts) if a != 0xffffffff]
         count = max(letters) + 1
         packed, width, height = profiles.compact_ink(blob[table:], count, 22, 24)
-        self.assertEqual((count, width, height), (219, 19, 20))
+        self.assertEqual((count, width, height), (220, 19, 20))
         new = unpack(packed)
         restored = bytearray(len(blob[table:]) * 4)
         for tile in range(count):
@@ -495,7 +495,7 @@ class PixelRelease(unittest.TestCase):
                     self.assertEqual([words[i >> 2] >> (8 * (i & 3)) & 255 for i in ids],
                                      [51, 87, 87, 55])
 
-    def test_map_only_stock_icons(self):
+    def test_all_presets_include_stock_icons(self):
         prefix = "data/hd/global/ui/automap/"
         icons = {"units.sprite": (560, 36), "units.lowend.sprite": (288, 18)}
         self.assertNotIn("MapWalk", profiles.MODES)
@@ -516,7 +516,7 @@ class PixelRelease(unittest.TestCase):
                     if mode == release.WALK:
                         (lang / mode / release.COMPUTE[0]).write_bytes(b"walk")
                     files = release.files_for(work, lang.name, mode)
-                    expected = {prefix + name for name in icons} if mode in ("Map", release.WALK) else set()
+                    expected = {prefix + name for name in icons}
                     self.assertEqual({p for p in files if "/automap/" in p}, expected)
                     if mode == release.WALK:
                         normal = release.files_for(work, lang.name, "Map")

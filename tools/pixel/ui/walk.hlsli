@@ -12,11 +12,19 @@ float walkInk(float2 px,uint pos,uint bits,float zoom,float2 inkRatio){
     uint2 box=uint2(wordAt(pos+5),wordAt(pos+6));
     float2 lo=float2(box&65535u)-1024.,hi=float2(box>>16)-1024.;
     float radius=clamp(1.25*inkRatio.y,.72,2.4);
+#ifdef WALK_LINE_WIDTH
+    // Scale the stock stroke after its zoom clamp, independently of captions.
+    radius*=WALK_LINE_WIDTH;
+#endif
     if(any(px<lo-radius-1.)||any(px>hi+radius+1.))return 0.;
     uint start=(bits>>17)&63u,n=(bits>>11)&63u;
     if(n==0u||start+n>56u)return 0.;
     float2 prev=0.;
     float best=100.;
+#ifdef WALK_DASH_PERIOD
+    // Measure along the polyline, including bends shorter than one dash.
+    float traveled=0.,along=0.;
+#endif
     [loop]for(uint i=0;i<n;i++){
         float2 b;
         if(i+1u==n)b=asfloat(uint2(wordAt(pos+1),wordAt(pos+2)));
@@ -25,12 +33,24 @@ float walkInk(float2 px,uint pos,uint bits,float zoom,float2 inkRatio){
             b=float2(int(p<<16)>>16,int(p)>>16)*(zoom/16.);
         }
         float2 ab=b-prev,v=px-prev;
-        float2 q=v-ab*saturate(dot(ab,v)/max(dot(ab,ab),.0001));
+        float fraction=saturate(dot(ab,v)/max(dot(ab,ab),.0001));
+        float2 q=v-ab*fraction;
+#ifdef WALK_DASH_PERIOD
+        float segment=length(ab);
+        if(dot(q,q)<best)along=traveled+segment*fraction;
+        traveled+=segment;
+#endif
         best=min(best,dot(q,q));
         prev=b;
     }
     float pixels=max(.1,zoom/max(mapPixelsPerUnit.y,.01));
-    return saturate(.5+(radius-sqrt(best))/pixels)*saturate((length(px)-7.)/pixels);
+    float edge=radius-sqrt(best);
+#ifdef WALK_DASH_PERIOD
+    // Start the first dash at the player opening. Smooth both cut ends.
+    float phase=frac((along-7.+.5*WALK_GAP)/WALK_DASH_PERIOD);
+    edge=min(edge,(.5-abs(phase-.5))*WALK_DASH_PERIOD-.5*WALK_GAP);
+#endif
+    return saturate(.5+edge/pixels)*saturate((length(px)-7.)/pixels);
 }
 float4 walkCaption(float2 r,Target t,float3 tint){
     if(!runInfo(t.id))return 0;
@@ -74,6 +94,10 @@ float4 renderPins(float2 px,float2 inkRatio,float scale,uint viewID,uint mask){
             if(v>stroke.a)stroke=float4(tint*v,v);
         }
     }
+#ifdef WALK_LINE_ALPHA
+    // Apply once to the winning premultiplied stroke, before caption replacement.
+    stroke*=WALK_LINE_ALPHA;
+#endif
 #if WALK_LABELS
     [branch]if(caption.id){
         float4 plate=walkCaption(saved,caption,accentFor(caption,caption.arrived));

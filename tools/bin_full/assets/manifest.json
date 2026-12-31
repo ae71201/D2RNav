@@ -151,10 +151,10 @@
   "data/hd/overlays/paladin/convictionfront.json": "310a2ff780b5fca13f852617b4ed94092e420dab310e828c25715998d1b9b07e",
   "data/hd/overlays/paladin/fanaticismfront.json": "706b8b5eeb44ea81f3057a59683b3ac92e6b78b3ea0e79c66bb4988a05e9ccc7",
   "data/hd/overlays/warlock/warlockdemontorso.json": "d729097359cf9329106341b9e865a6a34fb1c837dbefc2aeadcee242fd2a14c5",
-  "data/hd/shaders/cs_light_bin_c.bin": "0a27a6ab37dffe66c5512ddb8e490247d49e319451ca0e9ec88a40f53e107131",
+  "data/hd/shaders/cs_light_bin_c.bin": "f2b35c29b066f24a1c8f5295de13c9a3d7d12908c68969afa69c4428a65812e5",
   "data/hd/shaders/cs_light_grid_c.bin": "e12bddf981e1257a716086f48a1c07c7c048b07e367aa2f2cd1b3f1486b08ade",
   "data/hd/shaders/ps_global_attenuation_p.bin": "c6e26cf06475942beec00116403ea10b75bdc17d570b9da77821774d2855483c",
-  "data/hd/shaders/ps_ui_p.bin": "b25a9962e2150e2d33ed80f83aa264833a5fb1e2f6acf0487c3aa73ea68058a9",
+  "data/hd/shaders/ps_ui_p.bin": "a1897fabf332137372d7e987435499e0283c657345f9311e1d2777073455a2ad",
   "data/hd/vfx/particles/missiles/prismradius/pr0.particles": "bb5272764569e97f4fec254e828fccc792a6fc6c23492476637eac31a27e545c",
   "data/hd/vfx/particles/missiles/prismradius/pr2.particles": "c8b9687a5fad5126077e7d3361bde037638b5da27b16b57c4fa5f1bd59c61729",
   "modinfo.json": "cb8d357e6ecd153199949407d4df9a38c77a26704f3bdb2c11faaabbe33b2998"

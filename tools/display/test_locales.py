@@ -37,7 +37,7 @@ class LocaleTests(unittest.TestCase):
         self.assertEqual(set(meta["locales"]), set(EXPECTED))
         self.assertEqual(meta["locales"], styles.LOCALIZED)
         targets = {str(i) for i, name in enumerate(styles.NAMES) if name}
-        self.assertEqual(len(targets), 167)
+        self.assertEqual(len(targets), 169)
         for lang, expected in EXPECTED.items():
             with self.subTest(lang=lang):
                 table = styles.strict_json(styles.LOCALE_FILES[lang].read_bytes())
@@ -100,7 +100,7 @@ class LocaleTests(unittest.TestCase):
     def test_invalid_inactive_edits(self):
         profile = dict(styles.defaults("edge"), locale="enUS")
         for edits in (None, [], {"enUS": {"20": "Tower"}}, {"fake": {"94": "Temple"}},
-                      {"zhTW": []}, {"zhCN": {"146": "塔"}}, {"koKR": {"20": "x"*41}}):
+                      {"zhTW": []}, {"zhCN": {"138": "塔"}}, {"koKR": {"20": "x"*41}}):
             with self.subTest(edits=edits), self.assertRaises(ValueError):
                 styles.validate(dict(profile, labelsByLocale=edits))
 

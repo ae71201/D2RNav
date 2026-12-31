@@ -223,11 +223,9 @@ void buildMaze(uint info,bool firstAct){
    }
   }
   if(chosenRoom<0){
-#ifdef WF_WALK
    // A Glacial Trail layout may have no free parent for the final
    // optional waypoint. Keep the actual exits and the existing room graph.
    if(area==115u&&fam==1034u)break;
-#endif
    return;
   }
   WORK_AT(64+chosenRoom).y=special;
@@ -304,6 +302,11 @@ void buildMaze(uint info,bool firstAct){
    int2 offset=mazeWaypointOffset(d);
    if(offset.x>=0)markWaypoint((cell(i)-lo)*extent+offset);
    if(firstAct){
+    // Barracks forge presets. The Smith is NPC 754, not a random rack.
+    if(area==28u&&d>=202u&&d<=205u){
+     int2 smith=d==202u?int2(40,31):d==203u?int2(23,57):d==204u?int2(9,9):int2(29,47);
+     mark(147,(cell(i)-lo)*extent+smith);
+    }
 #ifdef WF_PIXEL_MAP
     uint def=d;
     bool pairFile=or(def-83u<12u,def-291u<4u);
@@ -795,12 +798,12 @@ void solveField(bool first,bool observedSite){
 #ifndef WF_WALK
    // Once the cave is stamped, the later substitutions cannot replace
    // it. Keep the middle river (flag 16) and all draws needed for the
-   // stones, tower, cow portal or a still unobserved forest waypoint.
+   // stones, Inifuss tree, tower or cow portal, even with a live waypoint.
    bool fixedExit=WF_BOTH((regionFlags&64),!(regionFlags&16));
 #ifdef WF_PIXEL_MAP
-   finishEarly=fixedExit&&(area<4||area==7||(area==5&&observedSite));
+   finishEarly=fixedExit&&(area<4||area==7);
 #else
-   if(WF_BOTH(fixedExit,(WF_EITHER(WF_EITHER(area<4,area==7),(WF_BOTH(area==5,observedSite)))))){
+   if(WF_BOTH(fixedExit,(WF_EITHER(area<4,area==7)))){
     transitions();break;
    }
 #endif
@@ -813,7 +816,7 @@ void solveField(bool first,bool observedSite){
   if(j==2)transitions();
 #endif
 #ifndef WF_WALK
-  if(WF_BOTH(j==2,(WF_EITHER(WF_EITHER(area<4,area>6),(WF_BOTH(area==5,observedSite))))))break;
+  if(WF_BOTH(j==2,(WF_EITHER(area<4,area>6))))break;
 #endif
  }
 #ifdef WF_WALK
@@ -823,13 +826,13 @@ void solveField(bool first,bool observedSite){
  // All four placement streams consume a permutation before testing the
  // first footprint. Share the shuffle, fit and obstacle write. No pass
  // can move a draw over an earlier successful placement.
- bool forest=or(or(area==4u,area==6u),and(area==5u,!observedSite));
+ bool forest=area-4u<3u;
  if(forest)roads();
  bool mesa=izualPending,desert=and(!first,!mesa);
  uint size=select(mesa,48u,select(first,64u,uint(H-2)*8u));
  uint start=0u,used=0u;
  uint begin=select(and(first,!forest),3u,0u);
- uint stop=select(first,select(forest,select(area==5u,1u,4u),select(area==39u,4u,0u)),select(mesa,8u,1u));
+ uint stop=select(first,select(forest,4u,select(area==39u,4u,0u)),select(mesa,8u,1u));
  LOOP for(uint pass=begin;pass<stop;pass+=stepOnce){
   if(and(first,pass==1u))advanceRng();
   if(and(and(first,pass==2u),area!=4u))continue;
@@ -875,7 +878,7 @@ void solveField(bool first,bool observedSite){
    if(!found)continue;
    int2 pos=int2(x,y)*40;
    if(first){
-    if(cave){placeExit(x,y,def);stop=pass+1u;break;}
+    if(cave){if(area==5u)mark(146,pos+22);else placeExit(x,y,def);stop=pass+1u;break;}
     if(!pass)markWaypoint(pos+19);
     WORK_AT(10*y+x).x|=select(pass==0u,0x800u,0x1000u);
     if(++placed==select(pass==0u,1u,5u))break;

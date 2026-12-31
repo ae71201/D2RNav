@@ -28,7 +28,7 @@ class ResolutionPreview(unittest.TestCase):
 
     def test_walking_lines_use_target_style_and_follow_the_map(self):
         profile = nw.editor_defaults(mode="Map") | dict(
-            walking=True, monsters=False, labels=False, hidden=[167, 92, 94],
+            walking=True, monsters=False, labels=False, hidden=[166, 167, 92, 94],
             targetColors={"81": "#AB1294"}, arrowTint=True, arrowColor="#BE1267")
         for home in nw.SIDES:
             opts = dict(width=1600, height=900, home=home, guides=False)
@@ -44,7 +44,7 @@ class ResolutionPreview(unittest.TestCase):
                 self.assertGreater(bounds[2]-bounds[0], 110)
                 marked = preview.render(profile | dict(labels=True), **opts)
                 self.assertIsNotNone(ImageChops.difference(image, marked).getbbox())
-                for extra in (dict(hidden=[81, 167, 92, 94]), {"nav"+home.title(): False}):
+                for extra in (dict(hidden=[81, *profile["hidden"]]), {"nav"+home.title(): False}):
                     self.assertIsNone(ImageChops.difference(blank, preview.render(profile | extra, **opts)).getbbox())
                 closed = preview.render(profile, showmap=False, **opts)
                 self.assertIsNone(ImageChops.difference(closed, preview.scene(1600, 900)).getbbox())
